@@ -1230,8 +1230,8 @@ export const textos = {
       // E14-PCP 4.11 (PN-68), texto de «Cómo hacer una consulta o un reclamo» (fila 6); borrador aprobado por el abogado (respuesta 6 de la revisión jurídica de I06) y por el dueño (D-200 (2))
       menor: "Si escribes por un menor a tu cargo, dinos su nombre. Si no tienes cuenta y quieres que quitemos tu nombre de una deuda que otra persona registró, escribe al mismo correo.",
       tiempos: {
-        // E14-PCP 4.11 (PN-68), texto de «Cómo hacer una consulta o un reclamo» (fila 6; en E14 va en negrita); borrador aprobado por el abogado (respuesta 6 de la revisión jurídica de I06) y por el dueño (D-200 (2))
-        titulo: "Cuánto tardamos.",
+        // E14-PCP v1.35, 4.11 (PN-68), texto de «Cómo hacer una consulta o un reclamo» (fila 6; en E14 va en negrita); borrador aprobado por el abogado (respuesta 6 de la revisión jurídica de I06) y por el dueño (D-200 (2)); sin punto desde D-225 (5)
+        titulo: "Cuánto tardamos",
         // E14-PCP 4.11 (PN-68), texto de «Cómo hacer una consulta o un reclamo» (fila 6); borrador aprobado por el abogado (respuesta 6 de la revisión jurídica de I06) y por el dueño (D-200 (2))
         consulta: "Una consulta: máximo 10 días hábiles desde que la recibimos. Si necesitamos más tiempo, te contamos el motivo y la nueva fecha. Serían máximo 5 días hábiles más.",
         // E14-PCP 4.11 (PN-68), texto de «Cómo hacer una consulta o un reclamo» (fila 6); borrador aprobado por el abogado (respuesta 6 de la revisión jurídica de I06) y por el dueño (D-200 (2))

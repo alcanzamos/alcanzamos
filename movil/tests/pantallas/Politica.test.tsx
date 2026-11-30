@@ -133,7 +133,7 @@ describe('PN-68 · lo que dice', () => {
         'Si escribes por un menor a tu cargo, dinos su nombre. Si no tienes cuenta y quieres que quitemos tu nombre de una deuda que otra persona registró, escribe al mismo correo.',
       ),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Cuánto tardamos.')).toBeOnTheScreen();
+    expect(screen.getByText('Cuánto tardamos')).toBeOnTheScreen();
     expect(tiempos?.children).toHaveLength(3);
     const frases = [
       'Una consulta: máximo 10 días hábiles desde que la recibimos. Si necesitamos más tiempo, te contamos el motivo y la nueva fecha. Serían máximo 5 días hábiles más.',
