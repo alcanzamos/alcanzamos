@@ -55,6 +55,7 @@ var rutasEsperadas = []servidor.Ruta{
 	{Patron: "GET /api/v1/cuenta/borrado", Nivel: seguridad.SinAutorizacion},
 	{Patron: "POST /api/v1/cuenta/borrado", Nivel: seguridad.SinAutorizacion},
 	{Patron: "GET /api/v1/cuenta/datos", Nivel: seguridad.SinAutorizacion},
+	{Patron: "GET /api/v1/cuenta", Nivel: seguridad.RequiereAutorizacion},
 	{Patron: "PUT /api/v1/dispositivos/{dispositivo_id}/token", Nivel: seguridad.RequiereAutorizacion},
 }
 

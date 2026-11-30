@@ -4,9 +4,27 @@ import {
   elegirContrasena,
   ingresoAnterior,
   iniciarSesion,
+  miCuenta,
   pedirRecuperacion,
 } from "../../src/api/acceso";
 import { json, simularApi } from "../ayudas";
+
+describe("la propia cuenta", () => {
+  it("pide GET /api/v1/cuenta sin cuerpo y devuelve el nombre y el correo", async () => {
+    const pedidos = simularApi(() =>
+      json(200, { nombre: "Laura", correo: null }),
+    );
+    const respuesta = await miCuenta();
+    expect(pedidos).toEqual([
+      { metodo: "GET", ruta: "/api/v1/cuenta", cuerpo: undefined },
+    ]);
+    expect(respuesta).toEqual({
+      ok: true,
+      estado: 200,
+      cuerpo: { nombre: "Laura", correo: null },
+    });
+  });
+});
 
 describe("pedidos de acceso", () => {
   it("cada función llama a su ruta del contrato", async () => {
