@@ -330,7 +330,7 @@
    el diseño de Android. Desde ahí, una barra de 240 px (3/7 de la columna de lectura: no hay token propio) a alto
    completo que no se desplaza con el contenido, con «Registrar» arriba de los destinos (medidas del componente de
    Penpot: 24 px arriba, 16 a los lados, 8 entre las filas). El destino activo lleva las tres señales de 5.9: color,
-   píldora tras el ícono y seminegrita. El corte va en ch, como el de PN-01. */
+   píldora tras el ícono y seminegrita. El corte es de 768 px, como el de PN-01. */
 .navegacion-lateral {
   display: none;
 }
@@ -385,7 +385,7 @@
   background: var(--color-navegacion-indicador);
 }
 
-@media (min-width: 96ch) {
+@media (min-width: 768px) {
   .con-navegacion {
     display: grid;
     grid-template-columns: calc(var(--tamano-columna-contenido) * 3 / 7) minmax(
@@ -636,8 +636,7 @@
 }
 
 /* PN-01 y PN-02 en la web (E14-PRR 4.1): la lista a la izquierda y el detalle a la derecha, sin cambiar de página.
-   El corte de 768 px de E14 se escribe en ch (96ch con la letra por defecto): la prueba de estilos no admite px, em ni rem
-   y una consulta de medios no puede usar un token. Por debajo, una pantalla a la vez: la lista o el detalle. */
+   El corte de 768 px de E14 se escribe en px dentro de la consulta de medios, que no puede usar un token. Por debajo, una pantalla a la vez: la lista o el detalle. */
 .columna--ancha {
   max-width: none;
 }
@@ -711,23 +710,23 @@
 }
 
 /* Las dos columnas empiezan cuando caben junto a la Navegación lateral: 768 px de contenido más los 240 de la barra
-   (126ch). Entre 768 y 1008 px va la barra y una pantalla a la vez, como por debajo de 768: a 768 px la lista de 5/12
+   (1008 px). Entre 768 y 1008 px va la barra y una pantalla a la vez, como por debajo de 768: a 768 px la lista de 5/12
    medía menos de 200 px y las filas se salían de la tarjeta. */
-@media (max-width: 125.9ch) {
+@media (max-width: 1007.98px) {
   .movimientos--abierto .movimientos__lista,
   .movimientos:not(.movimientos--abierto) .movimientos__detalle {
     display: none;
   }
 }
 
-@media (min-width: 96ch) {
+@media (min-width: 768px) {
   /* «Registrar» vive en la Navegación lateral (E14-PRR 4.1, variante web); el de la lista es el de Android. */
   .movimientos__registrar {
     display: none;
   }
 }
 
-@media (min-width: 126ch) {
+@media (min-width: 1008px) {
   .movimientos {
     grid-template-columns: 5fr 7fr;
   }
@@ -845,7 +844,7 @@
   background: var(--color-fondo-pagina);
 }
 
-@media (max-width: 95.9ch) {
+@media (max-width: 767.98px) {
   .hoja__velo {
     position: fixed;
     inset: 0;
@@ -869,7 +868,7 @@
 
 /* F-1 en la web (E14-PPN 3.1, variante web): por debajo de 768 px la columna de Android; desde ahí un contenedor de
    960 px (12/7 de la columna de lectura: la derecha, de 7/12, queda como ella) con el cuadro de lenguaje natural a la
-   izquierda (5/12) y el formulario, o «Revisa y confirma», a la derecha (7/12). El corte se escribe en ch, como el de PN-01. */
+   izquierda (5/12) y el formulario, o «Revisa y confirma», a la derecha (7/12). El corte es de 768 px, como el de PN-01. */
 .registro {
   display: grid;
   gap: var(--espacio-6);
@@ -888,13 +887,13 @@
 /* Bug 266: en la columna de Android, «Revisa y confirma» reemplaza todo el formulario, también el cuadro (E14-PPN 3.1,
    fila 1). `display: none` lo saca de la vista, del orden del teclado y del árbol de accesibilidad, y el cuadro sigue
    montado con su texto y sus avisos para cuando se vuelve al formulario. */
-@media (max-width: 95.9ch) {
+@media (max-width: 767.98px) {
   .registro--en-paso .registro__cuadro {
     display: none;
   }
 }
 
-@media (min-width: 96ch) {
+@media (min-width: 768px) {
   .columna--registro {
     max-width: calc(var(--tamano-columna-contenido) * 12 / 7);
   }
@@ -942,7 +941,7 @@
 
 /* PN-06, PN-07 y PN-08 en la web (E14-PPA 4.1 a 4.3): en el contenedor de 960 px del formulario de registro, dos
    columnas, la izquierda de 5/12 y la derecha de 7/12; por debajo de 768 px, la columna de Android. En PN-08 «Confirmar
-   todos» ocupa la columna derecha y, por debajo de 768 px, queda solo, como en PN-01. El corte va en ch, como el de PN-01. */
+   todos» ocupa la columna derecha y, por debajo de 768 px, queda solo, como en PN-01. El corte es de 768 px, como el de PN-01. */
 .presupuesto {
   display: grid;
   gap: var(--espacio-6);
@@ -956,7 +955,7 @@
   min-width: 0;
 }
 
-@media (min-width: 96ch) {
+@media (min-width: 768px) {
   .presupuesto {
     grid-template-columns: 5fr 7fr;
     gap: var(--espacio-8);
@@ -968,7 +967,7 @@
   }
 }
 
-@media (max-width: 95.9ch) {
+@media (max-width: 767.98px) {
   .presupuesto--abierto > .presupuesto__columna:not(.presupuesto__detalle) {
     display: none;
   }
