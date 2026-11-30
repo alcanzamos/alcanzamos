@@ -233,11 +233,12 @@ describe("PN-06 · Presupuesto del periodo por categorías (E14-PPA 4.1)", () =>
   it("lleva la Navegación lateral (bug 233), con «Registrar» primario y «Presupuesto» activo (E14-PPA 4.1, variante web; E14-SDD v2.4)", async () => {
     api([laura]);
     await abrir();
-    const barra = within(screen.getByRole("navigation"));
+    const barra = within(screen.getAllByRole("navigation")[0]!);
     expect(barra.getAllByRole("link").map((e) => e.textContent)).toEqual([
       "Registrar",
       "Movimientos",
       "Presupuesto",
+      "Perfil",
     ]);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",

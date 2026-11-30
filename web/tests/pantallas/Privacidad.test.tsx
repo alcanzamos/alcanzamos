@@ -172,13 +172,17 @@ describe("PN-63 · Información de privacidad desde el menú", () => {
     expect(window.location.pathname).toBe("/cuenta/seguridad");
   });
 
-  it("lleva la Navegación lateral, sin destino activo (E14-PCP 4.6, variante web); el primer uso no la lleva", () => {
+  it("lleva la Navegación lateral, con Perfil activo (E14-PCP 4.6, variante web); el primer uso no la lleva", () => {
     const { unmount } = render(<Privacidad desdeElMenu />);
-    const barra = within(screen.getByRole("navigation"));
+    const barra = within(screen.getAllByRole("navigation")[0]!);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
     );
-    for (const enlace of barra.getAllByRole("link"))
+    expect(barra.getByRole("link", { name: "Perfil" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    for (const enlace of barra.getAllByRole("link", { name: /^(?!Perfil)/ }))
       expect(enlace).not.toHaveAttribute("aria-current");
     unmount();
     render(<Privacidad />);

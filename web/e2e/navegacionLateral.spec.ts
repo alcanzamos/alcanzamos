@@ -3,8 +3,8 @@ import { responder, simularApi, sinViolaciones } from "./ayudas";
 import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 
 // Bug 233 (USA-008): las pantallas web con sesión llevan la Navegación lateral web de E14-SDD 5.13, con
-// «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 768 px; por debajo, el
-// diseño de Android, sin la barra. Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
+// «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 768 px; de 600 a 767 es el
+// riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
 // de E14-SDD 5.13, versión 2.4).
 const barra = (page: Page) => page.getByRole("navigation");
 const enlace = (page: Page, nombre: string) =>
@@ -71,10 +71,9 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
         activo ? 1 : 0,
       );
       if (activo)
-        await expect(enlace(page, activo)).toHaveAttribute(
-          "aria-current",
-          "page",
-        );
+        await expect(
+          barra(page).getByRole("link", { name: activo, includeHidden: true }),
+        ).toHaveAttribute("aria-current", "page");
 
       await sinViolaciones(page);
 
@@ -90,13 +89,11 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       await page.keyboard.press("Tab");
       await expect(enlace(page, "Presupuesto")).toBeFocused();
 
-      // El corte es el de E14: a 768 px sigue; a 767 y a 360 px, el diseño de Android, sin la barra.
+      // A 768 px sigue la barra de 240; a 767 px entra el riel de 96 (los cortes del riel, en navegacionPorTamano.spec.ts).
       await page.setViewportSize({ width: 768, height: 900 });
-      await expect(barra(page)).toBeVisible();
+      expect((await barra(page).boundingBox())!.width).toBe(240);
       await page.setViewportSize({ width: 767, height: 900 });
-      await expect(barra(page)).toBeHidden();
-      await page.setViewportSize({ width: 360, height: 900 });
-      await expect(barra(page)).toBeHidden();
+      expect((await barra(page).boundingBox())!.width).toBe(96);
     });
   }
 
@@ -109,7 +106,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
     });
   }
 
-  test("en PN-01 la web tiene un solo «Registrar»: el de la barra desde 768 px y el de la lista por debajo", async ({
+  test("en PN-01 la web tiene un solo «Registrar» a la vista en cada ancho: el de la navegación, nunca el de la lista", async ({
     page,
   }) => {
     const pn01 = pantallas.find((p) => p.nombre.startsWith("PN-01"))!;
@@ -120,11 +117,13 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
     await expect(visibles).toHaveCount(1);
     await expect(visibles).toHaveClass(/\bboton--primario\b/);
     await expect(barra(page)).toContainText("Registrar");
-    await page.setViewportSize({ width: 360, height: 900 });
-    await expect(visibles).toHaveCount(1);
-    await expect(
-      page.getByRole("main").getByRole("link", { name: "Registrar" }),
-    ).toBeVisible();
+    for (const ancho of [360, 599, 600, 767]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await expect(visibles).toHaveCount(1);
+      await expect(
+        page.getByRole("main").getByRole("link", { name: "Registrar" }),
+      ).toBeHidden();
+    }
   });
 
   test("PN-01 junto a la barra: de 768 a 1007 px una pantalla a la vez; desde 1008 px, la lista y el detalle juntos", async ({

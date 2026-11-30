@@ -130,7 +130,11 @@ export function BorrarCuenta() {
   }
 
   return (
-    <Pagina titulo={t.borrarMiCuenta} atras="/cuenta/seguridad" lateral={{}}>
+    <Pagina
+      titulo={t.borrarMiCuenta}
+      atras="/cuenta/seguridad"
+      lateral={{ activo: "perfil" }}
+    >
       {estado.fase === "error" && (
         <>
           <Aviso {...estado.aviso} />

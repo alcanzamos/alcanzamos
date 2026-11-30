@@ -100,7 +100,7 @@ export function SeRepite() {
     <Pagina
       titulo={p.titulo}
       atras="/registrar"
-      lateral={{ registrarSecundario: true }}
+      lateral={{ registrarSecundario: true, sinBarraInferior: true }}
     >
       <p>{p.intro}</p>
       <ChipsDeEleccion

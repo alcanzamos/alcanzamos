@@ -108,13 +108,15 @@ test.describe("PN-06 · Presupuesto del periodo por categorías", () => {
     const categorias = await tarjeta(page, "Por categoría").boundingBox();
     expect(categorias!.y).toBeGreaterThan(resumen!.y + resumen!.height);
     expect(Math.abs(categorias!.x - resumen!.x)).toBeLessThan(1);
-    // Sin la Navegación lateral: «Registrar» es el de arriba del resumen, como en Android.
-    await expect(page.getByRole("navigation")).toBeHidden();
+    // Con la barra inferior: «Registrar» es el fijo de la barra, no el de arriba del resumen.
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name: "Registrar" }),
+    ).toBeVisible();
     await expect(
       page
         .getByRole("main")
         .getByRole("link", { name: "Registrar", exact: true }),
-    ).toBeVisible();
+    ).toBeHidden();
     await sinViolaciones(page);
   });
 

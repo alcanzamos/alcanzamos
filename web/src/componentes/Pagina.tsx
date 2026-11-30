@@ -3,6 +3,7 @@ import { alTocarEnlace, llegoNavegando } from "../enrutador";
 import type { DatosDeAviso } from "../textos";
 import { IconoAtras } from "./Iconos";
 import { MensajeDeEstado } from "./MensajeDeEstado";
+import { NavegacionInferior, PerfilSuperior } from "./NavegacionInferior";
 import { NavegacionLateral, type Lateral } from "./NavegacionLateral";
 import logo from "../../../marca/logo-horizontal-color.svg";
 import { formatear, textos } from "../textos/es.generated";
@@ -81,10 +82,15 @@ export function Pagina({
       {children}
     </main>
   );
+  // El riel o la barra lateral y el ícono Perfil van antes del contenido; la barra inferior, después (E14-GDA v0.4, 5).
   return lateral ? (
-    <div className="con-navegacion">
+    <div
+      className={`con-navegacion${lateral.sinBarraInferior ? "" : " con-navegacion--inferior"}`}
+    >
       <NavegacionLateral {...lateral} />
+      <PerfilSuperior activo={lateral.activo} />
       {contenido}
+      {!lateral.sinBarraInferior && <NavegacionInferior {...lateral} />}
     </div>
   ) : (
     contenido

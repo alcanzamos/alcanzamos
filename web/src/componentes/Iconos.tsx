@@ -90,6 +90,15 @@ export const IconoPresupuesto = () => (
   </Icono>
 );
 
+// Perfil, de la navegación (E14-GDA v0.4, 5): una persona, cabeza y hombros. Es el componente «Ícono / Perfil» de Penpot
+// («Identidad y sistema de diseño», página 07), de 24 × 24 con trazo de 2.
+export const IconoPerfil = () => (
+  <Icono>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7" />
+  </Icono>
+);
+
 // Cerrar, de la Hoja inferior (E14-SDD 5.12): una equis.
 export const IconoCerrar = () => (
   <Icono>

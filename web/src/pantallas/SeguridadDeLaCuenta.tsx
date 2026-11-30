@@ -77,7 +77,7 @@ export function SeguridadDeLaCuenta() {
     <Pagina
       titulo={textos.seguridadDeLaCuenta.titulo}
       estado={llegada}
-      lateral={{}}
+      lateral={{ activo: "perfil" }}
     >
       {sinConexion && <Aviso {...avisos.sinConexion} />}
       {estado.fase === "error" && (

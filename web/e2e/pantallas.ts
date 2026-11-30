@@ -142,7 +142,7 @@ const encabezado = (page: Page, nombre: string) =>
 /** Lo que la Navegación lateral web (E14-SDD 5.13) muestra en una pantalla con sesión. */
 export type Lateral = {
   /** El enlace con `aria-current="page"`; `null` cuando la pantalla no es un destino (E14-PTU 4.0). */
-  activo: "Movimientos" | "Presupuesto" | "Registrar" | null;
+  activo: "Movimientos" | "Presupuesto" | "Registrar" | "Perfil" | null;
   /** Secundario donde la pantalla ya tiene su Primario: un solo Primario por pantalla (E14-SDD 5.13). */
   registrar: "primario" | "secundario";
 };
@@ -217,7 +217,7 @@ export const pantallas: Pantalla[] = [
   },
   {
     nombre: "PN-63 /cuenta/privacidad (desde el menú)",
-    lateral: { activo: null, registrar: "primario" },
+    lateral: { activo: "Perfil", registrar: "primario" },
     preparar: sinApi,
     abrir: async (page) => {
       await page.goto("/cuenta/privacidad");
@@ -276,7 +276,7 @@ export const pantallas: Pantalla[] = [
   },
   {
     nombre: "PN-68 /politica abierta desde PN-71 (con sesión)",
-    lateral: { activo: null, registrar: "primario" },
+    lateral: { activo: "Perfil", registrar: "primario" },
     preparar: sinApi,
     abrir: abrirConTitulo(
       "/politica?desde=%2Fcuenta%2Fseguridad",
@@ -285,7 +285,7 @@ export const pantallas: Pantalla[] = [
   },
   {
     nombre: "PN-69 /cuenta/borrar",
-    lateral: { activo: null, registrar: "primario" },
+    lateral: { activo: "Perfil", registrar: "primario" },
     preparar: (page) =>
       simularApi(page, {
         "GET /api/v1/cuenta/borrado": responder(200, {
@@ -302,13 +302,13 @@ export const pantallas: Pantalla[] = [
   },
   {
     nombre: "PN-71 /cuenta/seguridad",
-    lateral: { activo: null, registrar: "primario" },
+    lateral: { activo: "Perfil", registrar: "primario" },
     preparar: (page) => simularApi(page, sesion),
     abrir: abrirConTitulo("/cuenta/seguridad", "Seguridad de la cuenta"),
   },
   {
     nombre: "PN-73 /cuenta/contrasena",
-    lateral: { activo: null, registrar: "secundario" },
+    lateral: { activo: "Perfil", registrar: "secundario" },
     preparar: sinApi,
     abrir: abrirConTitulo("/cuenta/contrasena", "Cambiar mi contraseña"),
   },

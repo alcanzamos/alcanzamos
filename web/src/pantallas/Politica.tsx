@@ -76,7 +76,11 @@ export function Politica() {
   const { atras, lateral } = origenDeLaPolitica(parametros);
   const fecha = diaEnPalabras(VERSION_DE_LA_POLITICA.fecha);
   return (
-    <Pagina titulo={t.titulo} atras={atras} lateral={lateral ? {} : undefined}>
+    <Pagina
+      titulo={t.titulo}
+      atras={atras}
+      lateral={lateral ? { activo: "perfil" } : undefined}
+    >
       <p className="nota">
         <IconoInformacion />
         <span>

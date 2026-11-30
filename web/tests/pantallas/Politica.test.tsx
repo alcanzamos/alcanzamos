@@ -223,7 +223,7 @@ describe("PN-68 · Atrás y la barra lateral según de dónde se abre", () => {
     expect(atras).toHaveAttribute("href", desde);
     if (lateral)
       expect(
-        within(screen.getByRole("navigation")).getByRole("link", {
+        within(screen.getAllByRole("navigation")[0]!).getByRole("link", {
           name: "Registrar",
         }),
       ).toBeInTheDocument();
@@ -232,12 +232,15 @@ describe("PN-68 · Atrás y la barra lateral según de dónde se abre", () => {
     expect(window.location.pathname).toBe(desde);
   });
 
-  it("con la barra lateral, sin destino activo", () => {
+  it("con la barra lateral, Perfil activo y ningún destino más", () => {
     abrir("/cuenta/seguridad");
     render(<Politica />);
-    for (const enlace of within(screen.getByRole("navigation")).getAllByRole(
-      "link",
-    ))
+    const barra = within(screen.getAllByRole("navigation")[0]!);
+    expect(barra.getByRole("link", { name: "Perfil" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    for (const enlace of barra.getAllByRole("link", { name: /^(?!Perfil)/ }))
       expect(enlace).not.toHaveAttribute("aria-current");
   });
 

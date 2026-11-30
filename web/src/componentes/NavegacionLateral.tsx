@@ -1,14 +1,24 @@
 import { alTocarEnlace } from "../enrutador";
 import { textos } from "../textos/es.generated";
-import { IconoAgregar, IconoMovimientos, IconoPresupuesto } from "./Iconos";
+import {
+  IconoAgregar,
+  IconoMovimientos,
+  IconoPerfil,
+  IconoPresupuesto,
+} from "./Iconos";
 
 /** El lugar de la barra donde está la persona; sin él, la pantalla no es un destino (E14-PTU 4.0). */
-export type Lugar = "registrar" | "movimientos" | "presupuesto";
+export type Lugar = "registrar" | "movimientos" | "presupuesto" | "perfil";
+
+/** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
+export const RUTA_DE_PERFIL = "/cuenta/seguridad";
 
 export type Lateral = {
   activo?: Lugar;
   /** Donde la pantalla ya tiene su Botón · Primario, «Registrar» pasa a Secundario (E14-SDD 5.13). */
   registrarSecundario?: boolean;
+  /** El formulario de registro y PN-03 no llevan la barra inferior en celular (conservan el ícono Perfil); el riel y la barra lateral sí (E14-SDD 5.14). */
+  sinBarraInferior?: boolean;
 };
 
 // Los destinos de E14-SDD 5.9, en su orden, que ya existen en la web (nota del 2026-11-10 de 5.13): «Presupuesto» va
@@ -28,8 +38,9 @@ const destinos = [
   },
 ] as const;
 
-// Navegación lateral web (E14-SDD 5.13): 240 px desde 768 px, con «Registrar» arriba de los destinos. Por debajo
-// de 768 px no se ve: la web usa el diseño de Android. El activo lleva aria-current y las tres señales de 5.9.
+// Navegación lateral web (E14-SDD 5.13): 240 px desde 768 px, con «Registrar» arriba de los destinos. De 600 a 767 px
+// es el riel de 96 px (E14-GDA v0.4, 5), con «Perfil» al pie; por debajo de 600 px no se ve: va la barra inferior.
+// El activo lleva aria-current y las tres señales de 5.9.
 export function NavegacionLateral({
   activo,
   registrarSecundario = false,
@@ -63,6 +74,17 @@ export function NavegacionLateral({
           </li>
         ))}
       </ul>
+      <a
+        href={RUTA_DE_PERFIL}
+        className="navegacion-lateral__destino navegacion-lateral__perfil"
+        aria-current={actual("perfil")}
+        onClick={alTocarEnlace(RUTA_DE_PERFIL)}
+      >
+        <span className="navegacion-lateral__pildora">
+          <IconoPerfil />
+        </span>
+        {textos.pagina.perfil}
+      </a>
     </nav>
   );
 }

@@ -48,7 +48,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     ).toBeNull();
     expect(contenido.queryByRole("link", { name: "Registrar" })).toBeNull();
     expect(
-      within(screen.getByRole("navigation")).getByRole("link", {
+      within(screen.getAllByRole("navigation")[0]!).getByRole("link", {
         name: "Registrar",
       }),
     ).toHaveAttribute("href", "/registrar");

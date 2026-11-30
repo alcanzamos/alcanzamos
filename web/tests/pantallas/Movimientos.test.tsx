@@ -150,7 +150,7 @@ describe("PN-01 · Movimientos: lista y filtros (E14-PRR 4.1)", () => {
       within(screen.getByRole("main")).getByRole("link", { name: "Registrar" }),
     ).toHaveAttribute("href", "/registrar");
     expect(
-      within(screen.getByRole("navigation")).getByRole("link", {
+      within(screen.getAllByRole("navigation")[0]!).getByRole("link", {
         name: "Movimientos",
       }),
     ).toHaveAttribute("aria-current", "page");
