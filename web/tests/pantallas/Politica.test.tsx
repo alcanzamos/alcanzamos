@@ -160,7 +160,7 @@ describe("PN-68 · lo que dice", () => {
         "Si escribes por un menor a tu cargo, dinos su nombre. Si no tienes cuenta y quieres que quitemos tu nombre de una deuda que otra persona registró, escribe al mismo correo.",
       ),
     ).toBeInTheDocument();
-    expect(t.getByText("Cuánto tardamos.")).toBeInTheDocument();
+    expect(t.getByText("Cuánto tardamos")).toBeInTheDocument();
   });
 
   // D-200 (2): las personas de 12 a 17 años, al final de la tarjeta.
