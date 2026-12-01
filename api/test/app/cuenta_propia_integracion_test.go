@@ -5,6 +5,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -97,6 +98,38 @@ func TestLaCuentaPropiaDaElNombreYElCorreoSoloDeQuienPide(t *testing.T) {
 
 	// Ni nombre ni correo, ni el id de la cuenta, quedan en el registro.
 	for _, dato := range []string{"Laura", "laura@", "Pedro", "pedro@", laura, pedro, cookieLaura.Value} {
+		if strings.Contains(registro.String(), dato) {
+			t.Errorf("el registro lleva %q:\n%s", dato, registro)
+		}
+	}
+}
+
+func TestLaCuentaPropiaConBearerDaLosDatosDeQuienPide(t *testing.T) {
+	pool := pgtest.Nueva(t)
+	_, cookieLaura := sembrarPersona(t, pool, "Laura Ríos", "laura@ejemplo.test", "")
+	_, cookiePedro := sembrarPersona(t, pool, "Pedro Gómez", "pedro@ejemplo.test", "")
+	api, registro := armarAPI(t, pool)
+
+	// Android no usa cookie: solo el token en Authorization.
+	pedir := func(token string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/api/v1/cuenta", nil)
+		r.RemoteAddr = "203.0.113.7:4321"
+		r.Header.Set("Authorization", "Bearer "+token)
+		rr := httptest.NewRecorder()
+		api.ServeHTTP(rr, r)
+		return rr
+	}
+	rr := pedir(cookieLaura.Value)
+	if rr.Code != 200 || strings.TrimSpace(rr.Body.String()) != `{"nombre":"Laura Ríos","correo":"laura@ejemplo.test"}` || rr.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("Laura: %d %s %v", rr.Code, rr.Body, rr.Header())
+	}
+	if rr := pedir(cookiePedro.Value); rr.Code != 200 || !strings.Contains(rr.Body.String(), "Pedro Gómez") || strings.Contains(rr.Body.String(), "Laura") {
+		t.Errorf("Pedro: %d %s", rr.Code, rr.Body)
+	}
+	if rr := pedir(strings.Repeat("a", 43)); rr.Code != 401 || strings.Contains(rr.Body.String(), "Laura") {
+		t.Errorf("token desconocido: %d %s", rr.Code, rr.Body)
+	}
+	for _, dato := range []string{"Laura", "laura@", "Pedro", "pedro@", cookieLaura.Value, cookiePedro.Value} {
 		if strings.Contains(registro.String(), dato) {
 			t.Errorf("el registro lleva %q:\n%s", dato, registro)
 		}

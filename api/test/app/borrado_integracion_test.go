@@ -32,26 +32,7 @@ var versionTexto = autorizacion.VersionActual.Texto()
 // servir arma el API de verdad sobre la base y devuelve cómo llamarlo y el registro, que se llena solo.
 func servir(t *testing.T, pool *pgxpool.Pool) (llamar func(metodo, ruta, cuerpo string, cookies ...*http.Cookie) *httptest.ResponseRecorder, registro *bytes.Buffer) {
 	t.Helper()
-	ctx := context.Background()
-	entorno := map[string]string{
-		"CORREO_SMTP": "127.0.0.1:1", "CORREO_REMITENTE": "a@b.test", "CORREO_PRIVACIDAD": "p@b.test",
-		"URL_PUBLICA": "https://app.b.test",
-	}
-	cfg, err := config.Cargar(func(k string) string { return entorno[k] })
-	if err != nil {
-		t.Fatal(err)
-	}
-	registro = &bytes.Buffer{}
-	enrutador, esperar, err := app.ArmarEnrutador(ctx, cfg, pool, slog.New(slog.NewJSONHandler(registro, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(esperar)
-	api, err := enrutador.Construir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := csrftest.ConCabeceras(servidor.ManejadorConAPI(api))
+	h, registro := armarAPI(t, pool)
 	llamar = func(metodo, ruta, cuerpo string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(metodo, ruta, strings.NewReader(cuerpo))
 		r.RemoteAddr = "203.0.113.7:4321"
@@ -62,8 +43,32 @@ func servir(t *testing.T, pool *pgxpool.Pool) (llamar func(metodo, ruta, cuerpo 
 		h.ServeHTTP(rr, r)
 		return rr
 	}
-
 	return llamar, registro
+}
+
+// armarAPI arma el API de verdad sobre la base y devuelve su manejador y el registro, que se llena solo.
+func armarAPI(t *testing.T, pool *pgxpool.Pool) (http.Handler, *bytes.Buffer) {
+	t.Helper()
+	ctx := context.Background()
+	entorno := map[string]string{
+		"CORREO_SMTP": "127.0.0.1:1", "CORREO_REMITENTE": "a@b.test", "CORREO_PRIVACIDAD": "p@b.test",
+		"URL_PUBLICA": "https://app.b.test",
+	}
+	cfg, err := config.Cargar(func(k string) string { return entorno[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	registro := &bytes.Buffer{}
+	enrutador, esperar, err := app.ArmarEnrutador(ctx, cfg, pool, slog.New(slog.NewJSONHandler(registro, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(esperar)
+	api, err := enrutador.Construir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return csrftest.ConCabeceras(servidor.ManejadorConAPI(api)), registro
 }
 
 // US-53 de punta a punta, con el servidor armado de verdad y una base propia: entrar, borrar la cuenta, y comprobar

@@ -113,18 +113,40 @@ func TestGetCuentaSinSesionDa401YConErroresNoFiltraNada(t *testing.T) {
 			t.Errorf("%v: %d %s", err, rr.Code, rr.Body)
 		}
 	}
-	if strings.Contains(registro.String(), "Laura") {
-		t.Errorf("registro con el nombre: %s", registro)
+	if strings.Contains(registro.String(), "Laura") || strings.Contains(registro.String(), personaQueBorra) {
+		t.Errorf("registro con el nombre o el id de la persona: %s", registro)
 	}
 }
 
-func TestPostCuentaNoExiste(t *testing.T) {
-	h, token := apiDePerfil(t, &repoDePerfilFalso{}, &bytes.Buffer{})
+func TestUnMetodoNoAdmitidoEnCuentaDaElErrorDelEnrutadorSinDatosPersonales(t *testing.T) {
+	registro := &bytes.Buffer{}
+	repo := &repoDePerfilFalso{perfil: cuenta.Perfil{Nombre: "Laura"}}
+	h, token := apiDePerfil(t, repo, registro)
 	r := httptest.NewRequest("POST", "/api/v1/cuenta", strings.NewReader(`{"nombre":"otro"}`))
 	r.AddCookie(&http.Cookie{Name: "__Host-sesion", Value: token()})
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, r)
-	if rr.Code == 200 {
-		t.Errorf("el método no admitido no debe responder 200")
+	// El Enrutador no declara el método: lo atiende su 404 en JSON de todo lo no registrado bajo /api/.
+	if rr.Code != http.StatusNotFound || strings.TrimSpace(rr.Body.String()) != `{"error":"no_encontrado"}` {
+		t.Errorf("estado %d, se esperaba 404 no_encontrado: %s", rr.Code, rr.Body)
+	}
+	if strings.Contains(rr.Body.String(), "Laura") || strings.Contains(rr.Body.String(), "otro") || len(repo.de) != 0 {
+		t.Errorf("datos personales o lectura de la base: %s %v", rr.Body, repo.de)
+	}
+}
+
+func TestSinSujetoEnElContextoDa401SinTocarElRepositorio(t *testing.T) {
+	repo := &repoDePerfilFalso{perfil: cuenta.Perfil{Nombre: "Laura"}}
+	h := cuenta.NuevoHandlerDePerfil(cuenta.NuevoServicioDePerfil(repo), slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	vacio := seguridad.Sujeto{Verificada: true, Autorizada: true}
+	for nombre, ctx := range map[string]context.Context{
+		"sin sujeto":        context.Background(),
+		"con persona vacía": servidor.ConSujeto(context.Background(), vacio),
+	} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/v1/cuenta", nil).WithContext(ctx))
+		if rr.Code != 401 || strings.TrimSpace(rr.Body.String()) != `{"error":"sin_sesion"}` || len(repo.de) != 0 {
+			t.Errorf("%s: %d %s, lecturas %v", nombre, rr.Code, rr.Body, repo.de)
+		}
 	}
 }

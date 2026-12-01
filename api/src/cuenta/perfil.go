@@ -50,13 +50,19 @@ func NuevoHandlerDePerfil(s *ServicioDePerfil, log *slog.Logger) *HandlerDePerfi
 // Registrar añade la ruta. Es `requiere_autorizacion`, como las demás que leen lo propio de la cuenta (el ingreso
 // anterior, los movimientos): solo la cuenta verificada y con sus autorizaciones al día lee su nombre y su correo.
 func (h *HandlerDePerfil) Registrar(e *servidor.Enrutador) {
-	e.Registrar(seguridad.RequiereAutorizacion, "GET /api/v1/cuenta", http.HandlerFunc(h.leer))
+	e.Registrar(seguridad.RequiereAutorizacion, "GET /api/v1/cuenta", h)
 }
 
-// leer atiende GET /api/v1/cuenta: `{"nombre": …, "correo": … | null}` de la persona de la sesión, y de nadie más: no
+// ServeHTTP atiende GET /api/v1/cuenta: `{"nombre": …, "correo": … | null}` de la persona de la sesión, y de nadie más: no
 // lee ningún dato del pedido. `no-store`. `401 sin_sesion` si la cuenta ya no existe. Nunca registra el nombre ni el correo.
-func (h *HandlerDePerfil) leer(w http.ResponseWriter, r *http.Request) {
-	sujeto, _ := servidor.SujetoDe(r.Context())
+// Sin Sujeto en el contexto, o con la persona vacía, responde `401 sin_sesion` sin tocar el repositorio: nunca lee «la
+// persona vacía».
+func (h *HandlerDePerfil) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	sujeto, ok := servidor.SujetoDe(r.Context())
+	if !ok || sujeto.Persona == "" {
+		servidor.EscribirError(w, http.StatusUnauthorized, servidor.CodigoSinSesion)
+		return
+	}
 	perfil, err := h.servicio.De(r.Context(), sujeto.Persona)
 	switch {
 	case errors.Is(err, ErrNoExiste):
