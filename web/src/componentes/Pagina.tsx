@@ -24,6 +24,7 @@ export function Pagina({
   estado,
   ancha = false,
   registro = false,
+  atrasSoloCelular = false,
   lateral,
   children,
 }: {
@@ -34,6 +35,8 @@ export function Pagina({
   /** Dos columnas, sin el ancho máximo de la columna de lectura (PN-01 en la web). */
   ancha?: boolean;
   registro?: boolean;
+  /** El enlace Atrás solo se ve bajo 600 px (PN-71: de 600 en adelante la navegación ya lleva a PN-01). */
+  atrasSoloCelular?: boolean;
   lateral?: Lateral;
   children?: ReactNode;
 }) {
@@ -58,7 +61,7 @@ export function Pagina({
           {typeof atras === "string" ? (
             <a
               href={atras}
-              className="barra__atras"
+              className={`barra__atras${atrasSoloCelular ? " barra__atras--celular" : ""}`}
               aria-label={textos.pagina.atras}
               onClick={alTocarEnlace(atras)}
             >
@@ -83,14 +86,17 @@ export function Pagina({
     </main>
   );
   // El riel o la barra lateral y el ícono Perfil van antes del contenido; la barra inferior, después (E14-GDA v0.4, 5).
+  // Bajo 600 px solo PN-01 y PN-06 llevan la barra inferior, el «Registrar» fijo y el ícono Perfil (E14-SDD 5.11 y
+  // 5.14), y lo piden con `barraInferior`; las demás pantallas llevan Barra superior con Atrás o nada.
+  const principal = lateral?.barraInferior === true;
   return lateral ? (
     <div
-      className={`con-navegacion${lateral.sinBarraInferior ? "" : " con-navegacion--inferior"}`}
+      className={`con-navegacion${principal ? " con-navegacion--inferior" : ""}`}
     >
       <NavegacionLateral {...lateral} />
-      <PerfilSuperior activo={lateral.activo} />
+      {principal && <PerfilSuperior activo={lateral.activo} />}
       {contenido}
-      {!lateral.sinBarraInferior && <NavegacionInferior {...lateral} />}
+      {principal && <NavegacionInferior {...lateral} />}
     </div>
   ) : (
     contenido

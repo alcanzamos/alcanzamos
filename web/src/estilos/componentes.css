@@ -322,6 +322,13 @@
   cursor: pointer;
 }
 
+/* Atrás de PN-71: solo bajo 600 px; de ahí en adelante va el riel y no cambia nada. */
+@media (min-width: 600px) {
+  .barra__atras--celular {
+    display: none;
+  }
+}
+
 .barra__atras:active {
   background: var(--color-accion-secundaria-fondo-presionado);
 }

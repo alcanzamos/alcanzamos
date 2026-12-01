@@ -152,7 +152,11 @@ export function Movimientos() {
       titulo={m.titulo}
       estado={aviso}
       ancha
-      lateral={{ activo: "movimientos" }}
+      lateral={{
+        activo: "movimientos",
+        // PN-01 es la lista; PN-02 (el detalle) y «Confirmar todos» no llevan la barra inferior.
+        barraInferior: !abierto && !confirmarTodos,
+      }}
     >
       <div
         className={`movimientos${(abierto && datos) || todos ? " movimientos--abierto" : ""}`}

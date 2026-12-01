@@ -184,7 +184,10 @@ describe("NavegacionInferior (E14-SDD 5.9 y 5.14)", () => {
 describe("Pagina: orden del foco y barra inferior", () => {
   it("el riel y el acceso a Perfil van antes del contenido; la barra inferior, después", () => {
     render(
-      <Pagina titulo="Movimientos" lateral={{ activo: "movimientos" }}>
+      <Pagina
+        titulo="Movimientos"
+        lateral={{ activo: "movimientos", barraInferior: true }}
+      >
         contenido
       </Pagina>,
     );
@@ -201,20 +204,58 @@ describe("Pagina: orden del foco y barra inferior", () => {
     expect(perfil).toHaveAttribute("href", "/cuenta/seguridad");
   });
 
-  it("con `sinBarraInferior` no hay barra inferior ni «Registrar» fijo, pero sí el riel y el ícono Perfil", () => {
-    const { container } = render(
-      <Pagina titulo="Registrar" lateral={{ sinBarraInferior: true }}>
+  // E14-SDD 5.11 y 5.14: la barra inferior, el «Registrar» fijo y el ícono Perfil son de PN-01 y PN-06, que lo piden con
+  // `barraInferior`; tener Movimientos o Presupuesto activo no basta (PN-02, «Confirmar todos» y PN-07 no los llevan).
+  it.each(["movimientos", "presupuesto"] as const)(
+    "con `barraInferior` y %s activo lleva barra inferior, «Registrar» fijo y el ícono Perfil",
+    (activo) => {
+      const { container } = render(
+        <Pagina titulo="Principal" lateral={{ activo, barraInferior: true }}>
+          contenido
+        </Pagina>,
+      );
+      expect(container.querySelector(".navegacion-inferior")).not.toBeNull();
+      expect(container.querySelector(".perfil-superior a")).toHaveAttribute(
+        "aria-label",
+        "Perfil",
+      );
+      expect(container.firstElementChild).toHaveClass(
+        "con-navegacion--inferior",
+      );
+    },
+  );
+
+  it.each([
+    { activo: "movimientos" },
+    { activo: "presupuesto" },
+    { activo: "perfil" },
+    { activo: "registrar" },
+    {},
+  ] as const)(
+    "sin `barraInferior` (%j) no lleva barra inferior ni ícono Perfil, pero sí el riel",
+    (lateral) => {
+      const { container } = render(
+        <Pagina titulo="Otra" lateral={lateral}>
+          contenido
+        </Pagina>,
+      );
+      expect(container.querySelectorAll("nav")).toHaveLength(1);
+      expect(container.querySelector(".navegacion-inferior")).toBeNull();
+      expect(container.querySelector(".perfil-superior")).toBeNull();
+      expect(container.firstElementChild).not.toHaveClass(
+        "con-navegacion--inferior",
+      );
+    },
+  );
+
+  it("`atrasSoloCelular` deja el enlace Atrás solo para el celular", () => {
+    render(
+      <Pagina titulo="Otra" atras="/movimientos" atrasSoloCelular>
         contenido
       </Pagina>,
     );
-    expect(container.querySelectorAll("nav")).toHaveLength(1);
-    expect(container.querySelector(".navegacion-inferior")).toBeNull();
-    expect(container.querySelector(".perfil-superior a")).toHaveAttribute(
-      "aria-label",
-      "Perfil",
-    );
-    expect(container.firstElementChild).not.toHaveClass(
-      "con-navegacion--inferior",
+    expect(screen.getByRole("link", { name: "Atrás" })).toHaveClass(
+      "barra__atras--celular",
     );
   });
 });

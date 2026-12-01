@@ -697,11 +697,7 @@ export function Registrar() {
       titulo={r.titulo}
       atras={volver ?? "/movimientos"}
       registro
-      lateral={{
-        activo: "registrar",
-        registrarSecundario: true,
-        sinBarraInferior: true,
-      }}
+      lateral={{ activo: "registrar", registrarSecundario: true }}
     >
       <FormularioDeMovimiento
         alCambiarElPaso={(accion) => setVolver(() => accion)}

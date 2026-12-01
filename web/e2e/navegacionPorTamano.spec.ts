@@ -9,6 +9,7 @@ const pn01 = pantalla("PN-01 /movimientos");
 const pn71 = pantalla("PN-71");
 const registrar = pantalla("F-1 /registrar");
 const seRepite = pantalla("PN-03 /registrar/se-repite");
+const pn06 = pantalla("PN-06 /presupuesto");
 
 const riel = (page: Page) => page.locator("nav.navegacion-lateral");
 const inferior = (page: Page) => page.locator("nav.navegacion-inferior");
@@ -92,50 +93,47 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
   });
 
   for (const cuenta of pantallas.filter((p) => p.lateral?.activo === "Perfil"))
-    test(`${cuenta.nombre}: «Activo = Perfil» en el riel y en el ícono del celular`, async ({
-      page,
-    }) => {
+    test(`${cuenta.nombre}: «Activo = Perfil» en el riel`, async ({ page }) => {
       await abrir(page, cuenta, 600);
       const enRiel = riel(page).getByRole("link", { name: "Perfil" });
       await expect(enRiel).toHaveAttribute("aria-current", "page");
       await expect(riel(page).locator("[aria-current]")).toHaveCount(1);
-      await ancho(page, 599);
-      await expect(perfilDelCelular(page)).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
     });
 
   test("«Registrar» no se desplaza: fijo sobre la barra inferior a 599 px y primero en el riel a 600", async ({
     page,
   }) => {
-    const menu = pantalla("PN-63 /cuenta/privacidad");
+    const menu = pn01;
     for (const [w, lugar] of [
       [599, inferior(page).getByRole("link", { name: "Registrar" })],
       [600, riel(page).getByRole("link").first()],
     ] as const) {
-      await abrir(page, menu, w, 500);
+      await abrir(page, menu, w, 200);
       await expect(lugar).toHaveText("Registrar");
       const antes = await lugar.boundingBox();
+      // El ratón sobre el contenido: sobre el riel, que también se desplaza, la rueda movería el riel.
+      await page.mouse.move(w - 20, 100);
       await page.mouse.wheel(0, 2000);
       await expect
         .poll(() => page.evaluate(() => window.scrollY))
         .toBeGreaterThan(0);
-      expect(await lugar.boundingBox()).toEqual(antes);
+      const despues = (await lugar.boundingBox())!;
+      expect(despues.y).toBeCloseTo(antes!.y, 0);
+      expect(despues.x).toBeCloseTo(antes!.x, 0);
     }
   });
 
   test("orden del foco: el riel va antes del contenido y la barra inferior, después", async ({
     page,
   }) => {
-    await abrir(page, pn71, 600);
+    await abrir(page, pn01, 600);
     await page.keyboard.press("Tab");
     await expect(
       riel(page).getByRole("link", { name: "Registrar" }),
     ).toBeFocused();
     await expect(inferior(page)).toHaveCSS("display", "none");
 
-    await abrir(page, pn71, 599);
+    await abrir(page, pn01, 599);
     await page.keyboard.press("Tab");
     await expect(perfilDelCelular(page)).toBeFocused();
     await expect(riel(page)).toHaveCSS("display", "none");
@@ -146,17 +144,40 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     ).toBeFocused();
   });
 
-  for (const sinBarra of [registrar, seRepite])
-    test(`${sinBarra.nombre}: a 599 px sin barra inferior; a 600 px el riel con «Registrar» primero`, async ({
+  test("599 px en PN-06: barra inferior, «Registrar» fijo e ícono Perfil, como en PN-01", async ({
+    page,
+  }) => {
+    await abrir(page, pn06, 599);
+    await expect(inferior(page).getByRole("link")).toHaveText([
+      "Registrar",
+      "Movimientos",
+      "Presupuesto",
+    ]);
+    await expect(perfilDelCelular(page)).toHaveAccessibleName("Perfil");
+    await ancho(page, 600);
+    await expect(inferior(page)).toHaveCSS("display", "none");
+    await expect(perfilSuperior(page)).toHaveCSS("display", "none");
+  });
+
+  // Las pantallas que no son principales no llevan ninguna de las tres bajo 600 px; desde 600 siguen con el riel.
+  // Solo PN-01 y PN-06 son principales: PN-02, «Confirmar todos» y PN-07 también quedan sin ellas.
+  const principales = [pn01, pn06, pantalla("PN-06 /presupuesto con la hoja")];
+  const noPrincipales = pantallas.filter(
+    (p) => p.lateral && !principales.includes(p),
+  );
+  for (const otra of noPrincipales)
+    test(`${otra.nombre}: a 599 px sin barra inferior, sin «Registrar» fijo y sin ícono Perfil; a 600 px el riel`, async ({
       page,
     }) => {
-      await abrir(page, sinBarra, 599);
+      await abrir(page, otra, 599);
       await expect(inferior(page)).toHaveCount(0);
-      await expect(perfilDelCelular(page)).toBeVisible();
-      await expect(perfilDelCelular(page)).toHaveAccessibleName("Perfil");
+      await expect(perfilSuperior(page)).toHaveCount(0);
+      await expect(page.getByRole("navigation")).toHaveCount(0);
+      await expect(
+        page.getByRole("link", { name: "Registrar", exact: true }),
+      ).toHaveCount(0);
       await expect(riel(page)).toHaveCSS("display", "none");
       await ancho(page, 600);
-      await expect(perfilSuperior(page)).toHaveCSS("display", "none");
       expect((await riel(page).boundingBox())!.width).toBe(96);
       await expect(riel(page).getByRole("link").first()).toHaveText(
         "Registrar",
@@ -164,6 +185,23 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
       await ancho(page, 1280);
       expect((await riel(page).boundingBox())!.width).toBe(240);
     });
+
+  test("PN-71 lleva Atrás a PN-01 a 599 px y no a 600", async ({ page }) => {
+    await abrir(page, pn71, 599);
+    const atras = page.getByRole("link", { name: "Atrás" });
+    await expect(atras).toBeVisible();
+    await expect(atras).toHaveAttribute("href", "/movimientos");
+    await ancho(page, 600);
+    await expect(atras).toBeHidden();
+  });
+
+  test("el formulario de registro, PN-02, «Confirmar todos» y PN-07 están entre las pantallas sin barra inferior", () => {
+    for (const inicio of ["PN-02", "«Confirmar todos» /movimientos", "PN-07"])
+      expect(noPrincipales.some((p) => p.nombre.startsWith(inicio))).toBe(true);
+    expect(noPrincipales).toContain(registrar);
+    expect(noPrincipales).toContain(seRepite);
+    expect(noPrincipales.length).toBeGreaterThanOrEqual(16);
+  });
 });
 
 test.describe("Contenedor de 1440 desde 1680 px", () => {

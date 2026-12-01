@@ -17,8 +17,8 @@ export type Lateral = {
   activo?: Lugar;
   /** Donde la pantalla ya tiene su Botón · Primario, «Registrar» pasa a Secundario (E14-SDD 5.13). */
   registrarSecundario?: boolean;
-  /** El formulario de registro y PN-03 no llevan la barra inferior en celular (conservan el ícono Perfil); el riel y la barra lateral sí (E14-SDD 5.14). */
-  sinBarraInferior?: boolean;
+  /** PN-01 y PN-06 piden la barra inferior, el «Registrar» fijo y el ícono Perfil bajo 600 px (E14-SDD 5.11 y 5.14). */
+  barraInferior?: boolean;
 };
 
 // Los destinos de E14-SDD 5.9, en su orden, que ya existen en la web (nota del 2026-11-10 de 5.13): «Presupuesto» va

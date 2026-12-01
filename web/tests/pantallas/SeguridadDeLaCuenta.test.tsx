@@ -11,6 +11,18 @@ import { SeguridadDeLaCuenta } from "../../src/pantallas/SeguridadDeLaCuenta";
 import { json, porTexto, simularApi } from "../ayudas";
 
 describe("PN-71 · Seguridad de la cuenta", () => {
+  // Bajo 600 px PN-71 lleva Barra superior con Atrás y no lleva barra inferior (E14-SDD 5.10 y 5.14); Atrás vuelve a PN-01.
+  it("lleva Atrás hacia /movimientos, solo para el celular", async () => {
+    simularApi(() => json(200, { ingreso_anterior: null }));
+    render(<SeguridadDeLaCuenta />);
+    await screen.findByText("Este es tu primer ingreso.");
+    const atras = screen.getByRole("link", { name: "Atrás" });
+    expect(atras).toHaveAttribute("href", "/movimientos");
+    expect(atras).toHaveClass("barra__atras--celular");
+    fireEvent.click(atras);
+    expect(window.location.pathname).toBe("/movimientos");
+  });
+
   it("con ingreso anterior lo dice en palabras, en Bogotá, con las filas 3 y 4", async () => {
     simularApi(() => json(200, { ingreso_anterior: "2026-11-02T02:40:00Z" }));
     render(<SeguridadDeLaCuenta />);
@@ -111,7 +123,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
     expect(
-      [...document.querySelectorAll("main a, main button")].map(
+      [...document.querySelectorAll("main > a, main > button")].map(
         (elemento) => elemento.textContent,
       ),
     ).toEqual([

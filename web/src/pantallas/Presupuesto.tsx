@@ -440,7 +440,11 @@ export function Presupuesto() {
       titulo={formatear(t.titulo, { mes })}
       estado={aviso}
       registro
-      lateral={{ activo: "presupuesto" }}
+      lateral={{
+        activo: "presupuesto",
+        // PN-06 es el modo normal; PN-07 (ingreso nulo o bajo) no lleva la barra inferior.
+        barraInferior: !r || r.modo === "normal",
+      }}
     >
       <div className="presupuesto">
         <div className="presupuesto__columna">

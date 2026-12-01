@@ -77,6 +77,8 @@ export function SeguridadDeLaCuenta() {
     <Pagina
       titulo={textos.seguridadDeLaCuenta.titulo}
       estado={llegada}
+      atras="/movimientos"
+      atrasSoloCelular
       lateral={{ activo: "perfil" }}
     >
       {sinConexion && <Aviso {...avisos.sinConexion} />}
