@@ -233,11 +233,12 @@ describe("PN-06 · Presupuesto del periodo por categorías (E14-PPA 4.1)", () =>
   it("lleva la Navegación lateral (bug 233), con «Registrar» primario y «Presupuesto» activo (E14-PPA 4.1, variante web; E14-SDD v2.4)", async () => {
     api([laura]);
     await abrir();
-    const barra = within(screen.getByRole("navigation"));
+    const barra = within(screen.getAllByRole("navigation")[0]!);
     expect(barra.getAllByRole("link").map((e) => e.textContent)).toEqual([
       "Registrar",
       "Movimientos",
       "Presupuesto",
+      "Perfil",
     ]);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
@@ -501,6 +502,28 @@ describe("PN-07 · Presupuesto con ingreso bajo o nulo (E14-PPA 4.2)", () => {
     expect(document.body.textContent).not.toMatch(prohibidas);
     expect(document.querySelector(".aviso--atencion")).toBeNull();
   };
+
+  it.each([
+    ["ingreso nulo", () => nulo()],
+    ["ingreso bajo", () => bajo],
+  ])(
+    "con %s lleva la barra inferior, «Registrar» fijo y el ícono Perfil, como en modo normal",
+    async (_, caso) => {
+      api([caso()]);
+      await abrir();
+      const inferior = document.querySelector(".navegacion-inferior")!;
+      expect(inferior).not.toBeNull();
+      expect(
+        within(inferior as HTMLElement)
+          .getAllByRole("link")
+          .map((e) => e.textContent),
+      ).toEqual(["Registrar", "Movimientos", "Presupuesto"]);
+      expect(document.querySelector(".perfil-superior a")).toHaveAttribute(
+        "aria-label",
+        "Perfil",
+      );
+    },
+  );
 
   it("con ingreso nulo: «Ingreso registrado $0», el texto, «Registrar un ingreso» y «Dejar el presupuesto en cero», sin «Sin asignar»", async () => {
     api([nulo()]);

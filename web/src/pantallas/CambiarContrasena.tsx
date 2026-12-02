@@ -72,7 +72,7 @@ export function CambiarContrasena() {
     <Pagina
       titulo={textos.cambiarContrasena.titulo}
       atras="/cuenta/seguridad"
-      lateral={{ registrarSecundario: true }}
+      lateral={{ activo: "perfil", registrarSecundario: true }}
     >
       <p>{textos.cambiarContrasena.intro}</p>
       <form className="formulario" noValidate onSubmit={enviar}>

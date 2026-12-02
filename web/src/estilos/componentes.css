@@ -322,6 +322,13 @@
   cursor: pointer;
 }
 
+/* Atrás de PN-71: solo bajo 600 px; de ahí en adelante va el riel y no cambia nada. */
+@media (min-width: 600px) {
+  .barra__atras--celular {
+    display: none;
+  }
+}
+
 .barra__atras:active {
   background: var(--color-accion-secundaria-fondo-presionado);
 }
@@ -330,7 +337,8 @@
    el diseño de Android. Desde ahí, una barra de 240 px (3/7 de la columna de lectura: no hay token propio) a alto
    completo que no se desplaza con el contenido, con «Registrar» arriba de los destinos (medidas del componente de
    Penpot: 24 px arriba, 16 a los lados, 8 entre las filas). El destino activo lleva las tres señales de 5.9: color,
-   píldora tras el ícono y seminegrita. El corte es de 768 px, como el de PN-01. */
+   píldora tras el ícono y seminegrita. El corte es de 768 px, como el de PN-01. De 600 a 767 px es el riel de 96 px
+   (E14-GDA v0.4, 5): ícono arriba, etiqueta de 14 px abajo y «Perfil» al pie; por debajo de 600 px va la barra inferior. */
 .navegacion-lateral {
   display: none;
 }
@@ -385,7 +393,56 @@
   background: var(--color-navegacion-indicador);
 }
 
+@media (min-width: 600px) and (max-width: 767.98px) {
+  .con-navegacion {
+    display: grid;
+    grid-template-columns: calc(var(--espacio-16) + var(--espacio-8)) minmax(
+        0,
+        1fr
+      );
+    align-items: start;
+  }
+
+  .navegacion-lateral {
+    position: sticky;
+    top: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-2);
+    height: 100vh;
+    overflow-y: auto;
+    padding: var(--espacio-6) var(--espacio-1);
+    border-right: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
+    background: var(--color-fondo-superficie);
+  }
+
+  .navegacion-lateral .boton {
+    flex-direction: column;
+    gap: 0;
+    padding: var(--espacio-2) 0;
+    font-size: var(--tipografia-etiqueta-font-size);
+    line-height: var(--tipografia-etiqueta-line-height);
+  }
+
+  .navegacion-lateral__destino {
+    flex-direction: column;
+    gap: 0;
+    min-height: var(--espacio-16);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .navegacion-lateral__perfil {
+    margin-top: auto;
+  }
+}
+
 @media (min-width: 768px) {
+  .navegacion-lateral__perfil {
+    display: none;
+  }
+
   .con-navegacion {
     display: grid;
     grid-template-columns: calc(var(--tamano-columna-contenido) * 3 / 7) minmax(
@@ -407,6 +464,87 @@
     padding: var(--espacio-6) var(--espacio-4);
     border-right: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
     background: var(--color-fondo-superficie);
+  }
+}
+
+/* Navegación inferior (E14-SDD 5.9) y Botón Registrar fijo (5.14), solo en celular (hasta 599 px): «Registrar» a 8 px
+   encima de la barra de 64 px, sobre una franja del color de la página para que el texto no se mezcle con el botón. El
+   ícono Perfil va arriba a la derecha. De 600 px en adelante, ninguno de los dos: va el riel. */
+.navegacion-inferior,
+.perfil-superior {
+  display: none;
+}
+
+@media (max-width: 599.98px) {
+  .con-navegacion--inferior {
+    padding-bottom: calc(
+      var(--espacio-16) + var(--tamano-tactil-minimo) + var(--espacio-4)
+    );
+  }
+
+  .perfil-superior {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--espacio-2) var(--espacio-4) 0;
+  }
+
+  .perfil-superior a {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tamano-tactil-minimo);
+    height: var(--tamano-tactil-minimo);
+    border-radius: var(--radio-total);
+    color: var(--color-navegacion-inactivo);
+  }
+
+  .perfil-superior a[aria-current="page"] {
+    background: var(--color-navegacion-indicador);
+    color: var(--color-navegacion-activo);
+  }
+
+  .navegacion-inferior {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    gap: var(--espacio-2);
+    padding: var(--espacio-2) var(--espacio-4) 0;
+    background: var(--color-fondo-pagina);
+  }
+
+  .navegacion-inferior__destinos {
+    display: flex;
+    margin: 0 calc(var(--espacio-4) * -1);
+    padding: 0;
+    border-top: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
+    background: var(--color-fondo-superficie);
+    list-style: none;
+  }
+
+  .navegacion-inferior__destinos li {
+    flex: 1;
+  }
+
+  .navegacion-inferior .navegacion-lateral__destino {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    height: var(--espacio-16);
+    padding: 0;
+  }
+}
+
+/* Desde 1680 px (E14-GDA v0.4, 4): margen de 48, separación de 32 y, donde la columna no tiene su ancho de lectura, un
+   contenedor de 1440 px centrado. */
+@media (min-width: 1680px) {
+  .con-navegacion .columna {
+    gap: var(--espacio-8);
+    padding-inline: var(--espacio-12);
+  }
+
+  .con-navegacion .columna--ancha {
+    max-width: calc(var(--espacio-16) * 22.5);
   }
 }
 
@@ -719,11 +857,10 @@
   }
 }
 
-@media (min-width: 768px) {
-  /* «Registrar» vive en la Navegación lateral (E14-PRR 4.1, variante web); el de la lista es el de Android. */
-  .movimientos__registrar {
-    display: none;
-  }
+/* «Registrar» vive siempre en la navegación (E14-GDA v0.4, 5; E14-PRR 4.1, variante web): barra inferior, riel o barra
+   lateral. El de la lista queda oculto en todos los anchos. */
+.movimientos__registrar {
+  display: none;
 }
 
 @media (min-width: 1008px) {
@@ -960,11 +1097,11 @@
     grid-template-columns: 5fr 7fr;
     gap: var(--espacio-8);
   }
+}
 
-  /* «Registrar» vive en la Navegación lateral, como en PN-01; el de arriba del resumen es el de Android. */
-  .presupuesto__registrar {
-    display: none;
-  }
+/* «Registrar» vive siempre en la navegación, como en PN-01; el de arriba del resumen queda oculto en todos los anchos. */
+.presupuesto__registrar {
+  display: none;
 }
 
 @media (max-width: 767.98px) {

@@ -6,11 +6,62 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { PerfilSuperior } from "../../src/componentes/NavegacionInferior";
 import { irConAviso, irConMensaje } from "../../src/llegada";
 import { SeguridadDeLaCuenta } from "../../src/pantallas/SeguridadDeLaCuenta";
 import { json, porTexto, simularApi } from "../ayudas";
 
 describe("PN-71 · Seguridad de la cuenta", () => {
+  // Bajo 600 px PN-71 lleva Barra superior con Atrás y no lleva barra inferior (E14-SDD 5.10 y 5.14); Atrás vuelve a PN-01.
+  it("lleva Atrás hacia /movimientos, solo para el celular", async () => {
+    simularApi(() => json(200, { ingreso_anterior: null }));
+    render(<SeguridadDeLaCuenta />);
+    await screen.findByText("Este es tu primer ingreso.");
+    const atras = screen.getByRole("link", { name: "Atrás" });
+    expect(atras).toHaveAttribute("href", "/movimientos");
+    expect(atras).toHaveClass("barra__atras--celular");
+    fireEvent.click(atras);
+    expect(window.location.pathname).toBe("/movimientos");
+  });
+
+  describe("Atrás en celular vuelve a donde vino la persona", () => {
+    const abrirDesde = async (origen: string | null) => {
+      simularApi(() => json(200, { ingreso_anterior: null }));
+      window.history.replaceState(null, "", origen ?? "/cuenta/seguridad");
+      const { container } = render(
+        <>
+          <PerfilSuperior activo="perfil" />
+          <SeguridadDeLaCuenta />
+        </>,
+      );
+      if (origen !== null) {
+        // El ícono Perfil, tocado estando en el origen, deja el origen en el historial.
+        fireEvent.click(container.querySelector(".perfil-superior a")!);
+      }
+      await screen.findByText("Este es tu primer ingreso.");
+    };
+
+    it.each([
+      ["PN-01", "/movimientos"],
+      ["PN-06", "/presupuesto"],
+    ])("desde %s vuelve a %s", async (_, origen) => {
+      await abrirDesde(origen);
+      expect(window.location.pathname).toBe("/cuenta/seguridad");
+      const atras = screen.getByRole("link", { name: "Atrás" });
+      expect(atras).toHaveAttribute("href", origen);
+      fireEvent.click(atras);
+      expect(window.location.pathname).toBe(origen);
+    });
+
+    it("abierta directo vuelve a PN-01", async () => {
+      await abrirDesde(null);
+      expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
+        "href",
+        "/movimientos",
+      );
+    });
+  });
+
   it("con ingreso anterior lo dice en palabras, en Bogotá, con las filas 3 y 4", async () => {
     simularApi(() => json(200, { ingreso_anterior: "2026-11-02T02:40:00Z" }));
     render(<SeguridadDeLaCuenta />);
@@ -48,7 +99,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     ).toBeNull();
     expect(contenido.queryByRole("link", { name: "Registrar" })).toBeNull();
     expect(
-      within(screen.getByRole("navigation")).getByRole("link", {
+      within(screen.getAllByRole("navigation")[0]!).getByRole("link", {
         name: "Registrar",
       }),
     ).toHaveAttribute("href", "/registrar");
@@ -111,7 +162,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
     expect(
-      [...document.querySelectorAll("main a, main button")].map(
+      [...document.querySelectorAll("main > a, main > button")].map(
         (elemento) => elemento.textContent,
       ),
     ).toEqual([

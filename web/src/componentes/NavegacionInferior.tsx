@@ -1,0 +1,82 @@
+import { alTocarEnlace } from "../enrutador";
+import { textos } from "../textos/es.generated";
+import {
+  IconoAgregar,
+  IconoMovimientos,
+  IconoPerfil,
+  IconoPresupuesto,
+} from "./Iconos";
+import {
+  RUTA_DE_PERFIL,
+  alTocarPerfil,
+  type Lateral,
+} from "./NavegacionLateral";
+
+const destinos = [
+  {
+    lugar: "movimientos",
+    href: "/movimientos",
+    nombre: textos.movimientos.titulo,
+    Icono: IconoMovimientos,
+  },
+  {
+    lugar: "presupuesto",
+    href: "/presupuesto",
+    nombre: textos.presupuesto.destino,
+    Icono: IconoPresupuesto,
+  },
+] as const;
+
+/** El ícono Perfil de arriba a la derecha, solo en celular (E14-GDA v0.4, 5): abre PN-71 hasta que haya PN-66. */
+export function PerfilSuperior({ activo }: Pick<Lateral, "activo">) {
+  return (
+    <header className="perfil-superior" role="banner">
+      <a
+        href={RUTA_DE_PERFIL}
+        aria-label={textos.pagina.perfil}
+        aria-current={activo === "perfil" ? "page" : undefined}
+        onClick={alTocarPerfil}
+      >
+        <IconoPerfil />
+      </a>
+    </header>
+  );
+}
+
+// Navegación inferior (E14-SDD 5.9) con el Botón Registrar fijo encima (5.14), solo en celular: hasta 599 px. Va después
+// del contenido, para que el foco siga lo que se ve; de 600 px en adelante va con `display: none`.
+export function NavegacionInferior({
+  activo,
+  registrarSecundario = false,
+}: Lateral) {
+  return (
+    <nav className="navegacion-inferior">
+      <a
+        href="/registrar"
+        className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
+        aria-current={activo === "registrar" ? "page" : undefined}
+        onClick={alTocarEnlace("/registrar")}
+      >
+        <IconoAgregar />
+        {textos.movimientos.registrar}
+      </a>
+      <ul className="navegacion-inferior__destinos">
+        {destinos.map(({ lugar, href, nombre, Icono }) => (
+          <li key={lugar}>
+            <a
+              href={href}
+              className="navegacion-lateral__destino"
+              aria-current={lugar === activo ? "page" : undefined}
+              onClick={alTocarEnlace(href)}
+            >
+              <span className="navegacion-lateral__pildora">
+                <Icono />
+              </span>
+              {nombre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

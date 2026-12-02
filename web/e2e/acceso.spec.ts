@@ -387,7 +387,7 @@ test.describe("PN-71 · Seguridad de la cuenta", () => {
     });
     await page.goto("/cuenta/seguridad");
     await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
-    await expect(page.locator("main a, main button")).toHaveText([
+    await expect(page.locator("main > a, main > button")).toHaveText([
       "Movimientos",
       "Presupuesto",
       "Cómo cuidamos tus datos",

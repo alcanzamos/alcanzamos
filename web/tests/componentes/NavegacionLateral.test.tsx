@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { NavegacionInferior } from "../../src/componentes/NavegacionInferior";
 import { NavegacionLateral } from "../../src/componentes/NavegacionLateral";
 import { Pagina } from "../../src/componentes/Pagina";
 
@@ -25,6 +26,7 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
       "Registrar",
       "Movimientos",
       "Presupuesto",
+      "Perfil",
     ]);
     expect(barra().getByRole("link", { name: "Movimientos" })).toHaveAttribute(
       "href",
@@ -115,6 +117,149 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
   });
 });
 
+// «Ícono / Perfil» de Penpot («Identidad y sistema de diseño», página 07): una persona, cabeza y hombros.
+describe("Perfil (E14-GDA v0.4, 5)", () => {
+  it("el riel lo lleva al pie, con la etiqueta «Perfil» y el ícono de Penpot, que no se lee", () => {
+    render(<NavegacionLateral />);
+    const perfil = barra().getByRole("link", { name: "Perfil" });
+    expect(perfil).toHaveAttribute("href", "/cuenta/seguridad");
+    expect(enlaces().at(-1)).toBe(perfil);
+    const icono = perfil.querySelector("svg");
+    expect(icono).toHaveAttribute("aria-hidden", "true");
+    expect(icono).toHaveAttribute("viewBox", "0 0 24 24");
+    expect(icono).toHaveAttribute("stroke-width", "2");
+    const circulo = icono?.querySelector("circle");
+    expect(["cx", "cy", "r"].map((a) => circulo?.getAttribute(a))).toEqual([
+      "12",
+      "8",
+      "4",
+    ]);
+    expect(icono?.querySelector("path")).toHaveAttribute(
+      "d",
+      "M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7",
+    );
+  });
+
+  it("«Activo = Perfil» marca solo a Perfil", () => {
+    render(<NavegacionLateral activo="perfil" />);
+    expect(barra().getByRole("link", { name: "Perfil" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(document.querySelectorAll("[aria-current]")).toHaveLength(1);
+  });
+});
+
+describe("NavegacionInferior (E14-SDD 5.9 y 5.14)", () => {
+  it("lleva «Registrar» fijo encima de Movimientos y Presupuesto", () => {
+    const { container } = render(<NavegacionInferior activo="movimientos" />);
+    const nav = screen.getByRole("navigation");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((e) => e.textContent),
+    ).toEqual(["Registrar", "Movimientos", "Presupuesto"]);
+    expect(
+      within(nav).getByRole("link", { name: "Movimientos" }),
+    ).toHaveAttribute("aria-current", "page");
+    const registrar = screen.getByRole("link", { name: "Registrar" });
+    expect(registrar).toHaveAttribute("href", "/registrar");
+    expect(registrar).toHaveClass("boton--primario");
+    expect(
+      registrar.compareDocumentPosition(
+        within(nav).getByRole("link", { name: "Movimientos" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container.querySelectorAll("[aria-current]")).toHaveLength(1);
+  });
+
+  it("«Registrar» es Secundario donde la pantalla ya tiene su Primario", () => {
+    render(<NavegacionInferior registrarSecundario />);
+    expect(screen.getByRole("link", { name: "Registrar" })).toHaveClass(
+      "boton--secundario",
+    );
+  });
+});
+
+describe("Pagina: orden del foco y barra inferior", () => {
+  it("el riel y el acceso a Perfil van antes del contenido; la barra inferior, después", () => {
+    render(
+      <Pagina
+        titulo="Movimientos"
+        lateral={{ activo: "movimientos", barraInferior: true }}
+      >
+        contenido
+      </Pagina>,
+    );
+    const main = screen.getByRole("main", { hidden: true });
+    const [riel, inferior] = [...document.querySelectorAll("nav")];
+    const perfil = document.querySelector(".perfil-superior a");
+    const despues = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(riel).toHaveClass("navegacion-lateral");
+    expect(inferior).toBeDefined();
+    expect(riel!.compareDocumentPosition(main) & despues).toBeTruthy();
+    expect(perfil!.compareDocumentPosition(main) & despues).toBeTruthy();
+    expect(main.compareDocumentPosition(inferior!) & despues).toBeTruthy();
+    expect(perfil).toHaveAttribute("aria-label", "Perfil");
+    expect(perfil).toHaveAttribute("href", "/cuenta/seguridad");
+  });
+
+  // E14-SDD 5.11 y 5.14: la barra inferior, el «Registrar» fijo y el ícono Perfil son de PN-01 y PN-06, que lo piden con
+  // `barraInferior`; tener Movimientos o Presupuesto activo no basta (PN-02, «Confirmar todos» y PN-07 no los llevan).
+  it.each(["movimientos", "presupuesto"] as const)(
+    "con `barraInferior` y %s activo lleva barra inferior, «Registrar» fijo y el ícono Perfil",
+    (activo) => {
+      const { container } = render(
+        <Pagina titulo="Principal" lateral={{ activo, barraInferior: true }}>
+          contenido
+        </Pagina>,
+      );
+      expect(container.querySelector(".navegacion-inferior")).not.toBeNull();
+      expect(container.querySelector(".perfil-superior a")).toHaveAttribute(
+        "aria-label",
+        "Perfil",
+      );
+      expect(container.firstElementChild).toHaveClass(
+        "con-navegacion--inferior",
+      );
+    },
+  );
+
+  it.each([
+    { activo: "movimientos" },
+    { activo: "presupuesto" },
+    { activo: "perfil" },
+    { activo: "registrar" },
+    {},
+  ] as const)(
+    "sin `barraInferior` (%j) no lleva barra inferior ni ícono Perfil, pero sí el riel",
+    (lateral) => {
+      const { container } = render(
+        <Pagina titulo="Otra" lateral={lateral}>
+          contenido
+        </Pagina>,
+      );
+      expect(container.querySelectorAll("nav")).toHaveLength(1);
+      expect(container.querySelector(".navegacion-inferior")).toBeNull();
+      expect(container.querySelector(".perfil-superior")).toBeNull();
+      expect(container.firstElementChild).not.toHaveClass(
+        "con-navegacion--inferior",
+      );
+    },
+  );
+
+  it("`atrasSoloCelular` deja el enlace Atrás solo para el celular", () => {
+    render(
+      <Pagina titulo="Otra" atras="/movimientos" atrasSoloCelular>
+        contenido
+      </Pagina>,
+    );
+    expect(screen.getByRole("link", { name: "Atrás" })).toHaveClass(
+      "barra__atras--celular",
+    );
+  });
+});
+
 describe("Pagina con la Navegación lateral", () => {
   it("sin `lateral` no hay navegación: las pantallas de antes de entrar no la llevan", () => {
     render(<Pagina titulo="Inicia sesión">contenido</Pagina>);
@@ -127,7 +272,7 @@ describe("Pagina con la Navegación lateral", () => {
         contenido
       </Pagina>,
     );
-    const nav = screen.getByRole("navigation");
+    const nav = screen.getAllByRole("navigation")[0]!;
     const main = screen.getByRole("main");
     expect(main).not.toContainElement(nav);
     expect(
