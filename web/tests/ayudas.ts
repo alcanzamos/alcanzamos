@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
 export type Pedido = { metodo: string; ruta: string; cuerpo: unknown };
@@ -12,23 +13,14 @@ export const json = (estado: number, cuerpo?: unknown) =>
 /**
  * Simula `fetch` (la única frontera con el API). `responder` recibe cada pedido y devuelve la respuesta;
  * lanzar un error simula que no hay conexión. Devuelve la lista de pedidos hechos.
- * Toda pantalla con la barra lateral pide `GET /api/v1/cuenta` para su bloque de cuenta: ese pedido no pasa por
- * `responder` ni entra en la lista; lo contesta `cuenta` (por omisión, una cuenta de prueba).
  */
 export function simularApi(
   responder: (pedido: Pedido) => Response | Promise<Response>,
-  cuenta: () => Response | Promise<Response> = () =>
-    json(200, { nombre: "Lucía Gómez", correo: "lucia@ejemplo.co" }),
 ) {
   const pedidos: Pedido[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (ruta: string, opciones?: RequestInit) => {
-      if (
-        (opciones?.method ?? "GET") === "GET" &&
-        ruta.endsWith("/api/v1/cuenta")
-      )
-        return cuenta();
       const pedido = {
         metodo: opciones?.method ?? "GET",
         ruta,
@@ -50,3 +42,40 @@ export const porTexto =
 /** Para filtrar los enlaces de la barra lateral sin la fila de la cuenta, que solo se ve desde 1200 px. */
 export const sinFilaDeCuenta = (elemento: Element) =>
   !elemento.closest(".navegacion-lateral__cuenta");
+
+/**
+ * Simula `window.matchMedia` para las consultas `(min-width: Npx)` con una ventana del ancho dado (jsdom no la trae, y
+ * sin ella nada se ve «desde» ningún ancho). Devuelve la función que cambia el ancho y avisa a quien escucha.
+ */
+export function simularAncho(inicial: number) {
+  let ancho = inicial;
+  const oyentes = new Set<{
+    minimo: number;
+    matches: boolean;
+    alCambiar: () => void;
+  }>();
+  vi.stubGlobal("matchMedia", (consulta: string) => {
+    const minimo = Number(/min-width:\s*(\d+)px/.exec(consulta)?.[1]);
+    return {
+      media: consulta,
+      get matches() {
+        return ancho >= minimo;
+      },
+      addEventListener: (_tipo: string, alCambiar: () => void) =>
+        oyentes.add({ minimo, matches: ancho >= minimo, alCambiar }),
+      removeEventListener: (_tipo: string, alCambiar: () => void) => {
+        for (const o of oyentes)
+          if (o.alCambiar === alCambiar) oyentes.delete(o);
+      },
+    };
+  });
+  return (nuevo: number) => {
+    ancho = nuevo;
+    for (const oyente of [...oyentes]) {
+      const matches = ancho >= oyente.minimo;
+      if (matches === oyente.matches) continue;
+      oyente.matches = matches;
+      act(() => oyente.alCambiar());
+    }
+  };
+}

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { NavegacionInferior } from "../../src/componentes/NavegacionInferior";
 import { NavegacionLateral } from "../../src/componentes/NavegacionLateral";
 import { Pagina } from "../../src/componentes/Pagina";
-import { json, simularApi } from "../ayudas";
+import { json, simularAncho, simularApi } from "../ayudas";
 
 const barra = () => within(screen.getByRole("navigation"));
 // Los enlaces del riel y de los destinos; la fila de la cuenta, que solo se ve desde 1200 px, tiene sus propias pruebas.
@@ -304,16 +305,30 @@ describe("Pagina con la Navegación lateral", () => {
   });
 });
 
-// Bloque de cuenta al pie de la barra lateral de 240 px, desde 1200 (E14-GDA v0.4, 5, «Escritorio y grande»).
+// Bloque de cuenta al pie de la barra lateral de 240 px, desde 1200 (E14-GDA v0.4, 5, «Escritorio y grande»). La
+// ventana de las pruebas mide 1200 px, salvo donde se dice otro ancho.
 describe("Bloque de cuenta de la barra lateral", () => {
-  const sinPedidos = () => {
-    throw new Error("pedido no previsto");
-  };
+  const unaCuenta = () =>
+    json(200, { nombre: "Lucía Gómez", correo: "lucia@ejemplo.co" });
+  const esCuenta = (ruta: string) => ruta.endsWith("/api/v1/cuenta");
+  // `cuenta` contesta GET /api/v1/cuenta; lo demás (cerrar sesión) lo contesta `resto`.
+  const api = (
+    cuenta: () => Response | Promise<Response> = unaCuenta,
+    resto: () => Response | Promise<Response> = () => json(204),
+  ) => simularApi((p) => (esCuenta(p.ruta) ? cuenta() : resto()));
+  const pedidosDeCuenta = (pedidos: { ruta: string }[]) =>
+    pedidos.filter((p) => esCuenta(p.ruta)).length;
   const cuenta = () => document.querySelector(".navegacion-lateral__cuenta")!;
   const fila = () => within(cuenta() as HTMLElement).getByRole("link");
+  const cerrarSesion = () =>
+    within(cuenta() as HTMLElement).getByRole("button", {
+      name: "Cerrar sesión",
+    });
+  const vaciar = () => act(() => Promise.resolve());
 
   it("muestra el nombre y el correo de la persona en una fila que abre PN-71, dejando el origen", async () => {
-    simularApi(sinPedidos);
+    simularAncho(1200);
+    api();
     window.history.replaceState(null, "", "/presupuesto");
     render(<NavegacionLateral activo="movimientos" />);
     await waitFor(() =>
@@ -327,20 +342,21 @@ describe("Bloque de cuenta de la barra lateral", () => {
   });
 
   it("«Activo = Perfil» marca la fila de la cuenta", async () => {
-    simularApi(sinPedidos, () => json(200, { nombre: "Lucía", correo: null }));
+    simularAncho(1200);
+    api(() => json(200, { nombre: "Lucía", correo: null }));
     render(<NavegacionLateral activo="perfil" />);
     await waitFor(() => expect(fila()).toHaveTextContent("Lucía"));
     expect(fila()).toHaveAttribute("aria-current", "page");
   });
 
-  it("sin correo muestra solo el nombre", async () => {
-    simularApi(sinPedidos, () =>
-      json(200, { nombre: "Lucía Gómez", correo: null }),
-    );
+  it("con el correo nulo muestra solo el nombre", async () => {
+    simularAncho(1200);
+    api(() => json(200, { nombre: "Lucía Gómez", correo: null }));
     render(<NavegacionLateral />);
     await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
     expect(fila()).toHaveAccessibleName("Lucía Gómez");
     expect(cuenta().querySelector(".navegacion-lateral__correo")).toBeNull();
+    expect(fila().querySelectorAll("span")).toHaveLength(1);
   });
 
   it("un nombre de 60 caracteres y un correo largo van en una línea cada uno, completos para el lector de pantalla", async () => {
@@ -349,68 +365,211 @@ describe("Bloque de cuenta de la barra lateral", () => {
       .slice(0, 60);
     const correo = `${"nombre.muy.largo".repeat(5)}@dominio-de-prueba.example.com`;
     expect(nombre).toHaveLength(60);
-    simularApi(sinPedidos, () => json(200, { nombre, correo }));
+    simularAncho(1200);
+    api(() => json(200, { nombre, correo }));
     render(<NavegacionLateral />);
     await waitFor(() =>
       expect(fila()).toHaveAccessibleName(`${nombre} ${correo}`),
     );
     const lineas = fila().querySelectorAll("span");
     expect([...lineas].map((l) => l.textContent)).toEqual([nombre, correo]);
+    // El corte con puntos suspensivos es de la hoja de estilos (e2e/barraLateral.spec.ts lo mide en 240 px).
     for (const linea of lineas)
       expect(linea.className).toMatch(/navegacion-lateral__(nombre|correo)/);
   });
 
-  it("mientras carga y si falla, la fila se llama «Perfil» y no muestra datos de nadie", async () => {
+  it("mientras carga, la fila se llama «Perfil» y no muestra datos de nadie", async () => {
     let contestar: (r: Response) => void = () => undefined;
-    simularApi(sinPedidos, () => new Promise<Response>((r) => (contestar = r)));
+    simularAncho(1200);
+    api(() => new Promise<Response>((r) => (contestar = r)));
     render(<NavegacionLateral />);
     expect(fila()).toHaveAccessibleName("Perfil");
     expect(fila()).toHaveAttribute("href", "/cuenta/seguridad");
-    contestar(json(500, { error: "error_interno" }));
-    await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
-    expect(fila()).toHaveAccessibleName("Perfil");
+    expect(fila()).toHaveTextContent("");
+    contestar(unaCuenta());
+    await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
   });
 
   it.each([
+    ["con un error del API", () => json(500, { error: "error_interno" })],
     ["sin conexión", () => Promise.reject(new Error("sin red"))],
     ["con una respuesta que no es de la cuenta", () => json(200, {})],
     ["con un nombre vacío", () => json(200, { nombre: "", correo: null })],
-  ])("%s, solo «Perfil»", async (_caso, respuesta) => {
-    simularApi(sinPedidos, respuesta as () => Response);
+  ])(
+    "%s, sin nombre ni correo y con «Cerrar sesión» a la vista",
+    async (_caso, respuesta) => {
+      simularAncho(1200);
+      api(respuesta as () => Response);
+      render(<NavegacionLateral />);
+      await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
+      expect(fila()).toHaveAccessibleName("Perfil");
+      expect(cuenta()).not.toHaveTextContent("Lucía");
+      expect(cuenta().querySelector(".navegacion-lateral__correo")).toBeNull();
+      expect(cerrarSesion()).toBeVisible();
+    },
+  );
+
+  it("si el pedido de la cuenta falla, «Cerrar sesión» sigue funcionando", async () => {
+    simularAncho(1200);
+    const pedidos = api(() => json(500, { error: "error_interno" }));
     render(<NavegacionLateral />);
     await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
-    expect(fila()).toHaveAccessibleName("Perfil");
+    fireEvent.click(cerrarSesion());
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    expect(
+      pedidos.map((p) => `${p.metodo} ${p.ruta.split("/api")[1]}`),
+    ).toEqual(["GET /v1/cuenta", "DELETE /v1/sesiones/actual"]);
+  });
+
+  it("si la cuenta responde 401, sigue el camino de la sesión vencida: a PN-60 con su aviso", async () => {
+    simularAncho(1200);
+    window.history.replaceState(null, "", "/movimientos");
+    api(() => json(401, { error: "no_autenticado" }));
+    render(<NavegacionLateral />);
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    expect(window.history.state).toEqual({ llegada: "sesion_cerrada" });
   });
 
   it("«Cerrar sesión» es un botón de texto del bloque: cierra la sesión y lleva a entrar", async () => {
-    const pedidos = simularApi(() => json(204));
+    simularAncho(1200);
+    const pedidos = api();
     render(<NavegacionLateral />);
-    const boton = within(cuenta() as HTMLElement).getByRole("button", {
-      name: "Cerrar sesión",
-    });
-    expect(boton).toHaveClass("boton--texto");
-    fireEvent.click(boton);
+    expect(cerrarSesion()).toHaveClass("boton--texto");
+    fireEvent.click(cerrarSesion());
     await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
-    expect(pedidos).toMatchObject([
-      { metodo: "DELETE", ruta: "/api/v1/sesiones/actual" },
-    ]);
+    expect(pedidos.at(-1)).toMatchObject({
+      metodo: "DELETE",
+      ruta: expect.stringMatching(/\/api\/v1\/sesiones\/actual$/),
+    });
   });
 
   it("sin conexión al cerrar sesión, avisa y se queda", async () => {
+    simularAncho(1200);
     simularApi(() => {
       throw new Error("sin red");
     });
     window.history.replaceState(null, "", "/movimientos");
     render(<NavegacionLateral />);
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    fireEvent.click(cerrarSesion());
     await within(cuenta() as HTMLElement).findByRole("status");
     expect(window.location.pathname).toBe("/movimientos");
   });
 
   it("el bloque va al final de la barra, después de Perfil del riel", () => {
-    simularApi(sinPedidos, () => json(200, { nombre: "Lucía", correo: null }));
+    simularAncho(1200);
+    api(() => json(200, { nombre: "Lucía", correo: null }));
     render(<NavegacionLateral />);
     const nav = screen.getByRole("navigation", { hidden: true });
     expect(nav.lastElementChild).toBe(cuenta());
+  });
+
+  describe("GET /api/v1/cuenta solo desde 1200 px", () => {
+    it.each([360, 599, 600, 1199])(
+      "a %i px no se pide la cuenta",
+      async (ancho) => {
+        simularAncho(ancho);
+        const pedidos = api();
+        render(<NavegacionLateral />);
+        await vaciar();
+        expect(pedidos).toEqual([]);
+        // Sin nombre ni correo, pero «Cerrar sesión» sigue en el árbol (la hoja de estilos oculta el bloque).
+        expect(fila()).toHaveAccessibleName("Perfil");
+      },
+    );
+
+    it.each([1200, 1680])("a %i px se pide una vez", async (ancho) => {
+      simularAncho(ancho);
+      const pedidos = api();
+      render(<NavegacionLateral />);
+      await waitFor(() =>
+        expect(fila()).toHaveAccessibleName("Lucía Gómez lucia@ejemplo.co"),
+      );
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+      expect(pedidos[0]).toMatchObject({ metodo: "GET", cuerpo: undefined });
+    });
+
+    it("si la ventana crece de 1199 a 1200, se pide en ese momento y una vez", async () => {
+      const cambiarAncho = simularAncho(1199);
+      const pedidos = api();
+      render(<NavegacionLateral />);
+      await vaciar();
+      expect(pedidosDeCuenta(pedidos)).toBe(0);
+      cambiarAncho(1200);
+      await waitFor(() =>
+        expect(fila()).toHaveAccessibleName("Lucía Gómez lucia@ejemplo.co"),
+      );
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+    });
+
+    it("de 1200 a 1199 y de vuelta a 1200 no se repite el pedido", async () => {
+      const cambiarAncho = simularAncho(1200);
+      const pedidos = api();
+      render(<NavegacionLateral />);
+      await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
+      cambiarAncho(1199);
+      cambiarAncho(1200);
+      cambiarAncho(1199);
+      cambiarAncho(1200);
+      await vaciar();
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+      expect(fila()).toHaveAccessibleName("Lucía Gómez lucia@ejemplo.co");
+    });
+
+    it("si el pedido falló, subir de nuevo a 1200 tampoco lo repite", async () => {
+      const cambiarAncho = simularAncho(1200);
+      const pedidos = api(() => json(500, { error: "error_interno" }));
+      render(<NavegacionLateral />);
+      await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
+      cambiarAncho(1199);
+      cambiarAncho(1200);
+      await vaciar();
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+    });
+
+    it("si baja de 1200 antes de la respuesta, no pasa nada visible: ni salto ni navegación ni otro pedido", async () => {
+      const cambiarAncho = simularAncho(1200);
+      let contestar: (r: Response) => void = () => undefined;
+      const pedidos = api(() => new Promise<Response>((r) => (contestar = r)));
+      window.history.replaceState(null, "", "/movimientos");
+      render(<NavegacionLateral />);
+      cambiarAncho(1199);
+      await act(async () => contestar(unaCuenta()));
+      expect(window.location.pathname).toBe("/movimientos");
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("si baja de 1200 antes de un 401, tampoco navega", async () => {
+      const cambiarAncho = simularAncho(1200);
+      let contestar: (r: Response) => void = () => undefined;
+      api(() => new Promise<Response>((r) => (contestar = r)));
+      window.history.replaceState(null, "", "/movimientos");
+      render(<NavegacionLateral />);
+      cambiarAncho(1199);
+      await act(async () => contestar(json(401, { error: "no_autenticado" })));
+      expect(window.location.pathname).toBe("/movimientos");
+    });
+
+    it("no guarda la cuenta entre pantallas: una pantalla nueva la pide otra vez", async () => {
+      simularAncho(1200);
+      const pedidos = api();
+      const primera = render(<NavegacionLateral />);
+      await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
+      primera.unmount();
+      render(<NavegacionLateral />);
+      expect(fila()).toHaveAccessibleName("Perfil");
+      await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
+      expect(pedidosDeCuenta(pedidos)).toBe(2);
+    });
+
+    it("quien se va no deja oyentes ni responde después de desmontar", async () => {
+      const cambiarAncho = simularAncho(1199);
+      const pedidos = api();
+      const { unmount } = render(<NavegacionLateral />);
+      unmount();
+      cambiarAncho(1200);
+      await vaciar();
+      expect(pedidosDeCuenta(pedidos)).toBe(0);
+    });
   });
 });

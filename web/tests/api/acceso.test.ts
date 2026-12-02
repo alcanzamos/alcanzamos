@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   cambiarContrasena,
   elegirContrasena,
@@ -11,16 +11,13 @@ import { json, simularApi } from "../ayudas";
 
 describe("la propia cuenta", () => {
   it("pide GET /api/v1/cuenta sin cuerpo y devuelve el nombre y el correo", async () => {
-    const pedir = vi.fn(async () =>
+    const pedidos = simularApi(() =>
       json(200, { nombre: "Laura", correo: null }),
     );
-    vi.stubGlobal("fetch", pedir);
     const respuesta = await miCuenta();
-    expect(pedir).toHaveBeenCalledOnce();
-    expect(pedir).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/v1\/cuenta$/),
-      expect.objectContaining({ method: "GET", body: undefined }),
-    );
+    expect(pedidos).toEqual([
+      { metodo: "GET", ruta: "/api/v1/cuenta", cuerpo: undefined },
+    ]);
     expect(respuesta).toEqual({
       ok: true,
       estado: 200,

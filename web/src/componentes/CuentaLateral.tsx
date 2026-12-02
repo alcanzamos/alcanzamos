@@ -1,7 +1,8 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { miCuenta } from "../api/acceso";
 import { SIN_CONEXION } from "../api/cliente";
 import { cerrarSesion } from "../api/cuentas";
+import { seguirPorAccesoNegado } from "../accesoNegado";
 import { navegar } from "../enrutador";
 import { avisos } from "../textos";
 import { textos } from "../textos/es.generated";
@@ -12,6 +13,10 @@ type Estado =
   | { fase: "cargando" }
   | { fase: "error" }
   | { fase: "lista"; nombre: string; correo: string | null };
+
+// El ancho desde el que se ve la barra lateral y, con ella, este bloque (el mismo corte de la hoja de estilos).
+const ANCHO_DE_LA_BARRA_LATERAL = 1200;
+const DESDE_1200 = `(min-width: ${ANCHO_DE_LA_BARRA_LATERAL}px)`;
 
 // Solo lo que trae la propia cuenta; cualquier otra forma de respuesta es un error, nunca datos a medias.
 function cuentaDe(cuerpo: unknown): Estado {
@@ -41,16 +46,48 @@ export function CuentaLateral({
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [sinConexion, setSinConexion] = useState(false);
 
+  const pedida = useRef(false);
+  const montado = useRef(false);
+  const visible = useRef(false);
+
+  // La cuenta se pide solo con la barra a la vista: al montar si ya son 1200 px y, si no, cuando la ventana llega a
+  // 1200. Una vez por pantalla: bajar de 1200 y volver a subir no repite el pedido, y nada se guarda entre pantallas.
   useEffect(() => {
-    let vigente = true;
-    void miCuenta().then((respuesta) => {
-      if (vigente)
+    montado.current = true;
+    const medida =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia(DESDE_1200)
+        : null;
+    if (!medida) return;
+
+    function pedirUnaVez() {
+      if (pedida.current) return;
+      pedida.current = true;
+      void miCuenta().then((respuesta) => {
+        if (!montado.current) return;
+        // Un 401 lleva a PN-60 solo si el bloque sigue a la vista; si la ventana ya bajó de 1200, no pasa nada visible.
+        if (
+          !respuesta.ok &&
+          respuesta.estado === 401 &&
+          visible.current &&
+          seguirPorAccesoNegado(respuesta)
+        )
+          return;
         setEstado(
           respuesta.ok ? cuentaDe(respuesta.cuerpo) : { fase: "error" },
         );
-    });
+      });
+    }
+    function alCambiar() {
+      visible.current = medida!.matches;
+      if (visible.current) pedirUnaVez();
+    }
+
+    alCambiar();
+    medida.addEventListener("change", alCambiar);
     return () => {
-      vigente = false;
+      montado.current = false;
+      medida.removeEventListener("change", alCambiar);
     };
   }, []);
 
