@@ -15,6 +15,10 @@ export const elegirContrasena = (token: string, contrasena: string) =>
 export const ingresoAnterior = () =>
   pedir<{ ingreso_anterior: string | null }>("GET", "/api/v1/cuenta/seguridad");
 
+// El nombre y el correo de la propia cuenta; el correo es null si la cuenta no tiene uno.
+export const miCuenta = () =>
+  pedir<{ nombre: string; correo: string | null }>("GET", "/api/v1/cuenta");
+
 export const cambiarContrasena = (datos: {
   contrasena_actual: string;
   contrasena_nueva: string;
