@@ -315,6 +315,7 @@ Los navegadores mandan `Origin` o `Sec-Fetch-Site` siempre y un script de una p�
 | `POST /api/v1/sesiones` | `publica` | Inicia sesión (CU-52, PN-60). Cuerpo: `{identificador, contrasena}` |
 | `DELETE /api/v1/sesiones/actual` | `sin_autorizacion` | Cierra la sesión de la petición (SEG-010) |
 | `GET /api/v1/cuenta/seguridad` | `requiere_autorizacion` | El ingreso anterior (PN-71, RF-062) |
+| `GET /api/v1/cuenta` | `requiere_autorizacion` | El nombre y el correo de la propia cuenta |
 | `POST /api/v1/recuperacion` | `publica` | Pide el enlace para elegir una contraseña nueva (PN-61, RF-036). Cuerpo: `{correo}` |
 | `POST /api/v1/recuperacion/contrasena` | `publica` | Elige la contraseña nueva con el enlace (PN-62). Cuerpo: `{token, contrasena}` |
 | `POST /api/v1/cuenta/contrasena` | `requiere_autorizacion` | Cambia la contraseña con la sesión iniciada (PN-73, RF-065). Cuerpo: `{contrasena_actual, contrasena_nueva}` |
@@ -339,6 +340,16 @@ Código en `src/autenticacion` (`Servicio` y `Handler`; E12 `AutenticacionServic
 ### Seguridad de la cuenta (PN-71)
 
 `GET /api/v1/cuenta/seguridad` responde `{"ingreso_anterior":"2026-11-02T02:40:00Z"}` (RFC 3339 en UTC) o `{"ingreso_anterior":null}`. El cliente pone en `null` «Este es tu primer ingreso.» y convierte la fecha a su zona. Es el ingreso **anterior**, nunca el de la sesión de ahora. Con la cuenta sin autorizar lo niega el `Enrutador` (`403`).
+
+### Nombre y correo de la propia cuenta
+
+`GET /api/v1/cuenta` responde `200 {"nombre":"Laura Ríos","correo":"laura@ejemplo.test"}` con `Cache-Control: no-store`. Nivel `requiere_autorizacion`, como las demás rutas que leen lo propio de la cuenta (`GET /api/v1/cuenta/seguridad`).
+
+- **Solo lo de quien pide.** La persona sale de la sesión (la cookie o el `Bearer`); la ruta no lee ningún parámetro, cabecera ni cuerpo del pedido, así que nada de lo que el cliente mande cambia de quién son los datos. `nombre` es `persona.nombre` y `correo` es `perfil_adulto.correo`.
+- **`correo` es `null`** si la cuenta no tiene perfil de adulto (un menor; su correo opcional de `perfil_menor` no se entrega) o si el perfil todavía no trae correo (quien pasó de menor a adulta). Hoy solo la cuenta con el correo verificado llega a esta ruta (los demás niveles responden como en cualquier otra: `403 verificacion_pendiente`); el `null` queda resuelto en el almacén para cuando entren los menores.
+- **Errores.** `401 {"error":"sin_sesion"}` sin sesión o si la cuenta se borró entre la sesión y la lectura; `500 {"error":"error_interno"}` si falla la base, sin detalle en el cuerpo. Como las demás lecturas de la cuenta, no tiene límite propio; las cabeceras de seguridad son las del `Enrutador`.
+- **Registro.** Ni el nombre ni el correo quedan en el registro, tampoco en un error: solo la línea de `error_interno` con el pedido y la causa técnica.
+- Código en `src/cuenta/perfil.go` (`ServicioDePerfil` y `HandlerDePerfil`) y `pg.Perfiles`. Pruebas: `TestGetCuentaDaElNombreYElCorreoDeLaPersonaDeLaSesion`, `TestGetCuentaSinCorreoDaCorreoNulo`, `TestGetCuentaIgnoraLoQueVengaEnElPedido` y `TestGetCuentaSinSesionDa401YConErroresNoFiltraNada` (`test/cuenta`); con PostgreSQL, `TestLaCuentaPropiaDaElNombreYElCorreoSoloDeQuienPide`, `TestLaCuentaPropiaSinSesionOConLaCuentaBorradaDa401` y `TestLaCuentaPropiaSinCorreoVerificadoNoEntregaNada` (`test/app`) y `TestPerfilDeDaCorreoNuloSinPerfilDeAdultoOSinCorreo` (`test/pg`).
 
 ### Recuperar el acceso (PN-61 y PN-62, RF-036)
 
