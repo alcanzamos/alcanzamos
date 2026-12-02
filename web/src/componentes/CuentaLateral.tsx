@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { miCuenta } from "../api/acceso";
-import { SIN_CONEXION } from "../api/cliente";
-import { cerrarSesion } from "../api/cuentas";
 import { seguirPorAccesoNegado } from "../accesoNegado";
-import { navegar } from "../enrutador";
+import { useCerrarSesion } from "../sesion/useCerrarSesion";
 import { avisos } from "../textos";
 import { textos } from "../textos/es.generated";
 import { Aviso } from "./Aviso";
@@ -44,11 +42,10 @@ export function CuentaLateral({
   alTocarFila: (evento: MouseEvent) => void;
 }) {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
-  const [sinConexion, setSinConexion] = useState(false);
+  const { sinConexion, salir } = useCerrarSesion("aviso-cuenta-lateral");
 
   const pedida = useRef(false);
   const montado = useRef(false);
-  const visible = useRef(false);
 
   // La cuenta se pide solo con la barra a la vista: al montar si ya son 1200 px y, si no, cuando la ventana llega a
   // 1200. Una vez por pantalla: bajar de 1200 y volver a subir no repite el pedido, y nada se guarda entre pantallas.
@@ -72,16 +69,14 @@ export function CuentaLateral({
           seguirPorAccesoNegado(respuesta)
         )
           return;
-        // Si la ventana ya bajó de 1200, solo se descartan el nombre y el correo.
-        if (!visible.current) return;
+        // Los datos se guardan aunque la ventana ya haya bajado de 1200: al volver a verse el bloque, ahí están.
         setEstado(
           respuesta.ok ? cuentaDe(respuesta.cuerpo) : { fase: "error" },
         );
       });
     }
     function alCambiar() {
-      visible.current = medida!.matches;
-      if (visible.current) pedirUnaVez();
+      if (medida!.matches) pedirUnaVez();
     }
 
     alCambiar();
@@ -91,14 +86,6 @@ export function CuentaLateral({
       medida.removeEventListener("change", alCambiar);
     };
   }, []);
-
-  async function salir() {
-    const respuesta = await cerrarSesion();
-    // Un 401 es que la sesión ya no existía: igual se sale. Solo la falta de conexión se queda.
-    if (!respuesta.ok && respuesta.codigo === SIN_CONEXION)
-      setSinConexion(true);
-    else navegar("/entrar");
-  }
 
   return (
     <div className="navegacion-lateral__cuenta">

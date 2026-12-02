@@ -333,6 +333,38 @@ test.describe("Pedido de la cuenta", () => {
     ).toBeVisible();
   });
 
+  test("el pedido sale a 1200, la ventana baja a 1199, la respuesta llega y al volver a 1200 se ve el nombre con un solo pedido", async ({
+    page,
+  }) => {
+    let salio!: () => void;
+    const llego = new Promise<void>((r) => (salio = r));
+    let soltar!: () => void;
+    const retenida = new Promise<void>((r) => (soltar = r));
+    const contador = await abrirContando(
+      page,
+      pn01,
+      1200,
+      async (ruta, cuerpo) => {
+        salio();
+        await retenida;
+        await responder(200, cuentaDePrueba)(ruta, cuerpo);
+      },
+    );
+    await llego;
+    await ancho(page, 1199);
+    await page.waitForFunction(
+      () => !window.matchMedia("(min-width: 1200px)").matches,
+    );
+    soltar();
+    await page.waitForLoadState("networkidle");
+    await ancho(page, 1200);
+    await expect(filaDeCuenta(page)).toHaveAccessibleName(
+      "Lucía Gómez lucia@ejemplo.co",
+    );
+    await page.waitForLoadState("networkidle");
+    expect(contador.pedidos).toBe(1);
+  });
+
   test("no se guarda entre pantallas: cada pantalla nueva la pide una vez", async ({
     page,
   }) => {

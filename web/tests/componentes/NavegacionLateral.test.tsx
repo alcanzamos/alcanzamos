@@ -455,6 +455,17 @@ describe("Bloque de cuenta de la barra lateral", () => {
     expect(window.location.pathname).toBe("/movimientos");
   });
 
+  it("sin conexión al cerrar sesión, el foco pasa al aviso de falta de conexión", async () => {
+    simularAncho(1200);
+    simularApi(() => {
+      throw new Error("sin red");
+    });
+    render(<NavegacionLateral />);
+    fireEvent.click(cerrarSesion());
+    const aviso = await within(cuenta() as HTMLElement).findByRole("status");
+    await waitFor(() => expect(aviso).toHaveFocus());
+  });
+
   it("el bloque va al final de la barra, después de Perfil del riel", () => {
     simularAncho(1200);
     api(() => json(200, { nombre: "Lucía", correo: null }));
@@ -552,16 +563,17 @@ describe("Bloque de cuenta de la barra lateral", () => {
       expect(pedidosDeCuenta(pedidos)).toBe(1);
     });
 
-    it("si baja de 1200 antes de la respuesta, el nombre y el correo se descartan", async () => {
+    it("si la respuesta llega con la ventana por debajo de 1200, la guarda: al volver a 1200 muestra el nombre y el correo sin pedir otra vez", async () => {
       const cambiarAncho = simularAncho(1200);
       let contestar: (r: Response) => void = () => undefined;
-      api(() => new Promise<Response>((r) => (contestar = r)));
+      const pedidos = api(() => new Promise<Response>((r) => (contestar = r)));
       render(<NavegacionLateral />);
       cambiarAncho(1199);
       await act(async () => contestar(unaCuenta()));
       cambiarAncho(1200);
-      expect(fila()).toHaveAccessibleName("Perfil");
-      expect(fila()).not.toHaveTextContent("Lucía");
+      expect(fila()).toHaveAccessibleName("Lucía Gómez lucia@ejemplo.co");
+      await vaciar();
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
     });
 
     it("no guarda la cuenta entre pantallas: una pantalla nueva la pide otra vez", async () => {

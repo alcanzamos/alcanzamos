@@ -1,18 +1,15 @@
 import { useEffect, useState } from "react";
-import { cerrarSesion } from "../api/cuentas";
 import { ingresoAnterior } from "../api/acceso";
-import { SIN_CONEXION } from "../api/cliente";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { cifras } from "../componentes/Cifras";
 import { origenDePerfil } from "../componentes/NavegacionLateral";
 import { Pagina } from "../componentes/Pagina";
-import { useFocoPendiente } from "../enfoque";
-import { navegar } from "../enrutador";
 import { fechaEnPalabras } from "../fechas";
 import { avisoDeLlegada } from "../llegada";
 import { enlaceALaPolitica } from "../politica";
+import { useCerrarSesion } from "../sesion/useCerrarSesion";
 import { avisoDeFallo, avisos, type DatosDeAviso } from "../textos";
 import { formatear, textos } from "../textos/es.generated";
 
@@ -34,8 +31,7 @@ export function SeguridadDeLaCuenta() {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
   const [llegada] = useState(avisoDeLlegada);
-  const [sinConexion, setSinConexion] = useState(false);
-  const pedirFoco = useFocoPendiente();
+  const { sinConexion, salir } = useCerrarSesion("aviso");
 
   useEffect(() => {
     let vigente = true;
@@ -59,15 +55,6 @@ export function SeguridadDeLaCuenta() {
       vigente = false;
     };
   }, [intento]);
-
-  async function salir() {
-    const respuesta = await cerrarSesion();
-    // Un 401 es que la sesión ya no existía: igual se sale. Solo la falta de conexión se queda.
-    if (!respuesta.ok && respuesta.codigo === SIN_CONEXION) {
-      setSinConexion(true);
-      pedirFoco("aviso");
-    } else navegar("/entrar");
-  }
 
   const fecha =
     estado.fase === "listo" && estado.ingreso
