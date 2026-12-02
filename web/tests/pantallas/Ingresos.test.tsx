@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Ingresos } from "../../src/pantallas/Ingresos";
-import { json, simularApi, type Pedido } from "../ayudas";
+import { json, simularApi, sinFilaDeCuenta, type Pedido } from "../ayudas";
 
 // E14-PPA 2.4: Laura en noviembre (una fuente) y el caso P en octubre (varias fuentes, RF-009).
 type Marca = "registrado" | "esperado" | "por_confirmar";
@@ -161,12 +161,12 @@ describe("PN-08 · Ingresos del periodo de varias fuentes (E14-PPA 4.3)", () => 
     api(() => lauraNoviembre);
     await abrir();
     const barra = within(screen.getAllByRole("navigation")[0]!);
-    expect(barra.getAllByRole("link").map((e) => e.textContent)).toEqual([
-      "Registrar",
-      "Movimientos",
-      "Presupuesto",
-      "Perfil",
-    ]);
+    expect(
+      barra
+        .getAllByRole("link")
+        .filter(sinFilaDeCuenta)
+        .map((e) => e.textContent),
+    ).toEqual(["Registrar", "Movimientos", "Presupuesto", "Perfil"]);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
     );

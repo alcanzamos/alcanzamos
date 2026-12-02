@@ -26,7 +26,7 @@ type Estado =
 // entrada a PN-01 (E14-SDD 5.9), que ya trae «Registrar» (D-164): aquí no hay botón para registrar. «Presupuesto» es la
 // entrada provisional a PN-06, justo después (E14-SDD v2.4), hasta que llegue la navegación (ítem 290).
 // «Cerrar sesión» y «Borrar mi cuenta» (filas 7 y 8 de PN-66, que todavía no existe) viven aquí hasta que haya un
-// Perfil: el borrado abre PN-69.
+// Perfil: el borrado abre PN-69. Desde 1200 px «Cerrar sesión» queda solo en la barra lateral: aquí se oculta.
 // Arriba de «Cerrar sesión», la entrada provisional «Cómo cuidamos tus datos» abre PN-63 desde el menú (4.14, nota del
 // 2026-11-08, bug 260, y 4.16 T2 ter), y a su lado la de PN-68 («Política de tratamiento y consultas», D-195);
 // «Borrar mi cuenta» queda última, como en PN-66.
@@ -143,7 +143,11 @@ export function SeguridadDeLaCuenta() {
       >
         {textos.politica.entradas.yConsultas}
       </BotonEnlace>
-      <Boton variante="texto" alTocar={() => void salir()}>
+      <Boton
+        variante="texto"
+        clase="boton--bajo-1200"
+        alTocar={() => void salir()}
+      >
         {textos.acciones.cerrarSesion}
       </Boton>
       <BotonEnlace href="/cuenta/borrar" variante="texto">

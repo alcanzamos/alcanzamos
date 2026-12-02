@@ -13,6 +13,7 @@ export function Boton({
   deshabilitado = false,
   descritoPor,
   expandido,
+  clase,
   alTocar,
   children,
 }: {
@@ -25,6 +26,8 @@ export function Boton({
   descritoPor?: string;
   /** Abre o cierra algo que está justo debajo (aria-expanded). */
   expandido?: boolean;
+  /** Una clase más, para decir en qué anchos se ve. */
+  clase?: string;
   alTocar?: () => void;
   children: ReactNode;
 }) {
@@ -34,7 +37,7 @@ export function Boton({
       type={tipo}
       aria-label={nombre}
       aria-expanded={expandido}
-      className={`boton boton--${variante}`}
+      className={`boton boton--${variante}${clase ? ` ${clase}` : ""}`}
       aria-disabled={deshabilitado || undefined}
       aria-describedby={descritoPor}
       onClick={(evento) => {

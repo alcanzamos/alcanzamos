@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { alTocarEnlace, navegar } from "../enrutador";
 import { textos } from "../textos/es.generated";
+import { CuentaLateral } from "./CuentaLateral";
 import {
   IconoAgregar,
   IconoMovimientos,
@@ -66,8 +67,9 @@ const destinos = [
   },
 ] as const;
 
-// Navegación lateral web (E14-SDD 5.13): 240 px desde 768 px, con «Registrar» arriba de los destinos. De 600 a 767 px
-// es el riel de 96 px (E14-GDA v0.4, 5), con «Perfil» al pie; por debajo de 600 px no se ve: va la barra inferior.
+// Navegación lateral web (E14-SDD 5.13): 240 px desde 1200 px, con «Registrar» arriba de los destinos y el bloque de
+// cuenta al pie. De 600 a 1199 px es el riel de 96 px (E14-GDA v0.4, 5), con «Perfil» al pie; por debajo de 600 px no se
+// ve: va la barra inferior.
 // El activo lleva aria-current y las tres señales de 5.9.
 export function NavegacionLateral({
   activo,
@@ -113,6 +115,11 @@ export function NavegacionLateral({
         </span>
         {textos.pagina.perfil}
       </a>
+      <CuentaLateral
+        activo={activo === "perfil"}
+        href={RUTA_DE_PERFIL}
+        alTocarFila={alTocarPerfil}
+      />
     </nav>
   );
 }

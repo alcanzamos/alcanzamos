@@ -1,11 +1,26 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NavegacionInferior } from "../../src/componentes/NavegacionInferior";
 import { NavegacionLateral } from "../../src/componentes/NavegacionLateral";
 import { Pagina } from "../../src/componentes/Pagina";
+import { json, simularApi } from "../ayudas";
 
 const barra = () => within(screen.getByRole("navigation"));
-const enlaces = () => barra().getAllByRole("link");
+// Los enlaces del riel y de los destinos; la fila de la cuenta, que solo se ve desde 1200 px, tiene sus propias pruebas.
+const enlaces = () =>
+  barra()
+    .getAllByRole("link")
+    .filter((e) => !e.closest(".navegacion-lateral__cuenta"));
+const perfilDelRiel = () =>
+  barra()
+    .getAllByRole("link", { name: "Perfil" })
+    .find((e) => !e.closest(".navegacion-lateral__cuenta"))!;
 
 describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
   it("«Registrar» va primero, arriba de los destinos, y abre el formulario", () => {
@@ -121,7 +136,7 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
 describe("Perfil (E14-GDA v0.4, 5)", () => {
   it("el riel lo lleva al pie, con la etiqueta «Perfil» y el ícono de Penpot, que no se lee", () => {
     render(<NavegacionLateral />);
-    const perfil = barra().getByRole("link", { name: "Perfil" });
+    const perfil = perfilDelRiel();
     expect(perfil).toHaveAttribute("href", "/cuenta/seguridad");
     expect(enlaces().at(-1)).toBe(perfil);
     const icono = perfil.querySelector("svg");
@@ -140,13 +155,14 @@ describe("Perfil (E14-GDA v0.4, 5)", () => {
     );
   });
 
-  it("«Activo = Perfil» marca solo a Perfil", () => {
+  it("«Activo = Perfil» marca solo a Perfil: el del riel y, desde 1200 px, la fila de la cuenta", () => {
     render(<NavegacionLateral activo="perfil" />);
-    expect(barra().getByRole("link", { name: "Perfil" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(document.querySelectorAll("[aria-current]")).toHaveLength(1);
+    expect(perfilDelRiel()).toHaveAttribute("aria-current", "page");
+    expect(
+      [...document.querySelectorAll("[aria-current]")].map((e) =>
+        e.closest(".navegacion-lateral__cuenta") ? "cuenta" : e.textContent,
+      ),
+    ).toEqual(["Perfil", "cuenta"]);
   });
 });
 
@@ -285,5 +301,116 @@ describe("Pagina con la Navegación lateral", () => {
     expect(
       within(main).getByRole("heading", { level: 1, name: "Movimientos" }),
     ).toBeInTheDocument();
+  });
+});
+
+// Bloque de cuenta al pie de la barra lateral de 240 px, desde 1200 (E14-GDA v0.4, 5, «Escritorio y grande»).
+describe("Bloque de cuenta de la barra lateral", () => {
+  const sinPedidos = () => {
+    throw new Error("pedido no previsto");
+  };
+  const cuenta = () => document.querySelector(".navegacion-lateral__cuenta")!;
+  const fila = () => within(cuenta() as HTMLElement).getByRole("link");
+
+  it("muestra el nombre y el correo de la persona en una fila que abre PN-71, dejando el origen", async () => {
+    simularApi(sinPedidos);
+    window.history.replaceState(null, "", "/presupuesto");
+    render(<NavegacionLateral activo="movimientos" />);
+    await waitFor(() =>
+      expect(fila()).toHaveAccessibleName("Lucía Gómez lucia@ejemplo.co"),
+    );
+    expect(fila()).toHaveAttribute("href", "/cuenta/seguridad");
+    expect(fila()).not.toHaveAttribute("aria-current");
+    fireEvent.click(fila());
+    expect(window.location.pathname).toBe("/cuenta/seguridad");
+    expect(window.history.state).toMatchObject({ origen: "/presupuesto" });
+  });
+
+  it("«Activo = Perfil» marca la fila de la cuenta", async () => {
+    simularApi(sinPedidos, () => json(200, { nombre: "Lucía", correo: null }));
+    render(<NavegacionLateral activo="perfil" />);
+    await waitFor(() => expect(fila()).toHaveTextContent("Lucía"));
+    expect(fila()).toHaveAttribute("aria-current", "page");
+  });
+
+  it("sin correo muestra solo el nombre", async () => {
+    simularApi(sinPedidos, () =>
+      json(200, { nombre: "Lucía Gómez", correo: null }),
+    );
+    render(<NavegacionLateral />);
+    await waitFor(() => expect(fila()).toHaveTextContent("Lucía Gómez"));
+    expect(fila()).toHaveAccessibleName("Lucía Gómez");
+    expect(cuenta().querySelector(".navegacion-lateral__correo")).toBeNull();
+  });
+
+  it("un nombre de 60 caracteres y un correo largo van en una línea cada uno, completos para el lector de pantalla", async () => {
+    const nombre = "María Fernanda de los Ángeles Pérez "
+      .repeat(2)
+      .slice(0, 60);
+    const correo = `${"nombre.muy.largo".repeat(5)}@dominio-de-prueba.example.com`;
+    expect(nombre).toHaveLength(60);
+    simularApi(sinPedidos, () => json(200, { nombre, correo }));
+    render(<NavegacionLateral />);
+    await waitFor(() =>
+      expect(fila()).toHaveAccessibleName(`${nombre} ${correo}`),
+    );
+    const lineas = fila().querySelectorAll("span");
+    expect([...lineas].map((l) => l.textContent)).toEqual([nombre, correo]);
+    for (const linea of lineas)
+      expect(linea.className).toMatch(/navegacion-lateral__(nombre|correo)/);
+  });
+
+  it("mientras carga y si falla, la fila se llama «Perfil» y no muestra datos de nadie", async () => {
+    let contestar: (r: Response) => void = () => undefined;
+    simularApi(sinPedidos, () => new Promise<Response>((r) => (contestar = r)));
+    render(<NavegacionLateral />);
+    expect(fila()).toHaveAccessibleName("Perfil");
+    expect(fila()).toHaveAttribute("href", "/cuenta/seguridad");
+    contestar(json(500, { error: "error_interno" }));
+    await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
+    expect(fila()).toHaveAccessibleName("Perfil");
+  });
+
+  it.each([
+    ["sin conexión", () => Promise.reject(new Error("sin red"))],
+    ["con una respuesta que no es de la cuenta", () => json(200, {})],
+    ["con un nombre vacío", () => json(200, { nombre: "", correo: null })],
+  ])("%s, solo «Perfil»", async (_caso, respuesta) => {
+    simularApi(sinPedidos, respuesta as () => Response);
+    render(<NavegacionLateral />);
+    await waitFor(() => expect(fila()).toHaveTextContent("Perfil"));
+    expect(fila()).toHaveAccessibleName("Perfil");
+  });
+
+  it("«Cerrar sesión» es un botón de texto del bloque: cierra la sesión y lleva a entrar", async () => {
+    const pedidos = simularApi(() => json(204));
+    render(<NavegacionLateral />);
+    const boton = within(cuenta() as HTMLElement).getByRole("button", {
+      name: "Cerrar sesión",
+    });
+    expect(boton).toHaveClass("boton--texto");
+    fireEvent.click(boton);
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    expect(pedidos).toMatchObject([
+      { metodo: "DELETE", ruta: "/api/v1/sesiones/actual" },
+    ]);
+  });
+
+  it("sin conexión al cerrar sesión, avisa y se queda", async () => {
+    simularApi(() => {
+      throw new Error("sin red");
+    });
+    window.history.replaceState(null, "", "/movimientos");
+    render(<NavegacionLateral />);
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    await within(cuenta() as HTMLElement).findByRole("status");
+    expect(window.location.pathname).toBe("/movimientos");
+  });
+
+  it("el bloque va al final de la barra, después de Perfil del riel", () => {
+    simularApi(sinPedidos, () => json(200, { nombre: "Lucía", correo: null }));
+    render(<NavegacionLateral />);
+    const nav = screen.getByRole("navigation", { hidden: true });
+    expect(nav.lastElementChild).toBe(cuenta());
   });
 });

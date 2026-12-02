@@ -107,8 +107,14 @@ describe("Borrador del registro · cuándo se conserva y cuándo se vacía (E14-
     await abrirDesdePN01();
     await escribir("45.000");
     ir("/cuenta/seguridad");
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Seguridad de la cuenta",
+    });
     fireEvent.click(
-      await screen.findByRole("button", { name: "Cerrar sesión" }),
+      within(screen.getByRole("main")).getByRole("button", {
+        name: "Cerrar sesión",
+      }),
     );
     await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
     ir("/registrar");
