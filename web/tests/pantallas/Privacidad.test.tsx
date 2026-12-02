@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { irConAviso } from "../../src/llegada";
 import { Privacidad } from "../../src/pantallas/Privacidad";
+import { sinFilaDeCuenta } from "../ayudas";
 
 // E14-PCP 4.6: título, frase de entrada, las ocho tarjetas (filas 3 a 9 b) y «Continuar» (fila 11).
 const tarjetas = [
@@ -154,7 +155,9 @@ describe("PN-63 · Información de privacidad desde el menú", () => {
 
   it("lleva Atrás y «Leer la política completa», y no lleva «Continuar» ni otro botón", () => {
     render(<Privacidad desdeElMenu />);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).queryByRole("button"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Continuar")).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("main"))
@@ -178,11 +181,13 @@ describe("PN-63 · Información de privacidad desde el menú", () => {
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
     );
-    expect(barra.getByRole("link", { name: "Perfil" })).toHaveAttribute(
+    expect(barra.getAllByRole("link", { name: "Perfil" })[0]).toHaveAttribute(
       "aria-current",
       "page",
     );
-    for (const enlace of barra.getAllByRole("link", { name: /^(?!Perfil)/ }))
+    for (const enlace of barra
+      .getAllByRole("link", { name: /^(?!Perfil)/ })
+      .filter(sinFilaDeCuenta))
       expect(enlace).not.toHaveAttribute("aria-current");
     unmount();
     render(<Privacidad />);

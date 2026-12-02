@@ -13,9 +13,16 @@ export const responder =
       body: cuerpo === undefined ? "" : JSON.stringify(cuerpo),
     });
 
+/** La cuenta que muestra el bloque de la barra lateral, a menos que la prueba dé la suya. */
+export const cuentaDePrueba = {
+  nombre: "Lucía Gómez",
+  correo: "lucia@ejemplo.co",
+};
+
 /**
  * Simula el API con `page.route`: la clave es «MÉTODO /ruta». Un pedido sin manejador falla la prueba,
- * así ninguna pantalla llama a algo que la prueba no previó. Devuelve los pedidos hechos.
+ * así ninguna pantalla llama a algo que la prueba no previó; la excepción es `GET /api/v1/cuenta`, que toda pantalla
+ * con la barra lateral pide y responde con `cuentaDePrueba`. Devuelve los pedidos hechos.
  */
 export async function simularApi(
   page: Page,
@@ -28,8 +35,12 @@ export async function simularApi(
     const clave = `${pedido.method()} ${pathname}`;
     const datos = pedido.postData();
     const cuerpo: unknown = datos ? JSON.parse(datos) : undefined;
-    pedidos.push({ metodo: pedido.method(), ruta: pathname, cuerpo });
-    const manejador = manejadores[clave];
+    // El pedido de la cuenta que ninguna prueba previó no entra en la lista: no es lo que ella comprueba.
+    const deLaBarra = clave === "GET /api/v1/cuenta" && !manejadores[clave];
+    if (!deLaBarra)
+      pedidos.push({ metodo: pedido.method(), ruta: pathname, cuerpo });
+    const manejador =
+      manejadores[clave] ?? (deLaBarra ? responder(200, cuentaDePrueba) : null);
     if (!manejador) {
       await ruta.fulfill({ status: 599, body: `sin manejador: ${clave}` });
       throw new Error(`Pedido no previsto: ${clave}`);

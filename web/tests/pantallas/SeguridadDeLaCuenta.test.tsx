@@ -11,6 +11,9 @@ import { irConAviso, irConMensaje } from "../../src/llegada";
 import { SeguridadDeLaCuenta } from "../../src/pantallas/SeguridadDeLaCuenta";
 import { json, porTexto, simularApi } from "../ayudas";
 
+// Desde 1200 px «Cerrar sesión» queda solo en la barra lateral: las pruebas de la pantalla miran el de su contenido.
+const enPantalla = () => within(screen.getByRole("main"));
+
 describe("PN-71 · Seguridad de la cuenta", () => {
   // Bajo 600 px PN-71 lleva Barra superior con Atrás y no lleva barra inferior (E14-SDD 5.10 y 5.14); Atrás vuelve a PN-01.
   it("lleva Atrás hacia /movimientos, solo para el celular", async () => {
@@ -133,7 +136,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     expect(enlace).toHaveAttribute("href", "/cuenta/borrar");
     expect(enlace).toHaveClass("boton--texto");
     expect(
-      screen
+      enPantalla()
         .getByRole("button", { name: "Cerrar sesión" })
         .compareDocumentPosition(enlace) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -222,13 +225,28 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     ).toHaveAttribute("href", "/politica?desde=%2Fcuenta%2Fseguridad");
   });
 
+  it("«Cerrar sesión» de la pantalla se oculta desde 1200 px, donde queda solo el de la barra lateral", async () => {
+    simularApi(() => json(200, { ingreso_anterior: null }));
+    render(<SeguridadDeLaCuenta />);
+    await screen.findByText("Este es tu primer ingreso.");
+    expect(
+      enPantalla().getByRole("button", { name: "Cerrar sesión" }),
+    ).toHaveClass("boton--bajo-1200");
+    expect(
+      within(screen.getByRole("navigation", { hidden: true })).getByRole(
+        "button",
+        { name: "Cerrar sesión" },
+      ),
+    ).not.toHaveClass("boton--bajo-1200");
+  });
+
   it("«Cerrar sesión» es un botón de texto", async () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toHaveClass(
-      "boton--texto",
-    );
+    expect(
+      enPantalla().getByRole("button", { name: "Cerrar sesión" }),
+    ).toHaveClass("boton--texto");
   });
 
   it("los números de la fecha van en Figtree (clase cifra)", async () => {
@@ -256,7 +274,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
       screen.queryByRole("link", { name: "Cambiar mi contraseña" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Cerrar sesión" }),
+      enPantalla().getByRole("button", { name: "Cerrar sesión" }),
     ).toBeInTheDocument();
   });
 
@@ -326,7 +344,9 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     );
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    fireEvent.click(
+      enPantalla().getByRole("button", { name: "Cerrar sesión" }),
+    );
     await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
     expect(pedidos.at(-1)).toMatchObject({
       metodo: "DELETE",
@@ -341,7 +361,9 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     });
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    fireEvent.click(
+      enPantalla().getByRole("button", { name: "Cerrar sesión" }),
+    );
     expect(
       await screen.findByText(
         "Sin conexión. Intenta de nuevo cuando vuelvas a tener internet.",

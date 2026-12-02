@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Politica } from "../../src/pantallas/Politica";
 import { enlaceALaPolitica, type Origen } from "../../src/politica";
 import { textos } from "../../src/textos/es.generated";
-import { json, porTexto, simularApi } from "../ayudas";
+import { json, porTexto, simularApi, sinFilaDeCuenta } from "../ayudas";
 
 // PN-68 · Política de tratamiento (E14-PCP 4.11, RF-059, RF-060): informa, sin formulario y sin sesión. Los textos son
 // de E14-PCP 4.11, SC-E21-25 (la viñeta de los avisos), D-200 (2) y la frase de D-200, primera respuesta.
@@ -236,11 +236,13 @@ describe("PN-68 · Atrás y la barra lateral según de dónde se abre", () => {
     abrir("/cuenta/seguridad");
     render(<Politica />);
     const barra = within(screen.getAllByRole("navigation")[0]!);
-    expect(barra.getByRole("link", { name: "Perfil" })).toHaveAttribute(
+    expect(barra.getAllByRole("link", { name: "Perfil" })[0]).toHaveAttribute(
       "aria-current",
       "page",
     );
-    for (const enlace of barra.getAllByRole("link", { name: /^(?!Perfil)/ }))
+    for (const enlace of barra
+      .getAllByRole("link", { name: /^(?!Perfil)/ })
+      .filter(sinFilaDeCuenta))
       expect(enlace).not.toHaveAttribute("aria-current");
   });
 

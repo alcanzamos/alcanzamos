@@ -95,7 +95,7 @@ test.describe("PN-63 · Información de privacidad", () => {
     await expect(
       page.getByRole("link", { name: "Leer la política completa" }),
     ).toBeVisible();
-    await expect(page.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
     await sinViolaciones(page);
     expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`)).toEqual([
       "GET /api/v1/cuenta/seguridad",

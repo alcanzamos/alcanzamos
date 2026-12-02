@@ -162,6 +162,8 @@ const abrirConTitulo = (ruta: string, titulo: string) => async (page: Page) => {
   await expect(encabezado(page, titulo)).toBeVisible();
 };
 const sinApi = async () => undefined;
+/** Las pantallas con la barra lateral piden la cuenta para su bloque, aunque no pidan nada más. */
+const soloLaCuenta = (page: Page) => simularApi(page, {});
 
 export const pantallas: Pantalla[] = [
   {
@@ -218,7 +220,7 @@ export const pantallas: Pantalla[] = [
   {
     nombre: "PN-63 /cuenta/privacidad (desde el menú)",
     lateral: { activo: "Perfil", registrar: "primario" },
-    preparar: sinApi,
+    preparar: soloLaCuenta,
     abrir: async (page) => {
       await page.goto("/cuenta/privacidad");
       await expect(encabezado(page, "Cómo cuidamos tus datos")).toBeVisible();
@@ -277,7 +279,7 @@ export const pantallas: Pantalla[] = [
   {
     nombre: "PN-68 /politica abierta desde PN-71 (con sesión)",
     lateral: { activo: "Perfil", registrar: "primario" },
-    preparar: sinApi,
+    preparar: soloLaCuenta,
     abrir: abrirConTitulo(
       "/politica?desde=%2Fcuenta%2Fseguridad",
       "Política de tratamiento",
@@ -309,7 +311,7 @@ export const pantallas: Pantalla[] = [
   {
     nombre: "PN-73 /cuenta/contrasena",
     lateral: { activo: "Perfil", registrar: "secundario" },
-    preparar: sinApi,
+    preparar: soloLaCuenta,
     abrir: abrirConTitulo("/cuenta/contrasena", "Cambiar mi contraseña"),
   },
   {

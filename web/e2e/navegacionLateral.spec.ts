@@ -3,8 +3,8 @@ import { responder, simularApi, sinViolaciones } from "./ayudas";
 import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 
 // Bug 233 (USA-008): las pantallas web con sesión llevan la Navegación lateral web de E14-SDD 5.13, con
-// «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 768 px; de 600 a 767 es el
-// riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
+// «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 1200 px; de 600 a 1199 es
+// el riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts y barraLateral.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
 // de E14-SDD 5.13, versión 2.4).
 const barra = (page: Page) => page.getByRole("navigation");
 const enlace = (page: Page, nombre: string) =>
@@ -21,7 +21,7 @@ async function abrir(page: Page, pantalla: Pantalla, ancho: number) {
 /** Desde el título de la pantalla, Mayús+Tab llega a `objetivo` en pocos pasos: la barra va antes del contenido. */
 async function llegarConTeclado(page: Page, objetivo: Locator) {
   await page.locator("#titulo-de-pagina").focus();
-  for (let paso = 0; paso < 6; paso++) {
+  for (let paso = 0; paso < 8; paso++) {
     await page.keyboard.press("Shift+Tab");
     if (await objetivo.evaluate((e) => e === document.activeElement)) return;
   }
@@ -35,7 +35,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
   for (const pantalla of conSesion) {
     const { activo, registrar } = pantalla.lateral!;
 
-    test(`${pantalla.nombre}: desde 768 px, «Registrar» ${registrar} arriba de los destinos`, async ({
+    test(`${pantalla.nombre}: desde 1200 px, «Registrar» ${registrar} arriba de los destinos`, async ({
       page,
     }) => {
       await abrir(page, pantalla, 1280);
@@ -49,6 +49,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
         "Registrar",
         "Movimientos",
         "Presupuesto",
+        "Lucía Gómez lucia@ejemplo.co",
       ]);
       await expect(enlace(page, "Registrar")).toHaveAttribute(
         "href",
@@ -67,13 +68,18 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       );
 
       // El destino activo lleva aria-current; en las que no son destino, ninguno.
-      await expect(barra(page).locator("[aria-current]")).toHaveCount(
+      await expect(barra(page).locator("[aria-current]:visible")).toHaveCount(
         activo ? 1 : 0,
       );
-      if (activo)
+      if (activo === "Perfil")
         await expect(
-          barra(page).getByRole("link", { name: activo, includeHidden: true }),
+          barra(page).locator(".navegacion-lateral__cuenta a"),
         ).toHaveAttribute("aria-current", "page");
+      else if (activo)
+        await expect(enlace(page, activo)).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
 
       await sinViolaciones(page);
 
@@ -89,11 +95,11 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       await page.keyboard.press("Tab");
       await expect(enlace(page, "Presupuesto")).toBeFocused();
 
-      // A 768 px sigue la barra de 240; a 767 px entra el riel de 96 (los cortes del riel, en navegacionPorTamano.spec.ts).
-      await page.setViewportSize({ width: 768, height: 900 });
-      expect((await barra(page).boundingBox())!.width).toBe(240);
-      await page.setViewportSize({ width: 767, height: 900 });
+      // A 1200 px sigue la barra de 240; a 1199 px entra el riel de 96 (los demás cortes, en barraLateral.spec.ts).
+      await page.setViewportSize({ width: 1199, height: 900 });
       expect((await barra(page).boundingBox())!.width).toBe(96);
+      await page.setViewportSize({ width: 1200, height: 900 });
+      expect((await barra(page).boundingBox())!.width).toBe(240);
     });
   }
 

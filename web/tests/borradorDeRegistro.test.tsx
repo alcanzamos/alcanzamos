@@ -8,7 +8,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { navegar } from "../src/enrutador";
-import { json, simularApi } from "./ayudas";
+import { json, simularAncho, simularApi } from "./ayudas";
 
 // E14-PPN v1.16, 3.1: el borrador del formulario solo se conserva en el viaje a PN-03 y de vuelta; en cualquier otra pantalla se vacía.
 // D-164: el formulario se abre desde «Registrar» de PN-01 y vuelve a PN-01.
@@ -107,8 +107,36 @@ describe("Borrador del registro · cuándo se conserva y cuándo se vacía (E14-
     await abrirDesdePN01();
     await escribir("45.000");
     ir("/cuenta/seguridad");
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Seguridad de la cuenta",
+    });
     fireEvent.click(
-      await screen.findByRole("button", { name: "Cerrar sesión" }),
+      within(screen.getByRole("main")).getByRole("button", {
+        name: "Cerrar sesión",
+      }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
+    ir("/registrar");
+    expect((await monto()).value).toBe("");
+  });
+
+  it("cerrar la sesión desde la barra lateral a 1200 px también lo vacía", async () => {
+    simularAncho(1200);
+    window.history.replaceState(null, "", "/movimientos");
+    render(<App />);
+    await abrirDesdePN01();
+    await escribir("45.000");
+    ir("/cuenta/seguridad");
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Seguridad de la cuenta",
+    });
+    const bloque = document.querySelector<HTMLElement>(
+      ".navegacion-lateral__cuenta",
+    )!;
+    fireEvent.click(
+      within(bloque).getByRole("button", { name: "Cerrar sesión" }),
     );
     await screen.findByRole("heading", { level: 1, name: "Inicia sesión" });
     ir("/registrar");

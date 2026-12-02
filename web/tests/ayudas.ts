@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
 export type Pedido = { metodo: string; ruta: string; cuerpo: unknown };
@@ -37,3 +38,44 @@ export const porTexto =
   (texto: string) => (_contenido: string, elemento: Element | null) =>
     elemento?.textContent === texto &&
     !Array.from(elemento.children).some((hijo) => hijo.textContent === texto);
+
+/** Para filtrar los enlaces de la barra lateral sin la fila de la cuenta, que solo se ve desde 1200 px. */
+export const sinFilaDeCuenta = (elemento: Element) =>
+  !elemento.closest(".navegacion-lateral__cuenta");
+
+/**
+ * Simula `window.matchMedia` para las consultas `(min-width: Npx)` con una ventana del ancho dado (jsdom no la trae, y
+ * sin ella nada se ve «desde» ningún ancho). Devuelve la función que cambia el ancho y avisa a quien escucha.
+ */
+export function simularAncho(inicial: number) {
+  let ancho = inicial;
+  const oyentes = new Set<{
+    minimo: number;
+    matches: boolean;
+    alCambiar: () => void;
+  }>();
+  vi.stubGlobal("matchMedia", (consulta: string) => {
+    const minimo = Number(/min-width:\s*(\d+)px/.exec(consulta)?.[1]);
+    return {
+      media: consulta,
+      get matches() {
+        return ancho >= minimo;
+      },
+      addEventListener: (_tipo: string, alCambiar: () => void) =>
+        oyentes.add({ minimo, matches: ancho >= minimo, alCambiar }),
+      removeEventListener: (_tipo: string, alCambiar: () => void) => {
+        for (const o of oyentes)
+          if (o.alCambiar === alCambiar) oyentes.delete(o);
+      },
+    };
+  });
+  return (nuevo: number) => {
+    ancho = nuevo;
+    for (const oyente of [...oyentes]) {
+      const matches = ancho >= oyente.minimo;
+      if (matches === oyente.matches) continue;
+      oyente.matches = matches;
+      act(() => oyente.alCambiar());
+    }
+  };
+}

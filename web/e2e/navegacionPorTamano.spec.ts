@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 
-// Navegación por tamaño (E14-GDA v0.4, 4 y 5): barra inferior de 0 a 599 px, riel de 96 px de 600 a 767 (la barra
-// lateral de 240 sigue desde 768 px) y contenedor de 1440 px desde 1680. Cada corte, justo antes y justo en el valor.
+// Navegación por tamaño (E14-GDA v0.4, 4 y 5): barra inferior de 0 a 599 px, riel de 96 px de 600 a 1199 (la barra
+// lateral de 240 va desde 1200 px, barraLateral.spec.ts) y contenedor de 1440 px desde 1680. Cada corte, justo antes y justo en el valor.
 const pantalla = (inicio: string) =>
   pantallas.find((p) => p.nombre.startsWith(inicio))!;
 const pn01 = pantalla("PN-01 /movimientos");
@@ -67,7 +67,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     ]);
   });
 
-  test("767 px: el riel lleva Perfil al pie; 768 px: la barra lateral de 240 sigue como estaba, sin él", async ({
+  test("767 px: el riel lleva Perfil al pie; 768 px: sigue el mismo riel", async ({
     page,
   }) => {
     await abrir(page, pn01, 767);
@@ -78,8 +78,8 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     expect((await perfil.boundingBox())!.y).toBeGreaterThan(alto / 2);
     await expect(inferior(page)).toHaveCSS("display", "none");
     await ancho(page, 768);
-    expect((await riel(page).boundingBox())!.width).toBe(240);
-    await expect(perfil).toBeHidden();
+    expect((await riel(page).boundingBox())!.width).toBe(96);
+    await expect(perfil).toBeVisible();
   });
 
   test("nunca hay dos navegaciones a la vista ni un ancho sin ninguna", async ({
@@ -97,7 +97,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
       await abrir(page, cuenta, 600);
       const enRiel = riel(page).getByRole("link", { name: "Perfil" });
       await expect(enRiel).toHaveAttribute("aria-current", "page");
-      await expect(riel(page).locator("[aria-current]")).toHaveCount(1);
+      await expect(riel(page).locator("[aria-current]:visible")).toHaveCount(1);
     });
 
   test("«Registrar» no se desplaza: fijo sobre la barra inferior a 599 px y primero en el riel a 600", async ({

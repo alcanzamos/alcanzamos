@@ -333,11 +333,11 @@
   background: var(--color-accion-secundaria-fondo-presionado);
 }
 
-/* Navegación lateral web (E14-SDD 5.13), solo en las pantallas con sesión. Por debajo de 768 px no se ve: la web usa
-   el diseño de Android. Desde ahí, una barra de 240 px (3/7 de la columna de lectura: no hay token propio) a alto
+/* Navegación lateral web (E14-SDD 5.13), solo en las pantallas con sesión. Por debajo de 600 px no se ve: la web usa
+   el diseño de Android. Desde 1200 px, una barra de 240 px (3/7 de la columna de lectura: no hay token propio) a alto
    completo que no se desplaza con el contenido, con «Registrar» arriba de los destinos (medidas del componente de
    Penpot: 24 px arriba, 16 a los lados, 8 entre las filas). El destino activo lleva las tres señales de 5.9: color,
-   píldora tras el ícono y seminegrita. El corte es de 768 px, como el de PN-01. De 600 a 767 px es el riel de 96 px
+   píldora tras el ícono y seminegrita; al pie lleva el bloque de cuenta. De 600 a 1199 px es el riel de 96 px
    (E14-GDA v0.4, 5): ícono arriba, etiqueta de 14 px abajo y «Perfil» al pie; por debajo de 600 px va la barra inferior. */
 .navegacion-lateral {
   display: none;
@@ -393,7 +393,7 @@
   background: var(--color-navegacion-indicador);
 }
 
-@media (min-width: 600px) and (max-width: 767.98px) {
+@media (min-width: 600px) and (max-width: 1199.98px) {
   .con-navegacion {
     display: grid;
     grid-template-columns: calc(var(--espacio-16) + var(--espacio-8)) minmax(
@@ -438,8 +438,15 @@
   }
 }
 
-@media (min-width: 768px) {
-  .navegacion-lateral__perfil {
+/* El bloque de cuenta y el «Cerrar sesión» de la barra solo existen desde 1200 px; «Cerrar sesión» de PN-71, solo
+   por debajo: en cada ancho hay uno solo. */
+.navegacion-lateral__cuenta {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .navegacion-lateral__perfil,
+  .boton--bajo-1200 {
     display: none;
   }
 
@@ -456,14 +463,68 @@
     position: sticky;
     top: 0;
     box-sizing: border-box;
-    display: grid;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     gap: var(--espacio-2);
     height: 100vh;
     overflow-y: auto;
     padding: var(--espacio-6) var(--espacio-4);
     border-right: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
     background: var(--color-fondo-superficie);
+  }
+
+  .navegacion-lateral__cuenta {
+    display: grid;
+    gap: var(--espacio-2);
+    margin-top: auto;
+    padding-top: var(--espacio-4);
+    border-top: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
+  }
+
+  /* Alto fijo: cargando, con error o con datos, la fila no mueve nada. Nombre y correo, una línea cada uno. */
+  .navegacion-lateral__fila-cuenta {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    height: var(--espacio-16);
+    padding: 0 var(--espacio-2);
+    border-radius: var(--radio-pequeno);
+    color: var(--color-texto-principal);
+    text-decoration: none;
+  }
+
+  .navegacion-lateral__fila-cuenta:active {
+    background: var(--color-accion-secundaria-fondo-presionado);
+  }
+
+  .navegacion-lateral__fila-cuenta[aria-current="page"] {
+    background: var(--color-navegacion-indicador);
+    color: var(--color-navegacion-activo);
+  }
+
+  .navegacion-lateral__nombre,
+  .navegacion-lateral__correo {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .navegacion-lateral__nombre {
+    font-family: var(--tipografia-etiqueta-font-family), sans-serif;
+    font-weight: var(--tipografia-etiqueta-font-weight);
+    font-size: var(--tipografia-etiqueta-font-size);
+    line-height: var(--tipografia-etiqueta-line-height);
+  }
+
+  .navegacion-lateral__correo {
+    color: var(--color-texto-secundario);
+    font-family: var(--tipografia-pequeno-font-family), sans-serif;
+    font-weight: var(--tipografia-pequeno-font-weight);
+    font-size: var(--tipografia-pequeno-font-size);
+    line-height: var(--tipografia-pequeno-line-height);
   }
 }
 
