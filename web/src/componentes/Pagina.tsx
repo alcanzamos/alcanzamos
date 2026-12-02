@@ -52,7 +52,7 @@ function Marca({ tipo }: { tipo: Marco }) {
   );
 }
 
-/** `formulario`: los siete formularios (panel de la mitad). `lectura`: PN-63 primer uso, PN-64 y PN-68 sin sesión (franja baja, panel de un tercio). */
+/** `formulario`: los seis formularios de la web (PN-58, PN-59, PN-74, PN-60, PN-61 y PN-62) (panel de la mitad). `lectura`: PN-63 primer uso, PN-64 y PN-68 sin sesión (franja baja, panel de un tercio). */
 export type Marco = "formulario" | "lectura";
 
 // Columna centrada de 560 px (E14-PCP 1). El título es el h1.
