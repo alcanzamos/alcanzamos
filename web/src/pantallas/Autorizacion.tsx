@@ -228,7 +228,11 @@ export function Autorizacion() {
   const completo = catalogo?.modo === "completo";
 
   return (
-    <Pagina titulo={textos.autorizacion.titulo} atras="/privacidad">
+    <Pagina
+      titulo={textos.autorizacion.titulo}
+      atras="/privacidad"
+      marco="lectura"
+    >
       {estado.fase === "error" && (
         <>
           <Aviso {...estado.aviso} />

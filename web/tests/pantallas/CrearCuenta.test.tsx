@@ -43,9 +43,10 @@ describe("PN-58 · Crear la cuenta", () => {
 
   it("lleva el logo de E14 con su texto alternativo, arriba del título", () => {
     render(<CrearCuenta />);
-    const logo = screen.getByRole("img", { name: "Alcanzamos" });
+    // El de la columna es el último: el del panel de marca va antes de `main`.
+    const logo = screen.getAllByRole("img", { name: "Alcanzamos" }).at(-1);
     expect(
-      logo.compareDocumentPosition(
+      logo!.compareDocumentPosition(
         screen.getByRole("heading", { level: 1, name: "Crea tu cuenta" }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

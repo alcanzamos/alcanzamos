@@ -224,7 +224,8 @@ describe("PN-60 · Iniciar sesión", () => {
 
   it("lleva el logo con su texto alternativo", () => {
     render(<Entrar />);
-    expect(screen.getByRole("img", { name: "Alcanzamos" })).toBeInTheDocument();
+    // Uno en la columna (celular) y otro en el panel de marca (600 px en adelante): la hoja de estilos muestra uno solo.
+    expect(screen.getAllByRole("img", { name: "Alcanzamos" })).toHaveLength(2);
   });
 
   it("no manda dos pedidos si se toca dos veces mientras envía", async () => {
