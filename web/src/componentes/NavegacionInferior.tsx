@@ -6,7 +6,11 @@ import {
   IconoPerfil,
   IconoPresupuesto,
 } from "./Iconos";
-import { RUTA_DE_PERFIL, type Lateral } from "./NavegacionLateral";
+import {
+  RUTA_DE_PERFIL,
+  alTocarPerfil,
+  type Lateral,
+} from "./NavegacionLateral";
 
 const destinos = [
   {
@@ -31,7 +35,7 @@ export function PerfilSuperior({ activo }: Pick<Lateral, "activo">) {
         href={RUTA_DE_PERFIL}
         aria-label={textos.pagina.perfil}
         aria-current={activo === "perfil" ? "page" : undefined}
-        onClick={alTocarEnlace(RUTA_DE_PERFIL)}
+        onClick={alTocarPerfil}
       >
         <IconoPerfil />
       </a>

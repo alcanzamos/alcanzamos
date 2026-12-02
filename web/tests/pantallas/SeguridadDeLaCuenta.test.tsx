@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { PerfilSuperior } from "../../src/componentes/NavegacionInferior";
 import { irConAviso, irConMensaje } from "../../src/llegada";
 import { SeguridadDeLaCuenta } from "../../src/pantallas/SeguridadDeLaCuenta";
 import { json, porTexto, simularApi } from "../ayudas";
@@ -21,6 +22,44 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     expect(atras).toHaveClass("barra__atras--celular");
     fireEvent.click(atras);
     expect(window.location.pathname).toBe("/movimientos");
+  });
+
+  describe("Atrás en celular vuelve a donde vino la persona", () => {
+    const abrirDesde = async (origen: string | null) => {
+      simularApi(() => json(200, { ingreso_anterior: null }));
+      window.history.replaceState(null, "", origen ?? "/cuenta/seguridad");
+      const { container } = render(
+        <>
+          <PerfilSuperior activo="perfil" />
+          <SeguridadDeLaCuenta />
+        </>,
+      );
+      if (origen !== null) {
+        // El ícono Perfil, tocado estando en el origen, deja el origen en el historial.
+        fireEvent.click(container.querySelector(".perfil-superior a")!);
+      }
+      await screen.findByText("Este es tu primer ingreso.");
+    };
+
+    it.each([
+      ["PN-01", "/movimientos"],
+      ["PN-06", "/presupuesto"],
+    ])("desde %s vuelve a %s", async (_, origen) => {
+      await abrirDesde(origen);
+      expect(window.location.pathname).toBe("/cuenta/seguridad");
+      const atras = screen.getByRole("link", { name: "Atrás" });
+      expect(atras).toHaveAttribute("href", origen);
+      fireEvent.click(atras);
+      expect(window.location.pathname).toBe(origen);
+    });
+
+    it("abierta directo vuelve a PN-01", async () => {
+      await abrirDesde(null);
+      expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
+        "href",
+        "/movimientos",
+      );
+    });
   });
 
   it("con ingreso anterior lo dice en palabras, en Bogotá, con las filas 3 y 4", async () => {

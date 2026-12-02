@@ -503,6 +503,28 @@ describe("PN-07 · Presupuesto con ingreso bajo o nulo (E14-PPA 4.2)", () => {
     expect(document.querySelector(".aviso--atencion")).toBeNull();
   };
 
+  it.each([
+    ["ingreso nulo", () => nulo()],
+    ["ingreso bajo", () => bajo],
+  ])(
+    "con %s lleva la barra inferior, «Registrar» fijo y el ícono Perfil, como en modo normal",
+    async (_, caso) => {
+      api([caso()]);
+      await abrir();
+      const inferior = document.querySelector(".navegacion-inferior")!;
+      expect(inferior).not.toBeNull();
+      expect(
+        within(inferior as HTMLElement)
+          .getAllByRole("link")
+          .map((e) => e.textContent),
+      ).toEqual(["Registrar", "Movimientos", "Presupuesto"]);
+      expect(document.querySelector(".perfil-superior a")).toHaveAttribute(
+        "aria-label",
+        "Perfil",
+      );
+    },
+  );
+
   it("con ingreso nulo: «Ingreso registrado $0», el texto, «Registrar un ingreso» y «Dejar el presupuesto en cero», sin «Sin asignar»", async () => {
     api([nulo()]);
     await abrir();

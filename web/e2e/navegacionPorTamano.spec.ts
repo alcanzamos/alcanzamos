@@ -160,8 +160,13 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
   });
 
   // Las pantallas que no son principales no llevan ninguna de las tres bajo 600 px; desde 600 siguen con el riel.
-  // Solo PN-01 y PN-06 son principales: PN-02, «Confirmar todos» y PN-07 también quedan sin ellas.
-  const principales = [pn01, pn06, pantalla("PN-06 /presupuesto con la hoja")];
+  // Son principales PN-01, PN-06 y PN-07; PN-02 y «Confirmar todos» quedan sin ellas.
+  const principales = [
+    pn01,
+    pn06,
+    pantalla("PN-06 /presupuesto con la hoja"),
+    ...pantallas.filter((p) => p.nombre.startsWith("PN-07")),
+  ];
   const noPrincipales = pantallas.filter(
     (p) => p.lateral && !principales.includes(p),
   );
@@ -195,12 +200,63 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     await expect(atras).toBeHidden();
   });
 
-  test("el formulario de registro, PN-02, «Confirmar todos» y PN-07 están entre las pantallas sin barra inferior", () => {
-    for (const inicio of ["PN-02", "«Confirmar todos» /movimientos", "PN-07"])
+  test("PN-71 abierta desde PN-01: Atrás a 599 px vuelve a PN-01", async ({
+    page,
+  }) => {
+    await abrir(page, pn01, 599);
+    await perfilDelCelular(page).click();
+    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
+    const atras = page.getByRole("link", { name: "Atrás" });
+    await expect(atras).toHaveAttribute("href", "/movimientos");
+    await atras.click();
+    await expect(page).toHaveURL(/\/movimientos$/);
+  });
+
+  test("PN-71 abierta desde PN-06: Atrás a 599 px vuelve a PN-06", async ({
+    page,
+  }) => {
+    await abrir(page, pn06, 599);
+    await perfilDelCelular(page).click();
+    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
+    const atras = page.getByRole("link", { name: "Atrás" });
+    await expect(atras).toHaveAttribute("href", "/presupuesto");
+    await atras.click();
+    await expect(page).toHaveURL(/\/presupuesto$/);
+  });
+
+  test("PN-71 con la dirección escrita: Atrás a 599 px vuelve a PN-01", async ({
+    page,
+  }) => {
+    await abrir(page, pn71, 599);
+    await expect(page.getByRole("link", { name: "Atrás" })).toHaveAttribute(
+      "href",
+      "/movimientos",
+    );
+  });
+
+  for (const principal of pantallas.filter((p) => p.nombre.startsWith("PN-07")))
+    test(`${principal.nombre}: a 599 px barra inferior, «Registrar» fijo e ícono Perfil; a 600 px el riel`, async ({
+      page,
+    }) => {
+      await abrir(page, principal, 599);
+      await expect(inferior(page).getByRole("link")).toHaveText([
+        "Registrar",
+        "Movimientos",
+        "Presupuesto",
+      ]);
+      await expect(perfilDelCelular(page)).toHaveAccessibleName("Perfil");
+      await ancho(page, 600);
+      await expect(inferior(page)).toHaveCSS("display", "none");
+      await expect(perfilSuperior(page)).toHaveCSS("display", "none");
+      expect((await riel(page).boundingBox())!.width).toBe(96);
+    });
+
+  test("el formulario de registro, PN-02 y «Confirmar todos» están entre las pantallas sin barra inferior", () => {
+    for (const inicio of ["PN-02", "«Confirmar todos» /movimientos"])
       expect(noPrincipales.some((p) => p.nombre.startsWith(inicio))).toBe(true);
     expect(noPrincipales).toContain(registrar);
     expect(noPrincipales).toContain(seRepite);
-    expect(noPrincipales.length).toBeGreaterThanOrEqual(16);
+    expect(noPrincipales.length).toBeGreaterThanOrEqual(14);
   });
 });
 

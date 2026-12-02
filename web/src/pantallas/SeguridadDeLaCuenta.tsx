@@ -6,6 +6,7 @@ import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { cifras } from "../componentes/Cifras";
+import { origenDePerfil } from "../componentes/NavegacionLateral";
 import { Pagina } from "../componentes/Pagina";
 import { useFocoPendiente } from "../enfoque";
 import { navegar } from "../enrutador";
@@ -77,7 +78,7 @@ export function SeguridadDeLaCuenta() {
     <Pagina
       titulo={textos.seguridadDeLaCuenta.titulo}
       estado={llegada}
-      atras="/movimientos"
+      atras={origenDePerfil()}
       atrasSoloCelular
       lateral={{ activo: "perfil" }}
     >

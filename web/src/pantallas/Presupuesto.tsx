@@ -442,8 +442,8 @@ export function Presupuesto() {
       registro
       lateral={{
         activo: "presupuesto",
-        // PN-06 es el modo normal; PN-07 (ingreso nulo o bajo) no lleva la barra inferior.
-        barraInferior: !r || r.modo === "normal",
+        // PN-06 y PN-07 (ingreso nulo o bajo) son pantallas principales: en todos los modos.
+        barraInferior: true,
       }}
     >
       <div className="presupuesto">

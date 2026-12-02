@@ -1,4 +1,5 @@
-import { alTocarEnlace } from "../enrutador";
+import type { MouseEvent } from "react";
+import { alTocarEnlace, navegar } from "../enrutador";
 import { textos } from "../textos/es.generated";
 import {
   IconoAgregar,
@@ -12,6 +13,33 @@ export type Lugar = "registrar" | "movimientos" | "presupuesto" | "perfil";
 
 /** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
 export const RUTA_DE_PERFIL = "/cuenta/seguridad";
+
+const PANTALLAS_PRINCIPALES = ["/movimientos", "/presupuesto"];
+
+/** Para el enlace a Perfil: navega dejando en el historial la pantalla principal de donde salió la persona. */
+export function alTocarPerfil(evento: MouseEvent) {
+  if (
+    evento.button !== 0 ||
+    evento.metaKey ||
+    evento.ctrlKey ||
+    evento.shiftKey
+  )
+    return;
+  evento.preventDefault();
+  navegar(RUTA_DE_PERFIL, false, { origen: window.location.pathname });
+}
+
+/** A donde vuelve el Atrás de Perfil: la pantalla principal de donde vino la persona; PN-01 si abrió Perfil directo. */
+export function origenDePerfil(): string {
+  const estado: unknown = window.history.state;
+  const origen =
+    typeof estado === "object" && estado !== null && "origen" in estado
+      ? estado.origen
+      : null;
+  return typeof origen === "string" && PANTALLAS_PRINCIPALES.includes(origen)
+    ? origen
+    : "/movimientos";
+}
 
 export type Lateral = {
   activo?: Lugar;
@@ -78,7 +106,7 @@ export function NavegacionLateral({
         href={RUTA_DE_PERFIL}
         className="navegacion-lateral__destino navegacion-lateral__perfil"
         aria-current={actual("perfil")}
-        onClick={alTocarEnlace(RUTA_DE_PERFIL)}
+        onClick={alTocarPerfil}
       >
         <span className="navegacion-lateral__pildora">
           <IconoPerfil />
