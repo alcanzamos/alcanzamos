@@ -203,6 +203,27 @@ const avisoEnLaPantalla = () => {
 };
 
 describe("PN-06 · Presupuesto del periodo por categorías (E14-PPA 4.1)", () => {
+  it("el título de la pestaña cambia en el mismo instante que el encabezado, sin esperar", async () => {
+    api([laura]);
+    const vistos: string[] = [];
+    const observador = new MutationObserver(() => {
+      const h1 = document.getElementById("titulo-de-pagina");
+      if (h1?.textContent === "Presupuesto de noviembre")
+        vistos.push(document.title);
+    });
+    observador.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    await abrir();
+    observador.disconnect();
+    expect(vistos.length).toBeGreaterThan(0);
+    expect(new Set(vistos)).toEqual(
+      new Set(["Presupuesto de noviembre · Alcanzamos"]),
+    );
+  });
+
   it("Laura en noviembre: título, resumen con «Llega después», «Ver mis ingresos» y «Registrar»", async () => {
     api([laura]);
     await abrir();
