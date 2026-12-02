@@ -65,14 +65,15 @@ export function CuentaLateral({
       pedida.current = true;
       void miCuenta().then((respuesta) => {
         if (!montado.current) return;
-        // Un 401 lleva a PN-60 solo si el bloque sigue a la vista; si la ventana ya bajó de 1200, no pasa nada visible.
+        // Un 401 siempre sigue el camino de la sesión vencida, se vea o no el bloque.
         if (
           !respuesta.ok &&
           respuesta.estado === 401 &&
-          visible.current &&
           seguirPorAccesoNegado(respuesta)
         )
           return;
+        // Si la ventana ya bajó de 1200, solo se descartan el nombre y el correo.
+        if (!visible.current) return;
         setEstado(
           respuesta.ok ? cuentaDe(respuesta.cuerpo) : { fase: "error" },
         );

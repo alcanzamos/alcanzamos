@@ -305,6 +305,34 @@ test.describe("Pedido de la cuenta", () => {
     expect(contador.pedidos).toBe(1);
   });
 
+  test("el pedido sale a 1200, la ventana baja a 1199 y el API responde 401: va a sesión vencida", async ({
+    page,
+  }) => {
+    let salio!: () => void;
+    const llego = new Promise<void>((r) => (salio = r));
+    let soltar!: () => void;
+    const retenida = new Promise<void>((r) => (soltar = r));
+    await abrirContando(page, pn01, 1200, async (ruta, cuerpo) => {
+      salio();
+      await retenida;
+      await responder(401, { error: "no_autenticado" })(ruta, cuerpo);
+    });
+    await llego;
+    await ancho(page, 1199);
+    await page.waitForFunction(
+      () => !window.matchMedia("(min-width: 1200px)").matches,
+    );
+    await expect(cuenta(page)).toBeHidden();
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => r(null))),
+    );
+    soltar();
+    await expect(page).toHaveURL(/\/entrar$/);
+    await expect(
+      page.getByText("Tu sesión se cerró. Entra de nuevo."),
+    ).toBeVisible();
+  });
+
   test("no se guarda entre pantallas: cada pantalla nueva la pide una vez", async ({
     page,
   }) => {

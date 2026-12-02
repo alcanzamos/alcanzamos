@@ -539,15 +539,29 @@ describe("Bloque de cuenta de la barra lateral", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
-    it("si baja de 1200 antes de un 401, tampoco navega", async () => {
+    it("si el pedido sale a 1200, la ventana baja a 1199 y el API responde 401, igual va a sesión vencida", async () => {
       const cambiarAncho = simularAncho(1200);
       let contestar: (r: Response) => void = () => undefined;
-      api(() => new Promise<Response>((r) => (contestar = r)));
+      const pedidos = api(() => new Promise<Response>((r) => (contestar = r)));
       window.history.replaceState(null, "", "/movimientos");
       render(<NavegacionLateral />);
       cambiarAncho(1199);
       await act(async () => contestar(json(401, { error: "no_autenticado" })));
-      expect(window.location.pathname).toBe("/movimientos");
+      await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+      expect(window.history.state).toEqual({ llegada: "sesion_cerrada" });
+      expect(pedidosDeCuenta(pedidos)).toBe(1);
+    });
+
+    it("si baja de 1200 antes de la respuesta, el nombre y el correo se descartan", async () => {
+      const cambiarAncho = simularAncho(1200);
+      let contestar: (r: Response) => void = () => undefined;
+      api(() => new Promise<Response>((r) => (contestar = r)));
+      render(<NavegacionLateral />);
+      cambiarAncho(1199);
+      await act(async () => contestar(unaCuenta()));
+      cambiarAncho(1200);
+      expect(fila()).toHaveAccessibleName("Perfil");
+      expect(fila()).not.toHaveTextContent("Lucía");
     });
 
     it("no guarda la cuenta entre pantallas: una pantalla nueva la pide otra vez", async () => {
