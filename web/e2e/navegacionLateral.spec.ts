@@ -18,10 +18,13 @@ async function abrir(page: Page, pantalla: Pantalla, ancho: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Desde el título de la pantalla, Mayús+Tab llega a `objetivo` en pocos pasos: la barra va antes del contenido. */
+/**
+ * Desde el título de la pantalla, Mayús+Tab llega a `objetivo` en pocos pasos: la barra va antes del contenido. En las
+ * pantallas de cuenta la lista (cuatro entradas) queda entre la barra y el título, así que son cuatro pasos más.
+ */
 async function llegarConTeclado(page: Page, objetivo: Locator) {
   await page.locator("#titulo-de-pagina").focus();
-  for (let paso = 0; paso < 8; paso++) {
+  for (let paso = 0; paso < 12; paso++) {
     await page.keyboard.press("Shift+Tab");
     if (await objetivo.evaluate((e) => e === document.activeElement)) return;
   }

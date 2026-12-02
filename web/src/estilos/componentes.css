@@ -438,15 +438,15 @@
   }
 }
 
-/* El bloque de cuenta y el «Cerrar sesión» de la barra solo existen desde 1200 px; «Cerrar sesión» de PN-71, solo
-   por debajo: en cada ancho hay uno solo. */
+/* El bloque de cuenta y el «Cerrar sesión» de la barra solo existen desde 1200 px. Las entradas de cuenta y «Cerrar
+   sesión» de PN-71 solo bajo 1024 px: de 1024 a 1199 están en la lista de cuenta y desde 1200 «Cerrar sesión» queda en
+   la barra. En cada ancho hay uno solo. */
 .navegacion-lateral__cuenta {
   display: none;
 }
 
 @media (min-width: 1200px) {
-  .navegacion-lateral__perfil,
-  .boton--bajo-1200 {
+  .navegacion-lateral__perfil {
     display: none;
   }
 
@@ -593,6 +593,76 @@
     gap: 0;
     height: var(--espacio-16);
     padding: 0;
+  }
+}
+
+/* Lista de cuenta (E14-GDA v0.4, 13.2): bajo 1024 px no se ve. Desde 1024 va entre la barra y el detalle, con «Cerrar sesión»
+   solo de 1024 a 1199; las entradas de PN-71 que ella ya trae se ocultan del detalle. */
+.lista-cuenta {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .boton--bajo-1024 {
+    display: none;
+  }
+
+  .con-navegacion--cuenta {
+    grid-template-columns:
+      calc(var(--espacio-16) + var(--espacio-8))
+      calc(var(--tamano-columna-contenido) / 2)
+      minmax(0, 1fr);
+  }
+
+  .lista-cuenta {
+    position: sticky;
+    top: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-2);
+    max-height: 100vh;
+    overflow-y: auto;
+    padding: var(--espacio-6) var(--espacio-4);
+    border-right: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
+  }
+
+  .lista-cuenta__entradas {
+    display: grid;
+    gap: var(--espacio-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lista-cuenta__entrada {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--tamano-tactil-minimo);
+    padding: var(--espacio-2) var(--espacio-3);
+    border-radius: var(--radio-medio);
+    color: var(--color-navegacion-inactivo);
+    text-decoration: none;
+  }
+
+  .lista-cuenta__entrada[aria-current="page"] {
+    background: var(--color-navegacion-indicador);
+    color: var(--color-navegacion-activo);
+    font-weight: var(--peso-seminegrita);
+  }
+}
+
+@media (min-width: 1200px) {
+  .con-navegacion--cuenta {
+    grid-template-columns:
+      calc(var(--tamano-columna-contenido) * 3 / 7)
+      calc(var(--tamano-columna-contenido) / 2)
+      minmax(0, 1fr);
+  }
+
+  .lista-cuenta__salir {
+    display: none;
   }
 }
 

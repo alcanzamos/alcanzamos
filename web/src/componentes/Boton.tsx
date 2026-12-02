@@ -55,18 +55,21 @@ export function BotonEnlace({
   id,
   href,
   variante = "secundario",
+  clase,
   children,
 }: {
   id?: string;
   href: string;
   variante?: Variante;
+  /** Una clase más, para decir en qué anchos se ve. */
+  clase?: string;
   children: ReactNode;
 }) {
   return (
     <a
       id={id}
       href={href}
-      className={`boton boton--${variante}`}
+      className={`boton boton--${variante}${clase ? ` ${clase}` : ""}`}
       onClick={alTocarEnlace(href)}
     >
       {children}

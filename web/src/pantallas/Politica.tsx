@@ -80,6 +80,7 @@ export function Politica() {
       titulo={t.titulo}
       atras={atras}
       lateral={lateral ? { activo: "perfil" } : undefined}
+      cuenta={lateral ? "politica" : undefined}
       marco={lateral ? undefined : "lectura"}
     >
       <p className="nota">

@@ -134,6 +134,7 @@ export function BorrarCuenta() {
       titulo={t.borrarMiCuenta}
       atras="/cuenta/seguridad"
       lateral={{ activo: "perfil" }}
+      cuenta="borrar"
     >
       {estado.fase === "error" && (
         <>

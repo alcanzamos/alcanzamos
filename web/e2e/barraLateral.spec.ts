@@ -102,11 +102,12 @@ test.describe("Corte de 1200 px", () => {
 test.describe("«Cerrar sesión» en un solo lugar por ancho", () => {
   for (const [w, donde] of [
     [599, "main"],
-    [1199, "main"],
+    [1023, "main"],
+    [1199, "aside"],
     [1200, "nav"],
     [1920, "nav"],
   ] as const)
-    test(`PN-71 a ${w} px: uno solo, en ${donde === "nav" ? "la barra lateral" : "la pantalla"}`, async ({
+    test(`PN-71 a ${w} px: uno solo, en ${{ main: "la pantalla", aside: "la lista de cuenta", nav: "la barra lateral" }[donde]}`, async ({
       page,
     }) => {
       await abrir(page, pn71, w);
@@ -418,7 +419,7 @@ test.describe("Pedido de la cuenta", () => {
 
 // Los cortes de 1199 y 1200 en PN-71.
 test.describe("PN-71 en los cortes de 1199 y 1200", () => {
-  test("1199 px: riel, Perfil y «Cerrar sesión» en la pantalla", async ({
+  test("1199 px: riel, Perfil y «Cerrar sesión» en la lista de cuenta", async ({
     page,
   }) => {
     await abrir(page, pn71, 1199);
@@ -428,8 +429,13 @@ test.describe("PN-71 en los cortes de 1199 y 1200", () => {
     ).toBeVisible();
     await expect(cuenta(page)).toBeHidden();
     await expect(
-      page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }),
+      page.locator("aside.lista-cuenta").getByRole("button", {
+        name: "Cerrar sesión",
+      }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }),
+    ).toBeHidden();
     await expect(cerrarSesion(page)).toHaveCount(1);
   });
 

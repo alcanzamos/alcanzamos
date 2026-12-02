@@ -132,7 +132,9 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    const enlace = screen.getByRole("link", { name: "Borrar mi cuenta" });
+    const enlace = enPantalla().getByRole("link", {
+      name: "Borrar mi cuenta",
+    });
     expect(enlace).toHaveAttribute("href", "/cuenta/borrar");
     expect(enlace).toHaveClass("boton--texto");
     expect(
@@ -150,7 +152,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    const enlace = screen.getByRole("link", {
+    const enlace = enPantalla().getByRole("link", {
       name: "Cómo cuidamos tus datos",
     });
     expect(enlace).toHaveAttribute("href", "/cuenta/privacidad");
@@ -183,7 +185,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
-    const enlace = screen.getByRole("link", {
+    const enlace = enPantalla().getByRole("link", {
       name: "Política de tratamiento y consultas",
     });
     expect(enlace).toHaveAttribute(
@@ -218,26 +220,28 @@ describe("PN-71 · Seguridad de la cuenta", () => {
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("No pudimos cargar tu último ingreso.");
     expect(
-      screen.getByRole("link", { name: "Cómo cuidamos tus datos" }),
+      enPantalla().getByRole("link", { name: "Cómo cuidamos tus datos" }),
     ).toHaveAttribute("href", "/cuenta/privacidad");
     expect(
-      screen.getByRole("link", { name: "Política de tratamiento y consultas" }),
+      enPantalla().getByRole("link", {
+        name: "Política de tratamiento y consultas",
+      }),
     ).toHaveAttribute("href", "/politica?desde=%2Fcuenta%2Fseguridad");
   });
 
-  it("«Cerrar sesión» de la pantalla se oculta desde 1200 px, donde queda solo el de la barra lateral", async () => {
+  it("«Cerrar sesión» de la pantalla se oculta desde 1024 px: de 1024 a 1199 está en la lista de cuenta y desde 1200, solo en la barra lateral", async () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     render(<SeguridadDeLaCuenta />);
     await screen.findByText("Este es tu primer ingreso.");
     expect(
       enPantalla().getByRole("button", { name: "Cerrar sesión" }),
-    ).toHaveClass("boton--bajo-1200");
+    ).toHaveClass("boton--bajo-1024");
     expect(
       within(screen.getByRole("navigation", { hidden: true })).getByRole(
         "button",
         { name: "Cerrar sesión" },
       ),
-    ).not.toHaveClass("boton--bajo-1200");
+    ).not.toHaveClass("boton--bajo-1024");
   });
 
   it("«Cerrar sesión» es un botón de texto", async () => {
