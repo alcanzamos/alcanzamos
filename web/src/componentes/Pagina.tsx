@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { alTocarEnlace, llegoNavegando } from "../enrutador";
 import type { DatosDeAviso } from "../textos";
 import { IconoAtras } from "./Iconos";
@@ -96,7 +96,8 @@ export function Pagina({
   children?: ReactNode;
 }) {
   const encabezado = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  // En el commit, no después: así el título de la pestaña cambia junto con el h1 y nunca muestra otro mes.
+  useLayoutEffect(() => {
     document.title = formatear(textos.pagina.titulo_del_documento, { titulo });
     if (llegoNavegando()) encabezado.current?.focus();
   }, [titulo]);
