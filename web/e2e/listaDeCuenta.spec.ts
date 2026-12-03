@@ -30,7 +30,7 @@ async function abrir(page: Page, nombre: string, ancho: number) {
 }
 const ancho = (page: Page, w: number) =>
   page.setViewportSize({ width: w, height: 900 });
-const lista = (page: Page) => page.locator("aside.lista-cuenta");
+const lista = (page: Page) => page.locator("nav.lista-cuenta");
 const barra = (page: Page) => page.locator("nav.navegacion-lateral");
 const cerrarSesion = (page: Page) =>
   page.getByRole("button", { name: "Cerrar sesión" }).filter({ visible: true });
@@ -65,6 +65,59 @@ test.describe("Corte de 1024 px", () => {
       await ancho(page, 1023);
       await expect(lista(page)).toBeHidden();
     }
+  });
+});
+
+test.describe("Ancho de la lista", () => {
+  // 280 = 560 / 2 hasta 1199 px y 320 = 560 * 4 / 7 desde 1200 px.
+  for (const [w, esperado] of [
+    [1024, 280],
+    [1199, 280],
+    [1200, 320],
+    [1440, 320],
+  ] as const)
+    test(`PN-71 a ${w} px: la lista mide ${esperado} px`, async ({ page }) => {
+      await abrir(page, "PN-71 /cuenta/seguridad", w);
+      expect((await lista(page).boundingBox())!.width).toBe(esperado);
+    });
+});
+
+test.describe("Encabezados y zona de navegación", () => {
+  for (const [corto, nombre] of PANTALLAS)
+    test(`${corto}: un solo h1 y la lista se llama «Perfil y ajustes»`, async ({
+      page,
+    }) => {
+      await abrir(page, nombre, 1280);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(lista(page)).toHaveAccessibleName("Perfil y ajustes");
+      await expect(
+        page.getByRole("navigation", { name: "Perfil y ajustes" }),
+      ).toHaveCount(1);
+      await expect(
+        lista(page).getByRole("heading", {
+          level: 2,
+          name: "Perfil y ajustes",
+        }),
+      ).toBeVisible();
+      await expect(
+        lista(page).getByRole("heading", { level: 3, name: "Tu cuenta" }),
+      ).toBeVisible();
+    });
+
+  test("al llegar desde la lista, el foco va al h1 del detalle y no a «Perfil y ajustes»", async ({
+    page,
+  }) => {
+    await abrir(page, "PN-71 /cuenta/seguridad", 1280);
+    await page.route(
+      "**/api/v1/cuenta/borrado",
+      responder(200, { hogar: null, menores: [] }),
+    );
+    await lista(page).getByRole("link", { name: "Borrar mi cuenta" }).click();
+    await expect(page).toHaveURL(/\/cuenta\/borrar$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Borrar mi cuenta",
+    );
   });
 });
 

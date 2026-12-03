@@ -78,10 +78,10 @@ describe("Lista de cuenta", () => {
       hijos.map(
         (h) => h.tagName + (h.className ? "." + h.className.split(" ")[0] : ""),
       ),
-    ).toEqual(["NAV.navegacion-lateral", "ASIDE.lista-cuenta", "MAIN.columna"]);
+    ).toEqual(["NAV.navegacion-lateral", "NAV.lista-cuenta", "MAIN.columna"]);
   });
 
-  it("no es otra navegación: los lectores de pantalla siguen con una sola", () => {
+  it("es una zona de navegación que se llama «Perfil y ajustes», distinta de la barra", () => {
     render(
       <Pagina
         titulo="Hola"
@@ -89,7 +89,34 @@ describe("Lista de cuenta", () => {
         cuenta="seguridad"
       />,
     );
-    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    const zonas = screen.getAllByRole("navigation");
+    expect(zonas).toHaveLength(2);
+    expect(
+      screen.getByRole("navigation", { name: "Perfil y ajustes" }),
+    ).toHaveClass("lista-cuenta");
+    expect(zonas[0]).not.toHaveAccessibleName("Perfil y ajustes");
+  });
+
+  it("«Perfil y ajustes» es el h2 que nombra la lista y «Tu cuenta» un h3 con titulo-3; el h1 sigue siendo el título", () => {
+    const { container } = render(
+      <Pagina
+        titulo="Hola"
+        lateral={{ activo: "perfil" }}
+        cuenta="seguridad"
+      />,
+    );
+    const zona = screen.getByRole("navigation", { name: "Perfil y ajustes" });
+    const h2 = screen.getByRole("heading", {
+      level: 2,
+      name: "Perfil y ajustes",
+    });
+    expect(zona).toHaveAttribute("aria-labelledby", h2.id);
+    expect(zona).toContainElement(h2);
+    const h3 = screen.getByRole("heading", { level: 3, name: "Tu cuenta" });
+    expect(zona).toContainElement(h3);
+    expect(h3).toHaveClass("titulo-3");
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Hola");
   });
 
   it("«Cerrar sesión» de la lista cierra la sesión y lleva a entrar", async () => {

@@ -237,10 +237,11 @@ describe("PN-71 · Seguridad de la cuenta", () => {
       enPantalla().getByRole("button", { name: "Cerrar sesión" }),
     ).toHaveClass("boton--bajo-1024");
     expect(
-      within(screen.getByRole("navigation", { hidden: true })).getByRole(
-        "button",
-        { name: "Cerrar sesión" },
-      ),
+      within(
+        screen
+          .getAllByRole("navigation", { hidden: true })
+          .find((n) => n.classList.contains("navegacion-lateral"))!,
+      ).getByRole("button", { name: "Cerrar sesión" }),
     ).not.toHaveClass("boton--bajo-1024");
   });
 

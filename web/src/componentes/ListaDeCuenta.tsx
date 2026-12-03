@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { alTocarEnlace } from "../enrutador";
 import { enlaceALaPolitica } from "../politica";
 import { useCerrarSesion } from "../sesion/useCerrarSesion";
@@ -37,14 +38,20 @@ const entradas: { clave: EntradaDeCuenta; href: string; nombre: string }[] = [
 
 /**
  * La lista de cuenta que va a la izquierda del detalle desde 1024 px (E14-GDA v0.4, 13.2); bajo ese ancho no se ve. De
- * 1024 a 1199 px incluye «Cerrar sesión»; desde 1200 queda solo en la barra lateral. Es un `aside`, no otra navegación:
- * la barra ya es la única, y E14 no le da a la lista un nombre propio con que distinguirla. Va entre la barra y el
- * detalle, para que el foco siga lo que se ve.
+ * 1024 a 1199 px incluye «Cerrar sesión»; desde 1200 queda solo en la barra lateral. Es una zona de navegación que
+ * «Perfil y ajustes» (h2) nombra con `aria-labelledby`, para distinguirla de la barra (E14-PCP 4.9, PN-66, fila 1); «Tu
+ * cuenta» (h3) rotula las entradas (fila 5). El h1 sigue siendo el título del detalle. Va entre la barra y el detalle,
+ * para que el foco siga lo que se ve.
  */
 export function ListaDeCuenta({ actual }: { actual: EntradaDeCuenta }) {
   const { sinConexion, salir } = useCerrarSesion("aviso-lista-cuenta");
+  const idDelTitulo = useId();
   return (
-    <aside className="lista-cuenta">
+    <nav className="lista-cuenta" aria-labelledby={idDelTitulo}>
+      <h2 id={idDelTitulo} className="titulo">
+        {textos.pagina.perfilYAjustes}
+      </h2>
+      <h3 className="titulo-3">{textos.pagina.tuCuenta}</h3>
       <ul className="lista-cuenta__entradas">
         {entradas.map(({ clave, href, nombre }) => (
           <li key={clave}>
@@ -67,6 +74,6 @@ export function ListaDeCuenta({ actual }: { actual: EntradaDeCuenta }) {
       >
         {textos.acciones.cerrarSesion}
       </Boton>
-    </aside>
+    </nav>
   );
 }

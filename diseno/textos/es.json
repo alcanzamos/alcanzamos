@@ -2263,6 +2263,14 @@
         "texto": "Perfil",
         "e14": "E14-GDA v0.4, 5 y 10 (P-6)"
       },
+      "perfilYAjustes": {
+        "texto": "Perfil y ajustes",
+        "e14": "E14-PCP 4.9 (PN-66), fila 1"
+      },
+      "tuCuenta": {
+        "texto": "Tu cuenta",
+        "e14": "E14-PCP 4.9 (PN-66), fila 5"
+      },
       "atras": {
         "texto": "Atrás",
         "e14": "E14-PCP 4.4 (PN-61); E14-PCP 4.6 (PN-63); E14-PCP 4.7 (PN-64); E14-PCP 4.9 (PN-66); E14-PCP 4.10 (PN-67); E14-PCP 4.11 (PN-68); E14-PCP 4.12 (PN-69); E14-PCP 4.13 (PN-70); E14-PCP 4.14 (PN-71); E14-PCP 4.15 (PN-73); E14-PCP 4.16"

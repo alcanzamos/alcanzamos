@@ -6,7 +6,7 @@ import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 // «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 1200 px; de 600 a 1199 es
 // el riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts y barraLateral.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
 // de E14-SDD 5.13, versión 2.4).
-const barra = (page: Page) => page.getByRole("navigation");
+const barra = (page: Page) => page.locator("nav.navegacion-lateral");
 const enlace = (page: Page, nombre: string) =>
   barra(page).getByRole("link", { name: nombre, exact: true });
 

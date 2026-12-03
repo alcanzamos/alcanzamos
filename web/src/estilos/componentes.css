@@ -607,6 +607,9 @@
     display: none;
   }
 
+  /* Ancho de la lista: 280 = 1/2 de la columna de 560, como la barra de 240 sale de 3/7. Sale de los tableros de Penpot
+     «PN-71 · Seguridad de la cuenta · Tablet 1024» y «PN-71 · Seguridad de la cuenta · Escritorio 1440» (página 09,
+     archivo «Identidad y sistema de diseño»). */
   .con-navegacion--cuenta {
     grid-template-columns:
       calc(var(--espacio-16) + var(--espacio-8))
@@ -654,10 +657,12 @@
 }
 
 @media (min-width: 1200px) {
+  /* 320 = 4/7 de la columna de 560 (Penpot lo muestra en «PN-71 · Seguridad de la cuenta · Escritorio 1440»; el cambio
+     es en 1200 porque es el corte de la barra lateral; en «… · Tablet 1024» la lista mide 280). */
   .con-navegacion--cuenta {
     grid-template-columns:
       calc(var(--tamano-columna-contenido) * 3 / 7)
-      calc(var(--tamano-columna-contenido) / 2)
+      calc(var(--tamano-columna-contenido) * 4 / 7)
       minmax(0, 1fr);
   }
 

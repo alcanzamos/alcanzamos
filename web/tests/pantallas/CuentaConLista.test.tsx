@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../../src/App";
 import { enlaceALaPolitica } from "../../src/politica";
@@ -39,6 +39,15 @@ describe.each([
     const { container } = render(<App />);
     expect(container.querySelector(".lista-cuenta")).toBeInTheDocument();
     expect(actual(container)).toEqual([seleccionada]);
+  });
+
+  it("tiene un solo h1 y la navegación de la lista se llama «Perfil y ajustes»", () => {
+    window.history.replaceState(null, "", ruta);
+    const { container } = render(<App />);
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(
+      screen.getByRole("navigation", { name: "Perfil y ajustes" }),
+    ).toHaveClass("lista-cuenta");
   });
 });
 
