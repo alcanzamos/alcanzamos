@@ -68,6 +68,73 @@ test.describe("Corte de 1024 px", () => {
   });
 });
 
+test.describe("Estructura de la lista (E14-PCP 4.9, PN-66, filas 5 a 8)", () => {
+  test("«Tu cuenta» con tres filas, «Cerrar sesión» secundario (1024 a 1199) y «Borrar mi cuenta» aparte, al final", async ({
+    page,
+  }) => {
+    await abrir(page, "PN-71 /cuenta/seguridad", 1100);
+    await expect(lista(page).locator("ul a")).toHaveText([
+      "Seguridad de la cuenta",
+      "Cómo cuidamos tus datos",
+      "Política de tratamiento y consultas",
+    ]);
+    // Orden visual y del foco: h3, filas, «Cerrar sesión», «Borrar mi cuenta».
+    expect(
+      await lista(page).evaluate((nav) =>
+        Array.from(nav.querySelectorAll("h3, a, button")).map(
+          (e) => e.textContent,
+        ),
+      ),
+    ).toEqual([
+      "Tu cuenta",
+      "Seguridad de la cuenta",
+      "Cómo cuidamos tus datos",
+      "Política de tratamiento y consultas",
+      "Cerrar sesión",
+      "Borrar mi cuenta",
+    ]);
+    const salir = lista(page).getByRole("button", { name: "Cerrar sesión" });
+    await expect(salir).toHaveClass(/boton--secundario/);
+    const borrar = lista(page).getByRole("link", { name: "Borrar mi cuenta" });
+    await expect(
+      lista(page).locator("ul").getByText("Borrar mi cuenta"),
+    ).toHaveCount(0);
+    expect((await borrar.boundingBox())!.height).toBe(48);
+    // Sin color de alarma: el de texto principal.
+    const colores = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-texto-principal)";
+      document.body.append(probe);
+      const principal = getComputedStyle(probe).color;
+      probe.remove();
+      const b = document.querySelector(".lista-cuenta__borrar")!;
+      return [principal, getComputedStyle(b).color];
+    });
+    expect(colores[1]).toBe(colores[0]);
+    expect((await salir.boundingBox())!.y).toBeLessThan(
+      (await borrar.boundingBox())!.y,
+    );
+    await ancho(page, 1200);
+    await expect(salir).toBeHidden();
+    await expect(borrar).toBeVisible();
+  });
+
+  test("«Borrar mi cuenta» abre PN-69 y lleva aria-current allí", async ({
+    page,
+  }) => {
+    await abrir(page, "PN-71 /cuenta/seguridad", 1280);
+    await page.route(
+      "**/api/v1/cuenta/borrado",
+      responder(200, { hogar: null, menores: [] }),
+    );
+    const borrar = lista(page).getByRole("link", { name: "Borrar mi cuenta" });
+    await expect(borrar).not.toHaveAttribute("aria-current", "page");
+    await borrar.click();
+    await expect(page).toHaveURL(/\/cuenta\/borrar$/);
+    await expect(borrar).toHaveAttribute("aria-current", "page");
+  });
+});
+
 test.describe("Ancho de la lista", () => {
   // 280 = 560 / 2 hasta 1199 px y 320 = 560 * 4 / 7 desde 1200 px.
   for (const [w, esperado] of [
@@ -119,6 +186,73 @@ test.describe("Encabezados y zona de navegación", () => {
       "Borrar mi cuenta",
     );
   });
+});
+
+// Al llegar a una pantalla de cuenta navegando dentro de la app, el foco va al h1 del detalle (nunca al h2 «Perfil y
+// ajustes» de la lista) y hay un solo h1. Al abrir la URL directamente la app no mueve el foco (`llegoNavegando` es falso
+// en la carga inicial): se queda donde lo deja el navegador, el documento, y solo se comprueba el h1 único.
+test.describe("Foco y h1 al llegar a una pantalla de cuenta", () => {
+  const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
+  const sinFoco = (page: Page) =>
+    page.evaluate(() => document.activeElement === document.body);
+  async function prepararElDestino(page: Page) {
+    await page.route(
+      "**/api/v1/cuenta/seguridad",
+      responder(200, { ingreso_anterior: "2026-12-13T02:40:00Z" }),
+    );
+    await page.route(
+      "**/api/v1/cuenta/borrado",
+      responder(200, { hogar: null, menores: [] }),
+    );
+  }
+  // Cómo se llega a cada una desde dentro: PN-73 desde el enlace de PN-71 (no es una entrada de la lista); las demás,
+  // desde la lista de cuenta.
+  const LLEGADAS = [
+    ["PN-71", "Seguridad de la cuenta", "Seguridad de la cuenta"],
+    ["PN-73", "Cambiar mi contraseña", null],
+    ["PN-69", "Borrar mi cuenta", "Borrar mi cuenta"],
+    [
+      "PN-63 desde el menú",
+      "Cómo cuidamos tus datos",
+      "Cómo cuidamos tus datos",
+    ],
+    [
+      "PN-68 desde la cuenta",
+      "Política de tratamiento",
+      "Política de tratamiento y consultas",
+    ],
+  ] as const;
+
+  for (const w of [1024, 1440])
+    for (const [corto, titulo, entrada] of LLEGADAS) {
+      test(`${corto} a ${w} px: navegando, el foco va al h1 y hay un solo h1`, async ({
+        page,
+      }) => {
+        // PN-71 se llega desde otra pantalla de la cuenta (PN-63); las demás, desde PN-71.
+        const origen = corto === "PN-71" ? PANTALLAS[3][1] : PANTALLAS[0][1];
+        await abrir(page, origen, w);
+        await prepararElDestino(page);
+        if (entrada === null)
+          await page.getByRole("link", { name: titulo }).click();
+        else
+          await lista(page)
+            .getByRole("link", { name: entrada, exact: true })
+            .click();
+        await expect(h1(page)).toHaveText(titulo);
+        await expect(h1(page)).toBeFocused();
+        await expect(h1(page)).toHaveCount(1);
+        await expect(lista(page)).toBeVisible();
+      });
+
+      test(`${corto} a ${w} px: al abrir la URL directo no se mueve el foco y hay un solo h1`, async ({
+        page,
+      }) => {
+        const [, nombre] = PANTALLAS.find(([c]) => c === corto)!;
+        await abrir(page, nombre, w);
+        await expect(h1(page)).toHaveCount(1);
+        expect(await sinFoco(page)).toBe(true);
+      });
+    }
 });
 
 test.describe("«Cerrar sesión» en la lista y en la barra", () => {

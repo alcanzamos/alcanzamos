@@ -12,7 +12,7 @@ const entradas = (contenedor: HTMLElement) =>
   Array.from(lista(contenedor).querySelectorAll("a, button"));
 
 describe("Lista de cuenta", () => {
-  it("lleva solo los destinos construidos, en orden, con «Cerrar sesión» al final", () => {
+  it("«Tu cuenta» agrupa tres filas; después «Cerrar sesión» y, aparte y al final, «Borrar mi cuenta»", () => {
     const { container } = render(
       <Pagina
         titulo="Hola"
@@ -24,19 +24,23 @@ describe("Lista de cuenta", () => {
       "Seguridad de la cuenta",
       "Cómo cuidamos tus datos",
       "Política de tratamiento y consultas",
-      "Borrar mi cuenta",
       "Cerrar sesión",
+      "Borrar mi cuenta",
     ]);
-    expect(
-      Array.from(lista(container).querySelectorAll("a")).map((a) =>
-        a.getAttribute("href"),
-      ),
-    ).toEqual([
+    const filas = Array.from(lista(container).querySelectorAll("ul a"));
+    expect(filas.map((a) => a.getAttribute("href"))).toEqual([
       "/cuenta/seguridad",
       "/cuenta/privacidad",
       enlaceALaPolitica("/cuenta/seguridad"),
-      "/cuenta/borrar",
     ]);
+    const borrar = screen.getByRole("link", { name: "Borrar mi cuenta" });
+    expect(borrar).toHaveAttribute("href", "/cuenta/borrar");
+    expect(borrar).toHaveClass("boton--texto");
+    expect(lista(container).querySelector("ul")).not.toContainElement(borrar);
+    // «Tu cuenta» (h3) va antes de las filas y de lo demás.
+    expect(Array.from(lista(container).children).map((h) => h.tagName)).toEqual(
+      ["H2", "H3", "UL", "BUTTON", "A"],
+    );
   });
 
   it.each([
@@ -129,7 +133,7 @@ describe("Lista de cuenta", () => {
       />,
     );
     const salir = lista(container).querySelector("button")!;
-    expect(salir).toHaveClass("boton--texto");
+    expect(salir).toHaveClass("boton--secundario");
     fireEvent.click(salir);
     await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
     expect(pedidos.at(-1)).toMatchObject({

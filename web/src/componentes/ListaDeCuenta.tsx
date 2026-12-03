@@ -11,9 +11,14 @@ import { Boton } from "./Boton";
 export type EntradaDeCuenta =
   "seguridad" | "privacidad" | "politica" | "borrar";
 
-// Solo los destinos que ya existen (E14-GDA v0.4, 13.2), con los textos de E14. PN-73 no es una entrada: se abre en el
-// detalle desde PN-71 y deja «Seguridad de la cuenta» seleccionada.
-const entradas: { clave: EntradaDeCuenta; href: string; nombre: string }[] = [
+// Las filas de «Tu cuenta» (E14-PCP 4.9, PN-66, filas 5 a 8): solo destinos que ya existen (E14-GDA v0.4, 13.2), con los
+// textos de E14. PN-73 no es una fila: se abre en el detalle desde PN-71 y deja «Seguridad de la cuenta» seleccionada.
+// «Borrar mi cuenta» no es una fila: va aparte, al final.
+const entradas: {
+  clave: Exclude<EntradaDeCuenta, "borrar">;
+  href: string;
+  nombre: string;
+}[] = [
   {
     clave: "seguridad",
     href: "/cuenta/seguridad",
@@ -29,18 +34,14 @@ const entradas: { clave: EntradaDeCuenta; href: string; nombre: string }[] = [
     href: enlaceALaPolitica("/cuenta/seguridad"),
     nombre: textos.politica.entradas.yConsultas,
   },
-  {
-    clave: "borrar",
-    href: "/cuenta/borrar",
-    nombre: textos.borrarCuenta.borrarMiCuenta,
-  },
 ];
 
 /**
  * La lista de cuenta que va a la izquierda del detalle desde 1024 px (E14-GDA v0.4, 13.2); bajo ese ancho no se ve. De
  * 1024 a 1199 px incluye «Cerrar sesión»; desde 1200 queda solo en la barra lateral. Es una zona de navegación que
  * «Perfil y ajustes» (h2) nombra con `aria-labelledby`, para distinguirla de la barra (E14-PCP 4.9, PN-66, fila 1); «Tu
- * cuenta» (h3) rotula las entradas (fila 5). El h1 sigue siendo el título del detalle. Va entre la barra y el detalle,
+ * cuenta» (h3) rotula las filas (fila 5), seguidas de «Cerrar sesión» (secundario) y, al final, «Borrar mi cuenta» como botón
+ * de texto (filas 6 a 8). El h1 sigue siendo el título del detalle. Va entre la barra y el detalle,
  * para que el foco siga lo que se ve.
  */
 export function ListaDeCuenta({ actual }: { actual: EntradaDeCuenta }) {
@@ -68,12 +69,21 @@ export function ListaDeCuenta({ actual }: { actual: EntradaDeCuenta }) {
       </ul>
       {sinConexion && <Aviso id="aviso-lista-cuenta" {...avisos.sinConexion} />}
       <Boton
-        variante="texto"
+        variante="secundario"
         clase="lista-cuenta__salir"
         alTocar={() => void salir()}
       >
         {textos.acciones.cerrarSesion}
       </Boton>
+      {/* Un botón de texto aparte, sin color de alarma (PN-71, tablero «PN-71 · Seguridad de la cuenta · Tablet 1024»). */}
+      <a
+        href="/cuenta/borrar"
+        className="boton boton--texto lista-cuenta__borrar"
+        aria-current={actual === "borrar" ? "page" : undefined}
+        onClick={alTocarEnlace("/cuenta/borrar")}
+      >
+        {textos.borrarCuenta.borrarMiCuenta}
+      </a>
     </nav>
   );
 }

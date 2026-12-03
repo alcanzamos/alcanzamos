@@ -649,6 +649,12 @@
     text-decoration: none;
   }
 
+  /* «Borrar mi cuenta»: botón de texto de 48 px al final de la lista, con el color del texto y sin color de alarma. */
+  .lista-cuenta__borrar {
+    padding-block: 0;
+    color: var(--color-texto-principal);
+  }
+
   .lista-cuenta__entrada[aria-current="page"] {
     background: var(--color-navegacion-indicador);
     color: var(--color-navegacion-activo);
