@@ -1,13 +1,14 @@
 # Contexto de construcción de las dos imágenes (docker build -f api/Dockerfile . y docker build -f web/Dockerfile .):
 # los dos usan la raíz del monorepo, así que comparten este archivo. Solo entran las carpetas que alguna etapa necesita:
-# api/ (imagen del API), web/ con web/servidor/ y diseno/ (tokens y fuentes de la web) y, de marca/, únicamente el logo
-# que importa la web (D-152): no la carpeta entera. La imagen del API no usa web/, diseno/ ni marca/ (E11-INF 2.16);
+# api/ (imagen del API), web/ con web/servidor/ y diseno/ (tokens y fuentes de la web) y, de marca/, únicamente los
+# logos que importa la web (D-152): no la carpeta entera. La imagen del API no usa web/, diseno/ ni marca/ (E11-INF 2.16);
 # mandar menos al construir el API pediría un .dockerignore por imagen (api/Dockerfile.dockerignore); no se hace aquí.
 *
 !api/
 !web/
 !diseno/
 !marca/logo-horizontal-color.svg
+!marca/logo-horizontal-inverso.svg
 
 # Lo que se regenera dentro de la imagen o no hace falta
 **/node_modules

@@ -42,6 +42,7 @@ export function Privacidad({
       atras={desdeElMenu ? "/cuenta/seguridad" : undefined}
       estado={desdeElMenu ? null : avisoDeLlegada()}
       lateral={desdeElMenu ? { activo: "perfil" } : undefined}
+      marco={desdeElMenu ? undefined : "lectura"}
     >
       <p>{textos.privacidad.intro}</p>
       {tarjetas.map(({ id, tarjeta, Icono }) => (

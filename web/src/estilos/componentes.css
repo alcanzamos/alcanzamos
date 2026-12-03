@@ -609,6 +609,185 @@
   }
 }
 
+/* Marcos de antes de entrar (E14-GDA v0.4, 13.1, D-225). Bajo 600 px no hay marca: la pantalla es la de celular. De 600 a
+   1023 px, una franja arriba (360 en los formularios, 180 en lectura, con el dibujo recortado) y, en los formularios,
+   una columna de 480 centrada debajo. Desde 1024 px, un panel a la izquierda: la mitad del ancho en los formularios y un
+   tercio, arriba y fijo al desplazar, en lectura. Las medidas salen de la columna de lectura de 560: 360 = 9/14, 180 =
+   9/28 y 480 = 6/7. */
+.panel-marca {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .panel-marca {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    overflow: hidden;
+    background: var(--color-fondo-marca);
+    color: var(--color-texto-sobre-marca);
+  }
+
+  .panel-marca__texto {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: var(--espacio-4);
+    align-content: start;
+    padding: var(--espacio-8);
+  }
+
+  .panel-marca__logo {
+    display: block;
+    height: var(--espacio-10);
+  }
+
+  .panel-marca__promesa {
+    margin: 0;
+    color: var(--color-texto-sobre-marca);
+    font-family: var(--tipografia-titulo-2-font-family), sans-serif;
+    font-weight: var(--tipografia-titulo-2-font-weight);
+    font-size: var(--tipografia-titulo-2-font-size);
+    line-height: var(--tipografia-titulo-2-line-height);
+  }
+
+  .panel-marca picture {
+    display: contents;
+  }
+
+  /* En la franja el dibujo llena la franja, debajo del logo y la promesa; el `viewBox` de cada franja lo fija el fragmento
+     de su `src`. */
+  .panel-marca__camino {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+  }
+
+  .con-marca .logo {
+    display: none;
+  }
+
+  .panel-marca--formulario .panel-marca__promesa {
+    font-size: var(--tipografia-titulo-1-font-size);
+    line-height: var(--tipografia-titulo-1-line-height);
+  }
+
+  .panel-marca--formulario {
+    flex-direction: column;
+    min-height: calc(var(--tamano-columna-contenido) * 9 / 14);
+  }
+
+  /* El alto de la franja es un mínimo: si la promesa pide más lugar, la franja crece y el dibujo queda abajo. */
+  .panel-marca--formulario .panel-marca__camino {
+    top: auto;
+    height: calc(var(--tamano-columna-contenido) * 9 / 14);
+  }
+
+  .panel-marca--formulario .panel-marca__texto {
+    box-sizing: border-box;
+    max-width: 50%;
+    padding-block: var(--espacio-4);
+  }
+
+  .panel-marca--lectura {
+    min-height: calc(var(--tamano-columna-contenido) * 9 / 28);
+  }
+
+  /* Franja de 180: el dibujo mide fijo 768 × 180 (el viewBox de 1408 × 330 a escala 0,545), pegado al borde derecho; la
+     cordillera (x = 0 del SVG) empieza a 360 de su borde izquierdo. La promesa no pasa de ahí. */
+  .panel-marca--lectura {
+    --dibujo-de-lectura: calc(
+      var(--tamano-columna-contenido) * 9 / 28 * 1408 / 330
+    );
+  }
+
+  .panel-marca--lectura .panel-marca__texto {
+    box-sizing: border-box;
+    max-width: calc(
+      100% - var(--dibujo-de-lectura) + var(--tamano-columna-contenido) * 9 / 14
+    );
+    gap: var(--espacio-2);
+    padding: var(--espacio-4) var(--espacio-6);
+  }
+
+  .panel-marca--lectura .panel-marca__camino {
+    top: auto;
+    left: auto;
+    width: var(--dibujo-de-lectura);
+    max-width: none;
+    height: calc(var(--tamano-columna-contenido) * 9 / 28);
+  }
+
+  .con-marca--formulario .columna {
+    max-width: calc(var(--tamano-columna-contenido) * 6 / 7);
+  }
+}
+
+@media (min-width: 1024px) {
+  .con-marca {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .con-marca--lectura {
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .con-marca > .columna {
+    min-width: 0;
+    align-content: start;
+  }
+
+  .panel-marca--formulario {
+    min-height: 100vh;
+  }
+
+  .panel-marca--lectura {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    min-height: 100vh;
+  }
+
+  .panel-marca--formulario,
+  .panel-marca--lectura {
+    flex-direction: column;
+  }
+
+  /* El dibujo de 0 a 720 llena el ancho del panel, abajo y con su alto propio. */
+  .panel-marca--formulario .panel-marca__camino,
+  .panel-marca--lectura .panel-marca__camino {
+    position: static;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin-top: auto;
+  }
+
+  .panel-marca--formulario .panel-marca__texto,
+  .panel-marca--lectura .panel-marca__texto {
+    max-width: none;
+  }
+
+  .panel-marca--lectura .panel-marca__texto {
+    gap: var(--espacio-4);
+    padding: var(--espacio-8);
+  }
+
+  .panel-marca--formulario .panel-marca__promesa {
+    font-size: var(--tipografia-display-font-size);
+    line-height: var(--tipografia-display-line-height);
+  }
+
+  .con-marca--formulario > .columna {
+    align-content: center;
+  }
+}
+
 /* Tarjeta (E14-SDD 5.7) */
 .tarjeta {
   display: grid;

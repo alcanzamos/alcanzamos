@@ -2255,6 +2255,10 @@
       }
     },
     "pagina": {
+      "promesa": {
+        "texto": "Llegar juntos a fin de mes, sin culpa.",
+        "e14": "E14-IDV 3.1; E14-GDA v0.4, 13.1 (D-225)"
+      },
       "perfil": {
         "texto": "Perfil",
         "e14": "E14-GDA v0.4, 5 y 10 (P-6)"

@@ -77,7 +77,12 @@ export function Entrar() {
   }
 
   return (
-    <Pagina titulo={textos.entrar.titulo} conLogo estado={llegada}>
+    <Pagina
+      titulo={textos.entrar.titulo}
+      conLogo
+      estado={llegada}
+      marco="formulario"
+    >
       <form className="formulario" noValidate onSubmit={enviar}>
         {aviso && <Aviso {...aviso} />}
         <CampoDeTexto
