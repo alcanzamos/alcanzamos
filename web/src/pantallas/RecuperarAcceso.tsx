@@ -46,7 +46,11 @@ export function RecuperarAcceso() {
   }
 
   return (
-    <Pagina titulo={textos.recuperarAcceso.titulo} atras="/entrar">
+    <Pagina
+      titulo={textos.recuperarAcceso.titulo}
+      atras="/entrar"
+      marco="formulario"
+    >
       {enviado ? (
         <>
           {aviso && <Aviso {...aviso} />}

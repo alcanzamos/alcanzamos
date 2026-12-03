@@ -70,7 +70,7 @@ export function CrearCuenta() {
   }
 
   return (
-    <Pagina titulo={textos.crearCuenta.titulo} conLogo>
+    <Pagina titulo={textos.crearCuenta.titulo} conLogo marco="formulario">
       <p>{textos.crearCuenta.intro}</p>
       <form className="formulario" noValidate onSubmit={enviar}>
         {aviso && <Aviso {...aviso} />}

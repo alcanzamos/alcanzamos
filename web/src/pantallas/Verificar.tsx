@@ -81,7 +81,7 @@ export function Verificar() {
   }
 
   return (
-    <Pagina titulo={textos.eligeTuContrasena.titulo}>
+    <Pagina titulo={textos.eligeTuContrasena.titulo} marco="formulario">
       {aviso && <Aviso {...aviso} />}
       {vencido ? (
         <BotonEnlace href="/crear-cuenta" variante="primario">

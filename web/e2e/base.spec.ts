@@ -26,7 +26,7 @@ test("el logo se carga como archivo propio, con su texto alternativo y a 40 px d
   expect(medidas).toEqual({ cargado: true, alto: 40, origen: true });
 });
 
-test("la columna mide 560 px por el token tamano-columna-contenido", async ({
+test("la columna del formulario mide 480 px, 6/7 del token tamano-columna-contenido (560)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -34,7 +34,7 @@ test("la columna mide 560 px por el token tamano-columna-contenido", async ({
   const ancho = await page
     .locator("main")
     .evaluate((el) => el.getBoundingClientRect().width);
-  expect(ancho).toBe(560);
+  expect(ancho).toBe(480);
 });
 
 test("no hace pedidos a otros orígenes (fuentes y logo propios)", async ({

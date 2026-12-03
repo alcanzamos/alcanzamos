@@ -91,7 +91,7 @@ export function RevisaTuCorreo() {
   }
 
   return (
-    <Pagina titulo={textos.revisaTuCorreo.titulo}>
+    <Pagina titulo={textos.revisaTuCorreo.titulo} marco="formulario">
       <p>
         {cifras(
           correo

@@ -82,7 +82,7 @@ export function Recuperar() {
   }
 
   return (
-    <Pagina titulo={textos.recuperar.titulo}>
+    <Pagina titulo={textos.recuperar.titulo} marco="formulario">
       {aviso && <Aviso {...aviso} />}
       {vencido ? (
         <BotonEnlace href="/recuperar-acceso" variante="primario">
