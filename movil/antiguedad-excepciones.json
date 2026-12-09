@@ -1,8 +1,1 @@
-[
-  {
-    "paquete": "cross-spawn",
-    "version": "7.1.2",
-    "motivo": "corrige GHSA-ghv9-86vm-4v8m (inyección de comandos en Windows al lanzar .bat y .cmd, afecta a >= 7.0.0 y < 7.1.0); publicada 2026-11-29 03:57 UTC, cumple 7 días el 2026-12-06 (D-226)",
-    "revisar_antes_de": "2026-12-06"
-  }
-]
+[]
