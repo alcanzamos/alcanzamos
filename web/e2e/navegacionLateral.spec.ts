@@ -6,7 +6,7 @@ import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 // «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 1200 px; de 600 a 1199 es
 // el riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts y barraLateral.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
 // de E14-SDD 5.13, versión 2.4).
-const barra = (page: Page) => page.getByRole("navigation");
+const barra = (page: Page) => page.locator("nav.navegacion-lateral");
 const enlace = (page: Page, nombre: string) =>
   barra(page).getByRole("link", { name: nombre, exact: true });
 
@@ -18,10 +18,13 @@ async function abrir(page: Page, pantalla: Pantalla, ancho: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Desde el título de la pantalla, Mayús+Tab llega a `objetivo` en pocos pasos: la barra va antes del contenido. */
+/**
+ * Desde el título de la pantalla, Mayús+Tab llega a `objetivo` en pocos pasos: la barra va antes del contenido. En las
+ * pantallas de cuenta la lista (cuatro entradas) queda entre la barra y el título, así que son cuatro pasos más.
+ */
 async function llegarConTeclado(page: Page, objetivo: Locator) {
   await page.locator("#titulo-de-pagina").focus();
-  for (let paso = 0; paso < 8; paso++) {
+  for (let paso = 0; paso < 12; paso++) {
     await page.keyboard.press("Shift+Tab");
     if (await objetivo.evaluate((e) => e === document.activeElement)) return;
   }

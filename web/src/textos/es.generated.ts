@@ -358,6 +358,10 @@ export const textos = {
     promesa: "Llegar juntos a fin de mes, sin culpa.",
     // E14-GDA v0.4, 5 y 10 (P-6)
     perfil: "Perfil",
+    // E14-PCP 4.9 (PN-66), fila 1
+    perfilYAjustes: "Perfil y ajustes",
+    // E14-PCP 4.9 (PN-66), fila 5
+    tuCuenta: "Tu cuenta",
     // E14-PCP 4.4 (PN-61); E14-PCP 4.6 (PN-63); E14-PCP 4.7 (PN-64); E14-PCP 4.9 (PN-66); E14-PCP 4.10 (PN-67); E14-PCP 4.11 (PN-68); E14-PCP 4.12 (PN-69); E14-PCP 4.13 (PN-70); E14-PCP 4.14 (PN-71); E14-PCP 4.15 (PN-73); E14-PCP 4.16
     atras: "Atrás",
     // E14-PCP 1.19 (título de la pestaña del navegador, aprobado en D-163)

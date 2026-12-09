@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { alTocarEnlace, llegoNavegando } from "../enrutador";
 import type { DatosDeAviso } from "../textos";
 import { IconoAtras } from "./Iconos";
+import { ListaDeCuenta, type EntradaDeCuenta } from "./ListaDeCuenta";
 import { MensajeDeEstado } from "./MensajeDeEstado";
 import { NavegacionInferior, PerfilSuperior } from "./NavegacionInferior";
 import { NavegacionLateral, type Lateral } from "./NavegacionLateral";
@@ -62,6 +63,7 @@ export type Marco = "formulario" | "lectura";
 // - `registro`: el contenedor de 960 px del formulario de registro en la web, con sus dos columnas (E14-PPN 3.1).
 // - `atras`: la Barra superior de E14-SDD 5.10, con el ícono Atrás de 48 px y su nombre accesible junto al título. Con
 //   una dirección es un enlace; con una acción es un botón que la hace sin cambiar de página («Revisa y confirma»).
+// - `cuenta`: la lista de cuenta de E14-GDA v0.4, 13.2, entre la barra y el contenido; solo desde 1024 px.
 // - `marco`: la marca de antes de entrar (franja o panel); solo en pantallas sin sesión.
 // - `lateral`: la Navegación lateral web de E14-SDD 5.13, solo en las pantallas con sesión; va antes del contenido.
 // Al llegar por una navegación el foco pasa al título, para que el lector de pantalla anuncie la pantalla nueva.
@@ -75,6 +77,7 @@ export function Pagina({
   atrasSoloCelular = false,
   lateral,
   marco,
+  cuenta,
   children,
 }: {
   titulo: string;
@@ -88,6 +91,8 @@ export function Pagina({
   atrasSoloCelular?: boolean;
   lateral?: Lateral;
   marco?: Marco;
+  /** La lista de cuenta junto al detalle desde 1024 px, con esta entrada seleccionada (solo con `lateral`). */
+  cuenta?: EntradaDeCuenta;
   children?: ReactNode;
 }) {
   const encabezado = useRef<HTMLHeadingElement>(null);
@@ -142,9 +147,10 @@ export function Pagina({
   const principal = lateral?.barraInferior === true;
   return lateral ? (
     <div
-      className={`con-navegacion${principal ? " con-navegacion--inferior" : ""}`}
+      className={`con-navegacion${principal ? " con-navegacion--inferior" : ""}${cuenta ? " con-navegacion--cuenta" : ""}`}
     >
       <NavegacionLateral {...lateral} />
+      {cuenta && <ListaDeCuenta actual={cuenta} />}
       {principal && <PerfilSuperior activo={lateral.activo} />}
       {contenido}
       {principal && <NavegacionInferior {...lateral} />}
