@@ -5,7 +5,7 @@ import { responder, simularApi, sinViolaciones } from "./ayudas";
 // entradas: PN-60, PN-58, PN-63 (primer uso y desde el menú), PN-64 (en autorizacion.spec.ts) y PN-71.
 const titulo = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Política de tratamiento" });
-const lateral = (page: Page) => page.getByRole("navigation");
+const lateral = (page: Page) => page.locator("nav.navegacion-lateral");
 
 test.describe("PN-68 · la pantalla", () => {
   test("sin sesión y sin API: las cinco tarjetas, la versión, sin barra lateral y sin violaciones de axe", async ({
