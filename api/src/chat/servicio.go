@@ -1,0 +1,172 @@
+// Package chat es el chat de Inicio (D-228, SC-E21-27): recibe un texto, deja que un Elector escoja una herramienta, la ejecuta
+// con los permisos de la persona y arma la respuesta con formato fijo (E14-PPN 4.1.2). No guarda nada, no llama a nada fuera
+// del servidor y no registra lo que la persona escribió (RNF-005).
+package chat
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/alcanzamos/alcanzamos/api/src/fechas"
+	"github.com/alcanzamos/alcanzamos/api/src/presupuesto"
+	"github.com/alcanzamos/alcanzamos/api/src/registro"
+	"github.com/alcanzamos/alcanzamos/api/src/reloj"
+)
+
+const (
+	preguntaQueda    = "¿Cuánto me queda este mes?"
+	medioDelBorrador = "efectivo"
+)
+
+// Registrador es la herramienta «registrar»: la interpretación de texto del registro (`registro.Servicio`).
+type Registrador interface {
+	InterpretarTexto(ctx context.Context, persona, texto string) (registro.Interpretada, error)
+}
+
+// Pulsador es la herramienta «cuánto me queda»: el pulso del mes (`presupuesto.Servicio`, E2).
+type Pulsador interface {
+	Pulso(ctx context.Context, persona string) (presupuesto.Pulso, error)
+}
+
+// Dependencias son lo que el Servicio necesita. NuevoID es opcional: sin él, el id del borrador es un UUID v4 aleatorio.
+type Dependencias struct {
+	Elector  Elector
+	Registro Registrador
+	Pulso    Pulsador
+	Reloj    reloj.Reloj
+	NuevoID  func() string
+}
+
+// Servicio responde los mensajes del chat.
+type Servicio struct{ d Dependencias }
+
+// NuevoServicio arma el servicio con sus herramientas.
+func NuevoServicio(d Dependencias) *Servicio {
+	if d.NuevoID == nil {
+		d.NuevoID = uuidV4
+	}
+	return &Servicio{d: d}
+}
+
+// Responder atiende un mensaje de la persona. ErrValidacion con `texto` (`texto_requerido`, `texto_largo`) si está vacío o pasa
+// de 280 caracteres, sin elegir ni ejecutar nada; cualquier otro error es de una herramienta o del elector. Todo lo que la
+// persona dijo que no se entiende es una respuesta (`no-entendimos`, `no-sabemos`, `error`) y no un error.
+func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respuesta, error) {
+	if strings.TrimSpace(texto) == "" {
+		return Respuesta{}, errorDeTexto(registro.TextoRequerido)
+	}
+	if utf8.RuneCountInString(texto) > MaxCaracteresDelTexto {
+		return Respuesta{}, errorDeTexto(registro.TextoLargo)
+	}
+	eleccion, err := s.d.Elector.Elegir(ctx, texto)
+	if err != nil {
+		return Respuesta{}, err
+	}
+	var r Respuesta
+	switch eleccion.Herramienta {
+	case HerramientaCuantoQueda:
+		r, err = s.cuantoQueda(ctx, persona)
+	case HerramientaRegistrar:
+		r, err = s.registrar(ctx, persona, texto)
+	default: // HerramientaNinguna o una que el API no conoce: no se ejecuta
+		r = noEntendimos()
+	}
+	if err != nil {
+		return Respuesta{}, err
+	}
+	return r.ConLineasDelModelo(eleccion.Lineas), nil
+}
+
+func errorDeTexto(codigo string) error {
+	return &registro.ErrValidacion{Campos: map[string]string{"texto": codigo}}
+}
+
+// cuantoQueda es `cifra` con el pulso del mes (E14-PPN 4.1.2.2 y 4.1.2.6): «Te faltan» en Atención con el enlace «Ver por
+// qué», o «Te quedan» en Neutro con «Ver en Presupuesto».
+func (s *Servicio) cuantoQueda(ctx context.Context, persona string) (Respuesta, error) {
+	p, err := s.d.Pulso.Pulso(ctx, persona)
+	if err != nil {
+		return Respuesta{}, err
+	}
+	detalle := "Contamos lo que entró y lo que gastaste."
+	switch {
+	case !p.Adulta:
+		detalle = "Contamos lo que te entró y lo que gastaste."
+	case p.ConPresupuesto:
+		detalle = "Contamos lo que entró, lo que gastaste y lo que falta de tu presupuesto."
+	}
+	hoy := fechas.HoyEnColombia(s.d.Reloj.Ahora())
+	origen := fmt.Sprintf("Con tus movimientos al %d de %s", hoy.Day(), fechas.NombreDelMes(hoy.Month()))
+	r := Respuesta{Origen: &origen}
+	cifra := BloqueDeCifra{Tipo: BloqueCifra, Titulo: "Tu plata este mes", Detalle: detalle}
+	if p.Estado == presupuesto.PulsoFaltan {
+		cifra.MontoCentavos, cifra.Tono = p.Faltan, tonoAtencion
+		r.Texto = "Este mes te faltan " + pesos(p.Faltan) + "."
+		r.Accion = &Accion{Texto: "Ver por qué", Destino: Destino{Pantalla: pantallaFaltante}}
+	} else {
+		cifra.MontoCentavos, cifra.Tono = p.Quedan, tonoNeutro
+		r.Texto = "Este mes te quedan " + pesos(p.Quedan) + "."
+		r.Accion = &Accion{Texto: "Ver en Presupuesto", Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: p.Periodo}}
+	}
+	r.Bloque = cifra
+	return r, nil
+}
+
+// registrar interpreta el texto con el registro y responde según E14-PPN 4.1.2.6: una propuesta es un borrador `confirmacion`
+// (con el id que genera el API, sin guardar nada), y lo demás, el texto de la tabla de resultados.
+func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respuesta, error) {
+	i, err := s.d.Registro.InterpretarTexto(ctx, persona, texto)
+	if err != nil {
+		return Respuesta{}, err
+	}
+	switch i.Resultado {
+	case registro.ResultadoPropuesta:
+		return s.borrador(i.Propuesta), nil
+	case registro.ResultadoMontoAmbiguo:
+		if i.Lecturas == nil {
+			return noEntendimos(), nil
+		}
+		return simple(BloqueTexto, "¿Quisiste decir $"+i.Lecturas.ConPuntoDeMiles+" o $"+i.Lecturas.ConComaDecimal+"?"), nil
+	case registro.ResultadoRecomendacion:
+		return simple(BloqueNoSabemos, "No damos consejos de inversión. Lo que sí podemos mostrarte es cuánto te queda este mes.", preguntaQueda), nil
+	case registro.ResultadoPregunta:
+		return simple(BloqueNoSabemos, "Todavía no podemos responder eso. Lo que sí podemos mostrarte es cuánto te queda este mes o en qué se fue tu plata.", preguntaQueda), nil
+	case registro.ResultadoTiempoAgotado:
+		return simple(BloqueError, "No pudimos responder ahora. Lo que escribiste sigue ahí."), nil
+	}
+	return noEntendimos(), nil
+}
+
+func noEntendimos() Respuesta {
+	return simple(BloqueNoEntendimos, `No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como "almuerzo 22 mil hoy".`, preguntaQueda)
+}
+
+// borrador es `confirmacion`. Sin categoría el texto dice qué falta y el borrador solo ofrece «Corregir» (4.1.2.5).
+func (s *Servicio) borrador(p *registro.Propuesta) Respuesta {
+	if p == nil || p.MontoCentavos == nil {
+		return noEntendimos()
+	}
+	b := Borrador{Tipo: p.Tipo, MontoCentavos: *p.MontoCentavos, Fecha: p.Fecha, Medio: medioDelBorrador}
+	if p.Categoria != nil {
+		b.Categoria = &CategoriaDelBorrador{ID: p.Categoria.ID, Nombre: p.Categoria.Nombre, Sugerida: true}
+	}
+	texto := "¿Guardamos este gasto?"
+	switch {
+	case b.Categoria == nil:
+		texto = "Falta la categoría. Toca Corregir para completar el borrador."
+	case p.Tipo == registro.Ingreso:
+		texto = "¿Guardamos este ingreso?"
+	}
+	return Respuesta{Texto: texto, Bloque: BloqueDeConfirmacion{Tipo: BloqueConfirmacion, IDBorrador: s.d.NuevoID(), Borrador: b}}
+}
+
+// uuidV4 es un UUID versión 4 (RFC 9562) con bytes del sistema.
+func uuidV4() string {
+	var b [16]byte
+	rand.Read(b[:]) // desde Go 1.24 no devuelve error: sin entropía el programa se detiene
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}

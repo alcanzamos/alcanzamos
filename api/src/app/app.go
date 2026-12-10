@@ -19,6 +19,7 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/autenticacion"
 	"github.com/alcanzamos/alcanzamos/api/src/autorizacion"
 	"github.com/alcanzamos/alcanzamos/api/src/bd"
+	"github.com/alcanzamos/alcanzamos/api/src/chat"
 	"github.com/alcanzamos/alcanzamos/api/src/config"
 	"github.com/alcanzamos/alcanzamos/api/src/correo"
 	"github.com/alcanzamos/alcanzamos/api/src/cuenta"
@@ -144,8 +145,12 @@ func ArmarEnrutador(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("reglas de interpretación: %w", err)
 	}
-	registro.NuevoHandler(registro.NuevoServicio(pg.NuevoMovimientos(pool), hora).ConInterpretador(interpretacion.NuevoPorReglas(reglas)), log).Registrar(enrutador)
-	presupuesto.NuevoHandler(presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), hora), log).Registrar(enrutador)
+	registros := registro.NuevoServicio(pg.NuevoMovimientos(pool), hora).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
+	registro.NuevoHandler(registros, log).Registrar(enrutador)
+	presupuestos := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), hora)
+	presupuesto.NuevoHandler(presupuestos, log).Registrar(enrutador)
+	// El chat de Inicio (D-228): las reglas eligen la herramienta y nada sale del servidor.
+	chat.NuevoHandler(chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: registros, Pulso: presupuestos, Reloj: hora}), log).Registrar(enrutador)
 	repoDeBorrado := pg.NuevoBorrado(pool)
 	cuenta.NuevoHandlerDeBorrado(cuenta.NuevoBorrado(repoDeBorrado, hasher, limitador, hora), eventos, log).Registrar(enrutador)
 	cuenta.NuevoHandlerDeExportacion(cuenta.NuevoExportador(repoDeBorrado), log).Registrar(enrutador)
