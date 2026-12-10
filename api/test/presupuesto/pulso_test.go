@@ -80,6 +80,18 @@ func TestPulsoDelMesFormula(t *testing.T) {
 	}
 }
 
+// Una cuenta de menor no tiene presupuesto: aunque la lectura traiga presupuestos, no restan ni cuentan.
+func TestPulsoDeUnMenorIgnoraLosPresupuestos(t *testing.T) {
+	d := datosDelPulso(false, []int64{5000000}, map[int]int64{alimentacion: 1500000}, map[int]int64{alimentacion: 4000000, transporte: 900000})
+	p, err := presupuesto.NuevoServicio(&repoFalso{presupuesto: d}, relojDelDos()).Pulso(context.Background(), persona)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.PorGastar.Sign() != 0 || p.ConPresupuesto || p.Quedan.Int64() != 3500000 || p.Faltan.Sign() != 0 || p.Estado != "quedan" {
+		t.Errorf("%+v", p)
+	}
+}
+
 // D-091: lo esperado y lo por confirmar no son ingreso del pulso.
 func TestPulsoNoCuentaLoEsperadoNiLoPorConfirmar(t *testing.T) {
 	d := datosDelPulso(true, []int64{120000000}, map[int]int64{alimentacion: 85000000}, nil)
