@@ -128,6 +128,9 @@ func TestIntegracionChatFallaNoRegistraElTexto(t *testing.T) {
 	if strings.Contains(s.log.String(), "Zubir") || strings.Contains(s.log.String(), "22 mil") {
 		t.Errorf("bitácora con el texto:\n%s", s.log.String())
 	}
+	if !strings.Contains(s.log.String(), `"herramienta":"registrar"`) {
+		t.Errorf("la bitácora no dice la herramienta:\n%s", s.log.String())
+	}
 	if !strings.Contains(s.log.String(), "no se pudo responder el mensaje del chat") {
 		t.Errorf("no se registró la falla:\n%s", s.log.String())
 	}

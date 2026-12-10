@@ -6,6 +6,7 @@ package chat
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -40,6 +41,19 @@ type Dependencias struct {
 	NuevoID  func() string
 }
 
+// ErrDeHerramienta es el error de una herramienta (o del elector, con la herramienta vacía) y dice cuál: así la bitácora la
+// nombra sin el texto de la persona. Su mensaje nunca lleva el texto.
+type ErrDeHerramienta struct {
+	Herramienta Herramienta
+	Err         error
+}
+
+func (e *ErrDeHerramienta) Error() string {
+	return "falló la herramienta «" + string(e.Herramienta) + "»: " + e.Err.Error()
+}
+
+func (e *ErrDeHerramienta) Unwrap() error { return e.Err }
+
 // Servicio responde los mensajes del chat.
 type Servicio struct{ d Dependencias }
 
@@ -63,7 +77,7 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 	}
 	eleccion, err := s.d.Elector.Elegir(ctx, texto)
 	if err != nil {
-		return Respuesta{}, err
+		return Respuesta{}, &ErrDeHerramienta{Herramienta: "elector", Err: err}
 	}
 	var r Respuesta
 	switch eleccion.Herramienta {
@@ -75,6 +89,10 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 		return noEntendimos(), nil
 	}
 	if err != nil {
+		var ya *registro.ErrValidacion
+		if !errors.As(err, &ya) {
+			err = &ErrDeHerramienta{Herramienta: eleccion.Herramienta, Err: err}
+		}
 		return Respuesta{}, err
 	}
 	return r.ConLineasDelModelo(eleccion.Lineas), nil
@@ -90,6 +108,10 @@ func (s *Servicio) cuantoQueda(ctx context.Context, persona string) (Respuesta, 
 	p, err := s.d.Pulso.Pulso(ctx, persona)
 	if err != nil {
 		return Respuesta{}, err
+	}
+	// Un Pulsador que devuelve el valor cero (sin montos) es un error de quien lo implementa, no un pánico aquí.
+	if (p.Estado == presupuesto.PulsoFaltan && p.Faltan == nil) || (p.Estado != presupuesto.PulsoFaltan && p.Quedan == nil) {
+		return Respuesta{}, errors.New("el pulso no trae el monto de su estado")
 	}
 	detalle := "Contamos lo que entró y lo que gastaste."
 	switch {
@@ -166,7 +188,7 @@ func (s *Servicio) borrador(p *registro.Propuesta) Respuesta {
 // uuidV4 es un UUID versión 4 (RFC 9562) con bytes del sistema.
 func uuidV4() string {
 	var b [16]byte
-	rand.Read(b[:]) // desde Go 1.24 no devuelve error: sin entropía el programa se detiene
+	rand.Read(b[:]) // go.mod pide Go 1.27.4 (≥ 1.24): rand.Read no devuelve error y, sin entropía, el programa se detiene
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
