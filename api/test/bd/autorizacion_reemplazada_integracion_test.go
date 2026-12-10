@@ -67,7 +67,10 @@ func TestMigracion0007AgregaLaColumnaReemplazadaYElIndiceDeLasVigentes(t *testin
 		t.Fatalf("la columna debe tener comentario (%q, %v)", comentario, err)
 	}
 
-	// La 0008 va después: se baja antes para quedar sobre la base de la 0007.
+	// La 0009 y la 0008 van después: se bajan antes para quedar sobre la base de la 0007.
+	if r, err := p.Down(ctx); err != nil || r.Source.Path != "0009_moneda.sql" {
+		t.Fatalf("Down de la 0009: %+v, %v", r, err)
+	}
 	if r, err := p.Down(ctx); err != nil || r.Source.Path != "0008_integridad_e_indices.sql" {
 		t.Fatalf("Down de la 0008: %+v, %v", r, err)
 	}
