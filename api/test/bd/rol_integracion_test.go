@@ -136,7 +136,7 @@ func comprobarSoloLoJusto(t *testing.T, pool *pgxpool.Pool, rol string) {
 		t.Errorf("el rol no es miembro de ningún otro: %d (%v)", miembroDe, err)
 	}
 
-	catalogo := []string{"categoria", "finalidad"}
+	catalogo := []string{"categoria", "finalidad", "moneda"}
 	tablas := tablasDelEsquema(t, pool)
 	if len(tablas) < 30 {
 		t.Fatalf("se esperaban las tablas del esquema migrado: %v", tablas)
@@ -180,6 +180,7 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 	for _, permitida := range []string{
 		"SELECT count(*) FROM persona",
 		"SELECT count(*) FROM finalidad",
+		"SELECT count(*) FROM moneda",
 		"DELETE FROM persona",
 		"UPDATE persona SET etapa = etapa WHERE false",
 		"INSERT INTO sesion SELECT * FROM sesion WHERE false",
@@ -205,6 +206,10 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"INSERT INTO finalidad (codigo, tipo, descripcion) VALUES ('intrusa', 'necesaria', 'x')",
 		"UPDATE categoria SET nombre = nombre",
 		"DELETE FROM categoria",
+		"INSERT INTO moneda (codigo, numero, nombre, decimales) VALUES ('ZZZ', '999', 'Prueba', 2)",
+		"UPDATE moneda SET nombre = nombre",
+		"DELETE FROM moneda",
+		"TRUNCATE moneda",
 	} {
 		// CREATE TEMP TABLE lo permite PostgreSQL a todo el que se conecta (TEMPORARY sobre la base es de PUBLIC): se documenta, no se prueba.
 		if strings.HasPrefix(prohibida, "CREATE TEMP") {

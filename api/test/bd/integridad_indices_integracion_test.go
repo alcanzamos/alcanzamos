@@ -248,6 +248,9 @@ func TestMigracion0008BajarSeNiegaSiHayFechasSinRecurrente(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM movimiento_recurrente WHERE id = $1::uuid`, recA); err != nil {
 		t.Fatal(err)
 	}
+	if r, err := p.Down(ctx); err != nil || r.Source.Path != migracion0009 { // la 0009 va después: se baja antes
+		t.Fatalf("Down de la 0009: %+v, %v", r, err)
+	}
 	antes := movimientosEnTexto(t, pool)
 	_, err = p.Down(ctx)
 	if err == nil || !strings.Contains(err.Error(), "fecha_programada") || !strings.Contains(err.Error(), "recurrente_id") {

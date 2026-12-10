@@ -48,7 +48,7 @@ var (
 	prefijosReservados = []string{"pg_", "azure"}
 
 	// Tablas que las aplicaciones solo leen: los catálogos cerrados que siembra una migración (E13).
-	tablasDeSoloLectura = []string{"categoria", "finalidad"}
+	tablasDeSoloLectura = []string{"categoria", "finalidad", "moneda"}
 	// Tabla de control de las migraciones: las aplicaciones no la ven.
 	tablaDeControl = "goose_db_version"
 )
