@@ -177,9 +177,10 @@ func TestMigracion0009MonedaSobreDatosCargados(t *testing.T) {
 			t.Fatalf("insertar en %s con COP: %v", tabla, err)
 		}
 		esperadas[tabla]++
-		if tabla == "persona" {
+		switch tabla {
+		case "persona":
 			esperadas["perfil_adulto"]++
-		} else if tabla == "perfil_adulto" {
+		case "perfil_adulto":
 			esperadas["persona"]++
 		}
 		if n := contar(t, pool, tabla); n != esperadas[tabla] {
