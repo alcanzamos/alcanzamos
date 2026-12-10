@@ -36,7 +36,7 @@ func TestLasMigracionesSonIgualesALasDeE13(t *testing.T) {
 		"0006_aviso_de_purga.sql":           "7b4b52251afd2092a86b5eb47af459665db5d00103dc7bae9ba697d62b7094f0",
 		"0007_autorizacion_reemplazada.sql": "18251cdf29dc42f7336517998e076666a2ee6d0b3f2072c7083adb2d6bdfde78",
 		"0008_integridad_e_indices.sql":     "6ec4e2d134146667752af4a35b06bada14cf6af7355d7b30ea4340dc5085b328",
-		"0009_moneda.sql":                   "5a0d2dae5ddd8ff356666ed26bf4e7fa78cc53cfac45e2befca6692c9d1aab7d",
+		"0009_moneda.sql":                   "0682f54ba45d23397249f5541dc99bfa5835138178593782464fedbb02c8294f",
 	}
 	for nombre, esperado := range sha {
 		contenido, err := fs.ReadFile(migraciones.SQL, nombre)

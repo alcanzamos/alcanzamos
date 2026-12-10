@@ -9,7 +9,8 @@
 -- Solo `COP` habilitada, y no se puede habilitar otra: `ck_moneda_solo_cop` falla si una fila distinta de `COP` queda con `habilitada` verdadera. Esta restricción se levanta cuando el código use `moneda.decimales` en lugar de 100 para pasar entre la unidad menor y la mayor; hasta entonces habilitar otra moneda haría que los importes se leyeran mal.
 -- `moneda_codigo char(3) NOT NULL DEFAULT 'COP'` con llave a `moneda(codigo)` (`ON DELETE RESTRICT`). Las filas que ya existen quedan en `COP` por el valor por defecto (en PostgreSQL 11 o posterior no reescribe la tabla) y ninguna otra columna cambia.
 -- Rechazo de una moneda no habilitada: la llave solo prueba que la moneda exista en el catálogo (las 155 existen), no que esté habilitada, y un CHECK no puede consultar otra tabla. Por eso una sola función, `fn_moneda_habilitada()`, la comparten ocho disparadores `BEFORE INSERT OR UPDATE OF moneda_codigo` (uno por tabla, error 23514), como los demás disparadores de integridad de la 0001: la regla vive en la base y no depende del API. No se usa una llave compuesta con una columna `habilitada` copiada en cada tabla: costaría una columna y un índice más por tabla y habría que mantenerla al habilitar una moneda. Un valor nulo lo rechaza el NOT NULL, no el disparador. Los disparadores consultan `moneda.habilitada`, así que aceptarán otra moneda en cuanto se levante `ck_moneda_solo_cop`, sin cambios.
--- Sin cambio de roles ni de permisos: las tablas ya son del API y `moneda` queda con ellas.
+-- `COP` no se puede deshabilitar ni borrar, aunque ninguna fila la use (la llave `RESTRICT` solo la protege mientras hay filas): `ck_moneda_cop_habilitada` (`codigo <> 'COP' OR habilitada`) impide deshabilitarla y `fn_moneda_cop_intocable()` falla (23514) en `DELETE`, en un `UPDATE` que cambie su `codigo` y en `TRUNCATE`. Son dos restricciones separadas a propósito: `ck_moneda_solo_cop` se levanta algún día y esta no. Un CHECK no ve los borrados, por eso el borrado va en un disparador.
+-- Permisos: `moneda` es un catálogo de solo lectura para el rol de la aplicación, igual que `categoria` y `finalidad` (solo `SELECT`; modelo de datos 3.8). Esta migración no otorga ni quita permisos: la tabla nace del rol migrador y el repositorio del producto la agrega a su lista de tablas de solo lectura (`tablasDeSoloLectura`, `api/src/bd/rol.go`), que decide los permisos de cada tabla nueva; si no está ahí, la aplicación recibe `INSERT`, `UPDATE` y `DELETE` sobre el catálogo.
 CREATE TABLE moneda (
     codigo char(3) NOT NULL,
     numero char(3) NOT NULL,
@@ -22,7 +23,8 @@ CREATE TABLE moneda (
     CONSTRAINT ck_moneda_numero CHECK (numero ~ '^[0-9]{3}$'),
     CONSTRAINT ck_moneda_nombre CHECK (nombre = btrim(nombre) AND char_length(nombre) BETWEEN 1 AND 80),
     CONSTRAINT ck_moneda_decimales CHECK (decimales BETWEEN 0 AND 4),
-    CONSTRAINT ck_moneda_solo_cop CHECK (NOT habilitada OR codigo = 'COP')
+    CONSTRAINT ck_moneda_solo_cop CHECK (NOT habilitada OR codigo = 'COP'),
+    CONSTRAINT ck_moneda_cop_habilitada CHECK (codigo <> 'COP' OR habilitada)
 );
 
 INSERT INTO moneda (codigo, numero, nombre, decimales, habilitada) VALUES
@@ -194,6 +196,26 @@ END;
 $$;
 -- +goose StatementEnd
 
+-- +goose StatementBegin
+CREATE FUNCTION fn_moneda_cop_intocable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'TRUNCATE' THEN
+        RAISE EXCEPTION 'moneda no se vacía: COP no se borra' USING ERRCODE = '23514';
+    ELSIF TG_OP = 'DELETE' AND OLD.codigo = 'COP' THEN
+        RAISE EXCEPTION 'COP no se puede borrar' USING ERRCODE = '23514';
+    ELSIF TG_OP = 'UPDATE' AND OLD.codigo = 'COP' AND NEW.codigo <> OLD.codigo THEN
+        RAISE EXCEPTION 'el código de COP no se puede cambiar' USING ERRCODE = '23514';
+    END IF;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER tr_moneda_cop_intocable BEFORE DELETE OR UPDATE OF codigo ON moneda
+    FOR EACH ROW EXECUTE FUNCTION fn_moneda_cop_intocable();
+CREATE TRIGGER tr_moneda_sin_vaciar BEFORE TRUNCATE ON moneda
+    FOR EACH STATEMENT EXECUTE FUNCTION fn_moneda_cop_intocable();
+
 ALTER TABLE persona ADD COLUMN moneda_codigo char(3) NOT NULL DEFAULT 'COP';
 ALTER TABLE persona ADD CONSTRAINT fk_persona_moneda_codigo FOREIGN KEY (moneda_codigo) REFERENCES moneda (codigo) ON DELETE RESTRICT;
 CREATE TRIGGER tr_persona_moneda_habilitada BEFORE INSERT OR UPDATE OF moneda_codigo ON persona
@@ -234,12 +256,12 @@ ALTER TABLE deuda ADD CONSTRAINT fk_deuda_moneda_codigo FOREIGN KEY (moneda_codi
 CREATE TRIGGER tr_deuda_moneda_habilitada BEFORE INSERT OR UPDATE OF moneda_codigo ON deuda
     FOR EACH ROW EXECUTE FUNCTION fn_moneda_habilitada();
 COMMENT ON COLUMN deuda.moneda_codigo IS 'Moneda de los importes de la fila (ISO 4217). Hoy siempre `COP`: la base rechaza una moneda no habilitada (disparador de esta tabla). Los importes están en la unidad menor de la moneda (`moneda.decimales`); en `COP`, centavos (D-082).';
-COMMENT ON TABLE moneda IS 'Catálogo de las monedas de ISO 4217. Solo `COP` está habilitada: la base rechaza habilitar otra y rechaza una fila con una moneda no habilitada. Los importes de cada fila están en la unidad menor de su moneda (`decimales`); en `COP`, centavos (D-082).';
+COMMENT ON TABLE moneda IS 'Catálogo de las monedas de ISO 4217. Solo `COP` está habilitada, y `COP` no se deshabilita ni se borra: la base rechaza habilitar otra y rechaza una fila con una moneda no habilitada. Es un catálogo de solo lectura para el rol de la aplicación. Los importes de cada fila están en la unidad menor de su moneda (`decimales`); en `COP`, centavos (D-082).';
 COMMENT ON COLUMN moneda.codigo IS 'Código alfabético de tres letras de ISO 4217 (`COP`). Es la clave natural: las demás tablas lo guardan en `moneda_codigo`.';
 COMMENT ON COLUMN moneda.numero IS 'Código numérico de ISO 4217, con ceros a la izquierda (`170` para `COP`, `008` para `ALL`); por eso es texto.';
 COMMENT ON COLUMN moneda.nombre IS 'Nombre de la moneda según la lista de ISO 4217, en inglés (`Colombian Peso`).';
 COMMENT ON COLUMN moneda.decimales IS 'Dígitos de la unidad menor según ISO 4217 (`COP`: 2, centavos). El código aún no lo lee: la aplicación usa 100 porque solo `COP` está habilitada.';
-COMMENT ON COLUMN moneda.habilitada IS 'Verdadero si la aplicación acepta la moneda. Solo `COP` (`ck_moneda_solo_cop`).';
+COMMENT ON COLUMN moneda.habilitada IS 'Verdadero si la aplicación acepta la moneda. Solo `COP` (`ck_moneda_solo_cop`), y `COP` siempre (`ck_moneda_cop_habilitada`).';
 
 -- +goose Down
 -- Solo `COP` está habilitada y las filas solo pueden estar en ella: quitar las columnas no pierde ningún dato.
@@ -261,3 +283,4 @@ ALTER TABLE movimiento_recurrente DROP COLUMN IF EXISTS moneda_codigo;
 ALTER TABLE perfil_adulto DROP COLUMN IF EXISTS moneda_codigo;
 ALTER TABLE persona DROP COLUMN IF EXISTS moneda_codigo;
 DROP TABLE IF EXISTS moneda;
+DROP FUNCTION IF EXISTS fn_moneda_cop_intocable();
