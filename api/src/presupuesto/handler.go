@@ -28,6 +28,7 @@ func NuevoHandler(s *Servicio, log *slog.Logger) *Handler { return &Handler{serv
 func (h *Handler) Registrar(e *servidor.Enrutador) {
 	e.Registrar(seguridad.RequiereAutorizacion, "GET /api/v1/presupuestos", http.HandlerFunc(h.ver))
 	e.Registrar(seguridad.RequiereAutorizacion, "GET /api/v1/ingresos", http.HandlerFunc(h.ingresos))
+	e.Registrar(seguridad.RequiereAutorizacion, "GET /api/v1/pulso", http.HandlerFunc(h.pulso))
 	e.Registrar(seguridad.RequiereAutorizacion, "POST /api/v1/presupuestos", http.HandlerFunc(h.poner))
 	e.Registrar(seguridad.RequiereAutorizacion, "PUT /api/v1/presupuestos/{id}", http.HandlerFunc(h.corregir))
 	e.Registrar(seguridad.RequiereAutorizacion, "DELETE /api/v1/presupuestos/{id}", http.HandlerFunc(h.quitar))
@@ -157,4 +158,17 @@ func (h *Handler) dejarEnCero(w http.ResponseWriter, r *http.Request) {
 	h.log.InfoContext(r.Context(), "presupuesto dejado en cero", "peticion", seguridad.PeticionDe(r.Context()))
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// pulso atiende GET /api/v1/pulso (la tarjeta «Tu plata este mes», E14-PPN 4.1.2.2): `200` con el `Pulso` del mes de hoy en
+// Colombia. No recibe parámetros: nunca lee un periodo ni una persona que no sea la de la sesión. También sirve a una
+// cuenta de menor (sin presupuesto).
+func (h *Handler) pulso(w http.ResponseWriter, r *http.Request) {
+	sujeto, _ := servidor.SujetoDe(r.Context())
+	p, err := h.servicio.Pulso(r.Context(), sujeto.Persona)
+	if h.responder(w, r, "no se pudo calcular el pulso del mes", err) {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	servidor.EscribirJSON(w, http.StatusOK, p)
 }

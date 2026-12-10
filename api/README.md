@@ -785,6 +785,7 @@ PN-06 (presupuesto por categorías), PN-07 (la misma pantalla con un ingreso baj
 |---|---|
 | `GET /api/v1/presupuestos?periodo=AAAA-MM` | PN-06 y PN-07: el resumen del periodo y «Por categoría» |
 | `GET /api/v1/ingresos?periodo=AAAA-MM` | PN-08: los ingresos del periodo por fuente, registrados, esperados y por confirmar |
+| `GET /api/v1/pulso` | «Tu plata este mes» de Inicio (E14-PPN 4.1.2.2, D-228): faltan o quedan del mes en curso |
 | `POST /api/v1/presupuestos` | «Poner presupuesto» a una categoría en el mes en curso (CU-09 3); si ya tiene, lo corrige |
 | `PUT /api/v1/presupuestos/{id}` | «Corregir» el monto de un presupuesto del mes en curso (CU-09 3a) |
 | `DELETE /api/v1/presupuestos/{id}` | «Quitar presupuesto» del mes en curso (CU-09 3b); ningún gasto cambia |
@@ -876,6 +877,24 @@ Es Laura el 2 de noviembre de 2026 (E14-PPA 2.2, caso F): «Ingreso registrado $
 | `ingresos` | Por fecha y, con la misma fecha, primero lo registrado. `marca`: `registrado` (con `movimiento_id`, el de PN-02), `esperado` o `por_confirmar` (con `recurrente_id`: «Confirmar» es `POST /api/v1/repeticiones/{recurrente_id}/confirmacion` con `fecha`, y «No pasó», `/omision`, de la US-60; el monto es el habitual y el medio, el de la repetición). La marca va siempre en texto, nunca solo en color |
 
 PN-08 no comprueba la etapa: muestra ingresos propios, que una persona menor también registra.
+
+### Pulso del mes: `GET /api/v1/pulso`
+
+La tarjeta «Tu plata este mes» de Inicio (E14-PPN 4.1.2.2, D-228, SC-E21-27). Sin parámetros: siempre el mes de hoy en Colombia y solo lo de la persona de la sesión (`Servicio.Pulso`, en `src/presupuesto/pulso.go`, sobre la misma lectura de PN-06: no repite ninguna consulta ni regla). `200` con `Cache-Control: no-store`; sin sesión `401`, sin autorizar `403`. La fórmula es la de `pulsoDelMes` del worker de movimientos:
+
+`balance = ingresos − gastado − por gastar`; `faltan = max(0, −balance)`; `quedan = max(0, balance)`.
+
+| Campo | Qué es |
+|---|---|
+| `periodo` | El mes, `AAAA-MM` |
+| `ingresos_centavos` | Ingresos **registrados** del mes: no cuenta lo esperado ni lo por confirmar (D-091) |
+| `gastado_centavos` | Gastos registrados del mes: no cuenta aportes ni retiros de metas (RN-013) |
+| `por_gastar_centavos` | Suma, de cada categoría con presupuesto propio, de `max(0, presupuestado − gastado)`: una categoría pasada no resta de otra. 0 sin presupuestos |
+| `faltan_centavos`, `quedan_centavos` | Uno de los dos es la cifra; el otro es 0. Nunca hay negativos (RNF-017) |
+| `estado` | `faltan` o `quedan` (con balance 0, `quedan`: «Te quedan $0») |
+| `con_presupuesto` | Hay algún presupuesto propio en el mes: elige el detalle de la tarjeta (con o sin «lo que falta de tu presupuesto») |
+
+Una cuenta de menor responde `200` igual: lo que le entró menos lo que gastó, `por_gastar_centavos` 0 y `con_presupuesto` `false`. **Contexto del hogar:** el API no tiene hoy un selector de contexto; como PN-06 y la descarga, el pulso es de lo propio (presupuestos con `hogar_id` nulo; movimientos de la persona). Pruebas: `test/presupuesto/pulso_test.go` (fórmula con los ejemplos de E14-PPN 4.1.2.2, menor, sumas exactas, HTTP) y `test/presupuesto/pulso_integracion_test.go` (de punta a punta en web y Android, lo ajeno, el hogar, 401 y 403).
 
 ### Poner, corregir y quitar
 
