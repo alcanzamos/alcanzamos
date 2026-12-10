@@ -4,10 +4,12 @@ package bd_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -62,7 +64,7 @@ func filasEnTexto(t *testing.T, pool *pgxpool.Pool, tabla string) string {
 }
 
 // Una fila de cada tabla con la moneda dada, para probar que la base acepta o rechaza el INSERT.
-func insertarConMoneda(pool *pgxpool.Pool, tabla, moneda string) error {
+func insertarConMoneda(pool *pgxpool.Pool, tabla string, moneda any) error {
 	ctx := context.Background()
 	consultas := map[string]string{
 		"movimiento_recurrente": `INSERT INTO movimiento_recurrente (persona_id, tipo, categoria_id, periodicidad, monto_habitual, medio, inicio, moneda_codigo) SELECT persona_id, 'gasto', 10, 'mensual', 1, 'tarjeta', '2026-08-06', $1 FROM perfil_adulto LIMIT 1`,
@@ -73,7 +75,7 @@ func insertarConMoneda(pool *pgxpool.Pool, tabla, moneda string) error {
 		"deuda":                 `INSERT INTO deuda (persona_id, nombre, monto, cuotas, inicio, vence, origen, titular, moneda_codigo) SELECT persona_id, 'Otra', 1, 1, '2026-10-01', '2026-12-01', 'informal', 'propia', $1 FROM perfil_adulto LIMIT 1`,
 	}
 	if tabla == "persona" || tabla == "perfil_adulto" { // la base exige el perfil de toda adulta al confirmar: persona y perfil van juntos
-		monedaPersona, monedaPerfil := "COP", "COP"
+		var monedaPersona, monedaPerfil any = "COP", "COP"
 		if tabla == "persona" {
 			monedaPersona = moneda
 		} else {
@@ -227,5 +229,77 @@ func TestMigracion0009MonedaSobreDatosCargados(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'moneda_codigo'`).Scan(&columnas); err != nil || columnas != len(tablasConMoneda) {
 		t.Fatalf("tras volver a subir hay %d columnas moneda_codigo (%v)", columnas, err)
+	}
+}
+
+// Sobre la base ya migrada y con datos en las 8 tablas: una moneda desconocida o nula se rechaza al insertar; borrar `COP`
+// con filas que la usan se rechaza por la llave (`ON DELETE RESTRICT`) y no cambia nada; y cambiar otras columnas no dispara
+// la comprobación de la moneda (el disparador es `OF moneda_codigo`), ni siquiera con `COP` deshabilitada.
+func TestMonedaDesconocidaNulaBorrarCOPYOtrasColumnas(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.Nueva(t)
+	sembrarBaseDeLa0008(t, pool)
+
+	filas := map[string]int{}
+	for _, tabla := range tablasConMoneda {
+		filas[tabla] = contar(t, pool, tabla)
+	}
+	for _, tabla := range tablasConMoneda {
+		for _, c := range []struct {
+			caso   string
+			moneda any
+			quiere string
+		}{
+			{"desconocida", "ZZZ", "23514 "},
+			{"nula", nil, "23502 "},
+		} {
+			if got := violacion(insertarConMoneda(pool, tabla, c.moneda)); got != c.quiere {
+				t.Errorf("insertar en %s con moneda %s: %s; se esperaba %s", tabla, c.caso, got, c.quiere)
+			}
+			if n := contar(t, pool, tabla); n != filas[tabla] {
+				t.Errorf("%s: el INSERT rechazado (%s) cambió filas (%d)", tabla, c.caso, n)
+			}
+		}
+		if _, err := pool.Exec(ctx, `UPDATE `+tabla+` SET moneda_codigo = NULL`); violacion(err) != "23502 " { // la tabla es una constante de la prueba
+			t.Errorf("actualizar %s a nula: %s", tabla, violacion(err))
+		}
+	}
+
+	// Borrar COP con filas que la usan: la llave lo rechaza y el catálogo queda igual.
+	_, err := pool.Exec(ctx, `DELETE FROM moneda WHERE codigo = 'COP'`)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23001" || !strings.HasPrefix(pgErr.ConstraintName, "fk_") || !strings.HasSuffix(pgErr.ConstraintName, "_moneda_codigo") {
+		t.Errorf("borrar COP con filas: %v; se esperaba 23001 (restrict_violation) de una llave de moneda_codigo", err)
+	} else {
+		t.Logf("borrar COP con filas: SQLSTATE %s, %s", pgErr.Code, pgErr.ConstraintName)
+	}
+	if n := contar(t, pool, "moneda"); n != 155 {
+		t.Errorf("el borrado rechazado cambió el catálogo: %d monedas", n)
+	}
+
+	// Con COP deshabilitada, cambiar otras columnas sigue funcionando en las 8 tablas: no se comprueba la moneda.
+	if _, err := pool.Exec(ctx, `UPDATE moneda SET habilitada = false WHERE codigo = 'COP'`); err != nil {
+		t.Fatal(err)
+	}
+	cambios := map[string]string{
+		"persona":               `UPDATE persona SET nombre = 'Laura B'`,
+		"perfil_adulto":         `UPDATE perfil_adulto SET correo = 'laura.b@ejemplo.test'`,
+		"movimiento_recurrente": `UPDATE movimiento_recurrente SET monto_habitual = monto_habitual + 1`,
+		"movimiento":            `UPDATE movimiento SET monto = monto + 1`,
+		"meta":                  `UPDATE meta SET nombre = 'Viaje B'`,
+		"presupuesto":           `UPDATE presupuesto SET monto_asignado = monto_asignado + 1`,
+		"extracto_tarjeta":      `UPDATE extracto_tarjeta SET pago_minimo = pago_minimo + 1`,
+		"deuda":                 `UPDATE deuda SET monto = monto + 1`,
+	}
+	for _, tabla := range tablasConMoneda {
+		if ct, err := pool.Exec(ctx, cambios[tabla]); err != nil || ct.RowsAffected() == 0 {
+			t.Errorf("actualizar otra columna de %s con COP deshabilitada: %v (%d filas)", tabla, err, ct.RowsAffected())
+		}
+	}
+	// En cambio, tocar moneda_codigo sí la comprueba: con COP deshabilitada ni COP entra.
+	for _, tabla := range tablasConMoneda {
+		if _, err := pool.Exec(ctx, `UPDATE `+tabla+` SET moneda_codigo = 'COP'`); violacion(err) != "23514 " { // la tabla es una constante de la prueba
+			t.Errorf("actualizar %s a COP con COP deshabilitada: %s", tabla, violacion(err))
+		}
 	}
 }
