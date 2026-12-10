@@ -9,11 +9,11 @@ import (
 )
 
 // Herramienta es lo que el API sabe ejecutar. Quien elige (el Elector) solo escoge una de la lista; el API la ejecuta con los
-// permisos de la persona y arma la respuesta con formato fijo (S2). Una que no esté aquí no se ejecuta.
+// permisos de la persona y arma la respuesta con formato fijo. Una que no esté aquí no se ejecuta.
 type Herramienta string
 
-// Las herramientas de esta entrega (E3). «En qué se me fue la plata», los últimos movimientos y el presupuesto de una
-// categoría llegan en E4.
+// Las herramientas de la primera entrega. «En qué se me fue la plata», los últimos movimientos y el presupuesto de una
+// categoría llegan después.
 const (
 	// HerramientaRegistrar interpreta el texto como un movimiento y devuelve un borrador (`POST /movimientos/interpretacion`);
 	// de lo que la interpretación no entiende, responde `no-sabemos`, `no-entendimos` o `error`.

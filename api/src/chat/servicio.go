@@ -26,7 +26,7 @@ type Registrador interface {
 	InterpretarTexto(ctx context.Context, persona, texto string) (registro.Interpretada, error)
 }
 
-// Pulsador es la herramienta «cuánto me queda»: el pulso del mes (`presupuesto.Servicio`, E2).
+// Pulsador es la herramienta «cuánto me queda»: el pulso del mes (`presupuesto.Servicio`).
 type Pulsador interface {
 	Pulso(ctx context.Context, persona string) (presupuesto.Pulso, error)
 }
@@ -71,8 +71,8 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 		r, err = s.cuantoQueda(ctx, persona)
 	case HerramientaRegistrar:
 		r, err = s.registrar(ctx, persona, texto)
-	default: // HerramientaNinguna o una que el API no conoce: no se ejecuta
-		r = noEntendimos()
+	default: // HerramientaNinguna o una que el API no conoce: no se ejecuta y el texto fijo no recibe líneas de un modelo
+		return noEntendimos(), nil
 	}
 	if err != nil {
 		return Respuesta{}, err

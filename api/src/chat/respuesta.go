@@ -4,11 +4,12 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
 // MaxCaracteresDelTexto es el largo máximo del texto de una respuesta (E14-PPN 4.1.2.3) y MaxLineasDelModelo, lo más que
-// un modelo puede agregar a él (S2: «el modelo agrega como mucho dos líneas»).
+// un modelo puede agregar a él («el modelo agrega como mucho dos líneas»).
 const (
 	MaxCaracteresDelTexto = 280
 	MaxLineasDelModelo    = 2
@@ -89,8 +90,8 @@ type CategoriaDelBorrador struct {
 	Sugerida bool   `json:"sugerida"`
 }
 
-// ConLineasDelModelo devuelve la respuesta con las líneas que un modelo agrega al texto, con el tope de S2: como mucho dos,
-// sin las vacías, cada una en una sola línea y sin pasar de 280 caracteres en total. Lo que no cabe se descarta. No cambia la
+// ConLineasDelModelo devuelve la respuesta con las líneas que un modelo agrega al texto, con el tope de dos líneas: como mucho dos,
+// sin las vacías, cada una en una sola línea y sin caracteres invisibles (limpiarLinea), sin pasar de 280 caracteres en total. Lo que no cabe se descarta. No cambia la
 // respuesta original ni nada más que el texto.
 func (r Respuesta) ConLineasDelModelo(lineas []string) Respuesta {
 	texto, agregadas := r.Texto, 0
@@ -98,7 +99,7 @@ func (r Respuesta) ConLineasDelModelo(lineas []string) Respuesta {
 		if agregadas == MaxLineasDelModelo {
 			break
 		}
-		l = strings.Join(strings.Fields(l), " ")
+		l = limpiarLinea(l)
 		if l == "" || utf8.RuneCountInString(texto)+1+utf8.RuneCountInString(l) > MaxCaracteresDelTexto {
 			continue
 		}
@@ -107,6 +108,22 @@ func (r Respuesta) ConLineasDelModelo(lineas []string) Respuesta {
 	}
 	r.Texto = texto
 	return r
+}
+
+// limpiarLinea deja una línea de un modelo en una sola línea de texto visible: los saltos y los espacios de cualquier tipo
+// pasan a un espacio, y se quitan los bytes que no son UTF-8, los caracteres de control (C0 y C1), los de formato (dirección
+// bidi, ancho cero, BOM) y los de uso privado.
+func limpiarLinea(l string) string {
+	visible := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r), unicode.Is(unicode.Co, r):
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(l, ""))
+	return strings.Join(strings.Fields(visible), " ")
 }
 
 func simple(tipo, texto string, sugerencias ...string) Respuesta {

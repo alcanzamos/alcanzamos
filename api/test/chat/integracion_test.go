@@ -1,6 +1,6 @@
 //go:build integration
 
-// Pruebas de punta a punta de `POST /api/v1/chat/mensajes` (E3, SC-E21-27) contra PostgreSQL y el enrutador real, de caja
+// Pruebas de punta a punta de `POST /api/v1/chat/mensajes` (SC-E21-27) contra PostgreSQL y el enrutador real, de caja
 // negra: web con cookie y Android con Bearer. Solo datos sintéticos. La hora es el 2 de noviembre de 2026 a las 10:00 en Colombia.
 package chat_test
 
@@ -183,7 +183,7 @@ func TestChatExigeSesionYAutorizacion(t *testing.T) {
 	}
 }
 
-// «¿Cuánto me queda este mes?» usa solo los movimientos de quien pregunta, con el pulso de E2: ingresos $1.200.000 y gastos
+// «¿Cuánto me queda este mes?» usa solo los movimientos de quien pregunta, con el pulso del mes: ingresos $1.200.000 y gastos
 // $850.000 de Laura dan «Te quedan $350.000»; lo de otra persona (aunque sea mayor) no cuenta.
 func TestChatCuantoMeQuedaUsaSoloLosDatosDeLaPersona(t *testing.T) {
 	formas(t, func(t *testing.T, android bool) {

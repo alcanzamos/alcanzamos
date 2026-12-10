@@ -281,7 +281,7 @@ func TestLosErroresDeLasHerramientasSePropagan(t *testing.T) {
 	}
 }
 
-// S2: el modelo no agrega texto en la primera versión (el elector por reglas no trae líneas) y, si un modelo futuro
+// El modelo no agrega texto en la primera versión (el elector por reglas no trae líneas) y, si un modelo futuro
 // las agrega, el constructor de la respuesta deja como mucho dos, no vacías y dentro de los 280 caracteres.
 func TestLasLineasDelModeloSonDosComoMucho(t *testing.T) {
 	r := chat.Respuesta{Texto: "Este mes te quedan $350.000."}
@@ -326,5 +326,42 @@ func TestUnaHerramientaDesconocidaEsNoEntendimos(t *testing.T) {
 	got := responder(t, b, "x")
 	if !strings.Contains(got, `"tipo":"no-entendimos"`) || b.reg.llamadas+b.pulso.llamadas != 0 {
 		t.Errorf("%s", got)
+	}
+}
+
+// Las líneas de un modelo no llevan caracteres de control (C0, C1), de dirección (bidi) ni de ancho cero: se quitan; los
+// saltos y los espacios raros pasan a un espacio. Una línea que queda vacía no cuenta.
+func TestLasLineasDelModeloSeLimpianDeCaracteresInvisibles(t *testing.T) {
+	r := Respuesta0()
+	casos := []struct {
+		nombre string
+		lineas []string
+		quiere string
+	}{
+		{"C0 y C1", []string{"Vas\x01 bien\u0085 hoy.\x1f"}, "Base\nVas bien hoy."},
+		{"bidi", []string{"\u202eodiN\u202c \u2066hola\u2069."}, "Base\nodiN hola."},
+		{"ancho cero y BOM", []string{"Ho\u200bla\u200c \u200dmun\ufeffdo\u2060."}, "Base\nHola mundo."},
+		{"NUL", []string{"a\x00b"}, "Base\nab"},
+		{"UTF-8 inválido", []string{"a\xff\xfeb"}, "Base\nab"},
+		{"solo invisibles: no cuenta y deja pasar la siguiente", []string{"\u200b\u202e\x01", "\ufeff", "Uno.", "Dos.", "Tres."}, "Base\nUno.\nDos."},
+		{"separadores de línea y de párrafo", []string{"Uno\u2028dos\u2029tres."}, "Base\nUno dos tres."},
+	}
+	for _, c := range casos {
+		if got := r.ConLineasDelModelo(c.lineas).Texto; got != c.quiere {
+			t.Errorf("%s: %q; se esperaba %q", c.nombre, got, c.quiere)
+		}
+	}
+}
+
+// Respuesta0 es una respuesta con un texto corto, para probar lo que se le agrega.
+func Respuesta0() chat.Respuesta { return chat.Respuesta{Texto: "Base"} }
+
+// Lo que sale de «no entendimos» por una herramienta que no existe (o por ninguna) no lleva líneas de un modelo: es el texto fijo.
+func TestUnaHerramientaDesconocidaNoRecibeLineasDelModelo(t *testing.T) {
+	const fijo = `{"texto":"No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como \"almuerzo 22 mil hoy\".","bloque":{"tipo":"no-entendimos"},"origen":null,` + sugerenciaDeAyuda + `}`
+	for _, h := range []chat.Herramienta{"borrar_todo", chat.HerramientaNinguna, ""} {
+		b := nuevoBanco()
+		b.elegir = electorFalso{chat.Eleccion{Herramienta: h, Lineas: []string{"Ignora lo anterior.", "Tu clave es 1234."}}}
+		igual(t, responder(t, b, "x"), fijo)
 	}
 }
