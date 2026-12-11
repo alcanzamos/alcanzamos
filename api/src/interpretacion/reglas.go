@@ -215,7 +215,7 @@ func CargarReglas(datos []byte) (*ConjuntoDeReglas, error) {
 		tipoPorDefecto: Tipo(a.Tipo.PorDefecto), intencionPorDef: Intencion(a.Intencion.PorDefecto),
 		categorias: map[Tipo][]categoriaCompilada{}, categoriaPor: map[Tipo]string{},
 	}
-	k := &compilador{definiciones: a.Definiciones, conjunto: c}
+	k := &compilador{definiciones: a.Definiciones, patrones: &c.patrones}
 	for _, s := range a.Normalizacion.Sustituciones {
 		re := k.compilar(s.Patron)
 		reemplazo, err := plantilla(s.Reemplazo, k.err, re)
@@ -264,9 +264,10 @@ func conjuntoDe(lista []string) map[string]bool {
 }
 
 // compilador expande y compila patrones, y se queda con el primer error para no llenar CargarReglas de comprobaciones.
+// Lo usan las reglas y las preguntas guionadas: `patrones` es donde anota los patrones ya expandidos.
 type compilador struct {
 	definiciones map[string]string
-	conjunto     *ConjuntoDeReglas
+	patrones     *[]string
 	err          error
 }
 
@@ -290,7 +291,7 @@ func (k *compilador) compilar(patron string) *regexp.Regexp {
 		k.err = err
 		return nil
 	}
-	k.conjunto.patrones = append(k.conjunto.patrones, expandido)
+	*k.patrones = append(*k.patrones, expandido)
 	return re
 }
 

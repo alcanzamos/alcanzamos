@@ -2,10 +2,12 @@ package chat
 
 import (
 	"context"
-	"strings"
-	"unicode"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
 )
 
 // Herramienta es lo que el API sabe ejecutar. Quien elige (el Elector) solo escoge una de la lista; el API la ejecuta con los
@@ -38,39 +40,69 @@ type Elector interface {
 	Elegir(ctx context.Context, texto string) (Eleccion, error)
 }
 
-// preguntasGuionadas es la lista cerrada de frases de «cuánto me queda» (E14-PPN 4.1.2.6), ya normalizadas. Una pregunta que no
-// coincide con ninguna no se adivina: sigue el camino de la interpretación.
-var preguntasGuionadas = map[string]bool{
-	"cuanto me queda":           true,
-	"cuanto me queda este mes":  true,
-	"cuanto me queda en el mes": true,
+// ElectorPorReglas es el Elector de la primera versión: las preguntas guionadas (la lista cerrada de
+// `interpretacion/preguntas.json`) eligen su herramienta y todo lo demás pasa a «registrar», cuyo intérprete de reglas
+// (api/src/interpretacion) decide si es un registro o no. Sin crear (valor cero) usa las preguntas incluidas en el binario.
+type ElectorPorReglas struct {
+	preguntas *interpretacion.ConjuntoDePreguntas
 }
 
-// ElectorPorReglas es el Elector de la primera versión: las preguntas guionadas eligen su herramienta y todo lo demás pasa a
-// «registrar», cuyo intérprete de reglas (api/src/interpretacion) decide si es un registro o no.
-type ElectorPorReglas struct{}
+// preguntasIncluidas carga una sola vez las preguntas del binario. Si el archivo está mal, el programa no arranca: el error se
+// ve en el despliegue y no en el mensaje de una persona (igual que las reglas).
+var preguntasIncluidas = sync.OnceValue(func() *interpretacion.ConjuntoDePreguntas {
+	p, err := interpretacion.PreguntasIncluidas()
+	if err == nil {
+		err = comprobarHerramientas(p)
+	}
+	if err != nil {
+		panic("chat: preguntas guionadas: " + err.Error())
+	}
+	return p
+})
 
-// NuevoElectorPorReglas crea el elector de la primera versión.
-func NuevoElectorPorReglas() ElectorPorReglas { return ElectorPorReglas{} }
+// HerramientasGuionadas son las herramientas que una pregunta guionada puede elegir. `registrar` no está: es lo que pasa con
+// todo lo que no es una pregunta.
+func HerramientasGuionadas() []Herramienta { return []Herramienta{HerramientaCuantoQueda} }
+
+func comprobarHerramientas(p *interpretacion.ConjuntoDePreguntas) error {
+	for _, h := range p.Herramientas() {
+		if !slices.Contains(HerramientasGuionadas(), Herramienta(h)) {
+			return fmt.Errorf("la herramienta %q de una pregunta no existe", h)
+		}
+	}
+	return nil
+}
+
+// NuevoElectorPorReglas crea el elector de la primera versión con las preguntas del binario.
+func NuevoElectorPorReglas() ElectorPorReglas {
+	return ElectorPorReglas{preguntas: preguntasIncluidas()}
+}
+
+// NuevoElectorDePreguntas crea el elector con unas preguntas dadas. Falla si alguna elige una herramienta que el API no tiene.
+func NuevoElectorDePreguntas(p *interpretacion.ConjuntoDePreguntas) (ElectorPorReglas, error) {
+	if p == nil {
+		return ElectorPorReglas{}, errors.New("faltan las preguntas")
+	}
+	if err := comprobarHerramientas(p); err != nil {
+		return ElectorPorReglas{}, err
+	}
+	return ElectorPorReglas{preguntas: p}, nil
+}
 
 // Elegir no falla ni mira el contexto: es una búsqueda en una lista cerrada. No guarda ni registra el texto.
-func (ElectorPorReglas) Elegir(_ context.Context, texto string) (Eleccion, error) {
-	if preguntasGuionadas[normalizar(texto)] {
-		return Eleccion{Herramienta: HerramientaCuantoQueda}, nil
+func (e ElectorPorReglas) Elegir(_ context.Context, texto string) (Eleccion, error) {
+	p := e.preguntas
+	if p == nil {
+		p = preguntasIncluidas()
+	}
+	if h, ok := p.Herramienta(texto); ok {
+		return Eleccion{Herramienta: Herramienta(h)}, nil
 	}
 	return Eleccion{Herramienta: HerramientaRegistrar}, nil
 }
 
-// normalizar escribe el texto en minúsculas, sin tildes, sin signos y con un solo espacio entre palabras.
-func normalizar(texto string) string {
-	sinMarcas := strings.Map(func(r rune) rune {
-		switch {
-		case unicode.Is(unicode.Mn, r):
-			return -1
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			return r
-		}
-		return ' '
-	}, norm.NFKD.String(strings.ToLower(texto)))
-	return strings.Join(strings.Fields(sinMarcas), " ")
+// pregunta es la pregunta guionada de una herramienta, tal como la escribe preguntas.json: la sugerencia que el chat ofrece.
+func pregunta(h Herramienta) string {
+	t, _ := preguntasIncluidas().Pregunta(string(h))
+	return t
 }
