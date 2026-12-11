@@ -39,6 +39,10 @@ type repoFalso struct {
 	decisiones     []pedidoDeDecision
 	errorAlDecidir error
 	idsDeMenos     bool // Decidir devuelve un id menos de los pedidos
+
+	// La clave de idempotencia: lo que ya se guardó con una clave, por persona y clave, como lo haría la base.
+	conClave                map[string]registro.Creados
+	errorAlLeerRepeticiones error // solo Recurrentes falla (el guardado repetido las lee)
 }
 
 type pedidoDeLista struct {
@@ -57,6 +61,10 @@ func (r *repoFalso) Guardar(_ context.Context, g registro.Guardado, ahora time.T
 	if r.error != nil {
 		return registro.Creados{}, r.error
 	}
+	if previo, ok := r.conClave[g.Persona+"|"+g.Clave]; ok && g.Clave != "" {
+		previo.Repetido = true // la misma persona con la misma clave: no se escribe nada y se devuelve lo que ya estaba
+		return previo, nil
+	}
 	r.guardados = append(r.guardados, g)
 	r.ahoras = append(r.ahoras, ahora)
 	var c registro.Creados
@@ -65,6 +73,20 @@ func (r *repoFalso) Guardar(_ context.Context, g registro.Guardado, ahora time.T
 	}
 	if g.ConMovimiento {
 		c.MovimientoID = "m-1"
+	}
+	if g.Clave != "" {
+		if r.conClave == nil {
+			r.conClave = map[string]registro.Creados{}
+		}
+		r.conClave[g.Persona+"|"+g.Clave] = c
+		if g.Periodicidad != "" { // la repetición guardada, como la leería Recurrentes
+			creada := time.Date(ahora.Year(), ahora.Month(), ahora.Day(), 0, 0, 0, 0, time.UTC)
+			rec := registro.Recurrente{ID: c.RecurrenteID, Periodicidad: g.Periodicidad, Inicio: g.Fecha, CreadoEl: creada}
+			if g.ConMovimiento {
+				rec.Confirmadas = []time.Time{g.Fecha}
+			}
+			r.recurrentes = append(r.recurrentes, rec)
+		}
 	}
 	return c, nil
 }

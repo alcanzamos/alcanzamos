@@ -59,9 +59,12 @@ func (h *Handler) categorias(w http.ResponseWriter, r *http.Request) {
 	servidor.EscribirJSON(w, http.StatusOK, catalogo)
 }
 
-// crear atiende POST /api/v1/movimientos. `201` con los ids y, si se repite, `proximas` y `pendientes`;
-// `422 {"error":"datos_invalidos","campos":{"<campo>":"<código>"}}` con todos los campos inválidos a la vez; un campo
-// que no está en el contrato (`persona_id`, `hogar_id`…) da `400 solicitud_invalida`: la dueña de la fila es siempre
+// crear atiende POST /api/v1/movimientos. `201` con los ids y, si se repite, `proximas` y `pendientes`. Con `clave_idempotencia`
+// opcional (un UUID: el `id_borrador` de la respuesta del chat), la misma persona que guarda otra vez el mismo borrador recibe
+// el mismo `201` y el mismo formato con los ids de lo que ya estaba, sin error y sin una segunda fila (el cuerpo no se compara);
+// otra persona con la misma clave guarda lo suyo. `409 conflicto_concurrente` (reintentable) si el guardado simultáneo que
+// ganó la carrera con la misma clave desapareció antes de leerlo. `422 {"error":"datos_invalidos","campos":{"<campo>":"<código>"}}`
+// con todos los campos inválidos a la vez (una clave que no es un UUID es `clave_idempotencia_invalida`); un campo que no está en el contrato (`persona_id`, `hogar_id`…) da `400 solicitud_invalida`: la dueña de la fila es siempre
 // la persona de la sesión.
 func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 	var sol Solicitud
@@ -76,6 +79,8 @@ func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 		servidor.EscribirJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "datos_invalidos", "campos": invalido.Campos})
 	case errors.Is(err, ErrSinCuenta):
 		servidor.EscribirError(w, http.StatusUnauthorized, servidor.CodigoSinSesion)
+	case errors.Is(err, ErrConflictoConcurrente): // la clave ya estaba y desapareció en ese instante: se puede reintentar
+		servidor.EscribirError(w, http.StatusConflict, "conflicto_concurrente")
 	case err != nil:
 		h.fallar(w, r, "no se pudo guardar el movimiento", err)
 	default:

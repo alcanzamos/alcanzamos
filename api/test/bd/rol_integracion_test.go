@@ -184,6 +184,11 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"DELETE FROM persona",
 		"UPDATE persona SET etapa = etapa WHERE false",
 		"INSERT INTO sesion SELECT * FROM sesion WHERE false",
+		// La clave de idempotencia del guardado (sin tabla nueva): la aplicación la lee y la escribe en las dos tablas.
+		"SELECT clave_idempotencia FROM movimiento",
+		"SELECT clave_idempotencia FROM movimiento_recurrente",
+		"INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, categoria_id, clave_idempotencia) SELECT persona_id, 'gasto', 1, '2026-12-11', 'efectivo', 1, gen_random_uuid() FROM perfil_adulto WHERE false",
+		"INSERT INTO movimiento_recurrente (persona_id, tipo, categoria_id, periodicidad, monto_habitual, medio, inicio, clave_idempotencia) SELECT persona_id, 'gasto', 1, 'mensual', 1, 'efectivo', '2027-01-05', gen_random_uuid() FROM perfil_adulto WHERE false",
 	} {
 		if codigo := intentar(t, pool, rol, permitida); codigo != "" {
 			t.Errorf("%q debía poder: SQLSTATE %s", permitida, codigo)

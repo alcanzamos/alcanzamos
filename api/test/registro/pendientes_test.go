@@ -42,6 +42,9 @@ func (r *repoFalso) Recurrentes(_ context.Context, p string) ([]registro.Recurre
 	if p != persona {
 		return nil, errors.New("persona equivocada")
 	}
+	if r.errorAlLeerRepeticiones != nil {
+		return nil, r.errorAlLeerRepeticiones
+	}
 	return r.recurrentes, r.error
 }
 

@@ -9,12 +9,12 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/migraciones"
 )
 
-func TestEmbebeLasNueveMigraciones(t *testing.T) {
+func TestEmbebeLasDiezMigraciones(t *testing.T) {
 	nombres, err := fs.Glob(migraciones.SQL, "*.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	esperado := []string{"0001_esquema_inicial.sql", "0002_catalogo.sql", "0003_ingreso_anterior.sql", "0004_presupuesto_en_cero.sql", "0005_transmision_a_encargados.sql", "0006_aviso_de_purga.sql", "0007_autorizacion_reemplazada.sql", "0008_integridad_e_indices.sql", "0009_moneda.sql"}
+	esperado := []string{"0001_esquema_inicial.sql", "0002_catalogo.sql", "0003_ingreso_anterior.sql", "0004_presupuesto_en_cero.sql", "0005_transmision_a_encargados.sql", "0006_aviso_de_purga.sql", "0007_autorizacion_reemplazada.sql", "0008_integridad_e_indices.sql", "0009_moneda.sql", "0010_clave_idempotencia.sql"}
 	if len(nombres) != len(esperado) {
 		t.Fatalf("migraciones embebidas: %v", nombres)
 	}
@@ -37,6 +37,7 @@ func TestLasMigracionesSonIgualesALasDeE13(t *testing.T) {
 		"0007_autorizacion_reemplazada.sql": "18251cdf29dc42f7336517998e076666a2ee6d0b3f2072c7083adb2d6bdfde78",
 		"0008_integridad_e_indices.sql":     "6ec4e2d134146667752af4a35b06bada14cf6af7355d7b30ea4340dc5085b328",
 		"0009_moneda.sql":                   "0682f54ba45d23397249f5541dc99bfa5835138178593782464fedbb02c8294f",
+		"0010_clave_idempotencia.sql":       "625910e641430f76f8987dbfe49fc33a8d770aa0a02265aff21bf00afd30fbb4",
 	}
 	for nombre, esperado := range sha {
 		contenido, err := fs.ReadFile(migraciones.SQL, nombre)
