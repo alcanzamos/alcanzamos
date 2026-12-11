@@ -147,7 +147,7 @@ func ArmarEnrutador(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, 
 	}
 	registros := registro.NuevoServicio(pg.NuevoMovimientos(pool), hora).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
 	registro.NuevoHandler(registros, log).Registrar(enrutador)
-	presupuestos := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), hora)
+	presupuestos := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), hora).ConCatalogo(registros)
 	presupuesto.NuevoHandler(presupuestos, log).Registrar(enrutador)
 	// El chat de Inicio (D-228): las reglas eligen la herramienta y nada sale del servidor.
 	chat.NuevoHandler(chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: registros, Pulso: presupuestos, Reloj: hora}), log).Registrar(enrutador)

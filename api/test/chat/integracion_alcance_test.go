@@ -26,7 +26,7 @@ func servicioConReloj(t *testing.T, s *servidorDePrueba, reloj *relojtest.Fijo) 
 	}
 	reg := registro.NuevoServicio(pg.NuevoMovimientos(s.pool), reloj).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
 	svc := chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: reg,
-		Pulso: presupuesto.NuevoServicio(pg.NuevoPresupuestos(s.pool), reloj), Reloj: reloj})
+		Pulso: presupuesto.NuevoServicio(pg.NuevoPresupuestos(s.pool), reloj).ConCatalogo(reg), Reloj: reloj})
 	return func(persona, texto string) string {
 		r, err := svc.Responder(context.Background(), persona, texto)
 		if err != nil {
