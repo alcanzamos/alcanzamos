@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 
 // Hoy es el 2 de noviembre de 2026 (E14-PRR 2.1), a las 10:00 en Colombia.
 async function hoyEs2DeNoviembre(page: Page) {
@@ -163,6 +164,7 @@ async function api(page: Page, inicial: Movimiento[]) {
     "GET /api/v1/cuenta/seguridad": responder(200, { ingreso_anterior: null }),
     "GET /api/v1/categorias": responder(200, catalogo),
     "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
+    "GET /api/v1/pulso": responder(200, pulsoConSaldo),
     "GET /api/v1/movimientos": (ruta) => {
       const consulta = new URL(ruta.request().url()).searchParams;
       const periodo = consulta.get("periodo") ?? "2026-11";
@@ -300,6 +302,8 @@ test.describe("PN-01 · Movimientos: lista y filtros (US-52)", () => {
       .click();
     await expect(page).toHaveURL(/\/movimientos$/);
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
     await expect(page).toHaveURL(/\/registrar$/);
     await expect(page.getByRole("link", { name: "Atrás" })).toHaveAttribute(
       "href",

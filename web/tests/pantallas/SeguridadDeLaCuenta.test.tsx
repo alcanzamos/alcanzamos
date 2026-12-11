@@ -105,7 +105,7 @@ describe("PN-71 · Seguridad de la cuenta", () => {
       within(screen.getAllByRole("navigation")[0]!).getByRole("link", {
         name: "Registrar",
       }),
-    ).toHaveAttribute("href", "/registrar");
+    ).toHaveAttribute("href", "/inicio?escribir");
     const enlace = contenido.getByRole("link", { name: "Movimientos" });
     expect(enlace).toHaveAttribute("href", "/movimientos");
     fireEvent.click(enlace);

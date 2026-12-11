@@ -147,7 +147,7 @@ export function Pagina({
   const principal = lateral?.barraInferior === true;
   return lateral ? (
     <div
-      className={`con-navegacion${principal ? " con-navegacion--inferior" : ""}${cuenta ? " con-navegacion--cuenta" : ""}`}
+      className={`con-navegacion${principal ? " con-navegacion--inferior" : ""}${principal && lateral.activo === "inicio" ? " con-navegacion--sin-registrar" : ""}${cuenta ? " con-navegacion--cuenta" : ""}`}
     >
       <NavegacionLateral {...lateral} />
       {cuenta && <ListaDeCuenta actual={cuenta} />}

@@ -4,10 +4,13 @@ import { leerPulso, type Pulso } from "../api/pulso";
 import { listarPendientes, type Pendientes } from "../api/repeticiones";
 import { Aviso } from "../componentes/Aviso";
 import { Boton } from "../componentes/Boton";
+import { Conversacion, CUADRO_DEL_CHAT } from "../componentes/Conversacion";
 import { GastoPorCategoria } from "../componentes/GastoPorCategoria";
 import { Pagina } from "../componentes/Pagina";
 import { TarjetaDelPulso } from "../componentes/TarjetaDelPulso";
-import { useFocoPendiente } from "../enfoque";
+import { enviar } from "../chat";
+import { enfocar, useFocoPendiente } from "../enfoque";
+import { navegar, useUbicacion } from "../enrutador";
 import { hoyEnColombia, mesEnPalabras } from "../fechas";
 import { avisoDeFallo, type DatosDeAviso } from "../textos";
 import { textos } from "../textos/es.generated";
@@ -28,14 +31,20 @@ const errorAlCargar: DatosDeAviso = {
 const CONFIRMAR_TODOS = "/movimientos?confirmar=todos";
 
 // Inicio, el «Resumen del mes» (E14-PPN 4.1 y 4.1.2): el título es el mes de hoy en Colombia; de arriba abajo, el pulso
-// «Tu plata este mes», «Por confirmar» si hay fechas que ya llegaron y «Lo que has gastado este mes». El chat, el cuadro
-// de texto y «Ver detalle» llegan con el chat: «Registrar» sigue abriendo el formulario. Qué cuenta el pulso y cómo se
-// parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra.
+// «Tu plata este mes», «Por confirmar» si hay fechas que ya llegaron, «Lo que has gastado este mes» (con «Ver detalle» en
+// celular) y el chat con su cuadro de texto. «Registrar» llega con `?escribir`: deja el foco en el cuadro. Qué cuenta el
+// pulso y cómo se parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra.
 export function Inicio() {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
   const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
   const pedirFoco = useFocoPendiente();
+  const escribir = useUbicacion().parametros.has("escribir");
+  useEffect(() => {
+    if (!escribir) return;
+    enfocar(CUADRO_DEL_CHAT);
+    navegar("/inicio", true);
+  }, [escribir]);
 
   useEffect(() => {
     let vigente = true;
@@ -110,7 +119,12 @@ export function Inicio() {
           />
         )}
         {listo?.pulso.con_movimientos && (
-          <GastoPorCategoria categorias={listo.pulso.categorias} />
+          <GastoPorCategoria
+            categorias={listo.pulso.categorias}
+            alVerDetalle={() =>
+              void enviar(textos.inicio.chat.sugerencia.gasto)
+            }
+          />
         )}
         {listo && !listo.pulso.con_movimientos && (
           <section className="tarjeta">
@@ -120,6 +134,7 @@ export function Inicio() {
             <p>{textos.inicio.vacio.registraElPrimero}</p>
           </section>
         )}
+        <Conversacion />
       </div>
     </Pagina>
   );

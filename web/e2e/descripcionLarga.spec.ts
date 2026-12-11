@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { responder, simularApi, sinPendientes } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 
 // Bug 305: una descripción larga y sin espacios (280 letras, el máximo del campo) debe partirse dentro de la fila de PN-01
 // y del detalle de PN-02, sin salirse de la tarjeta ni causar desplazamiento horizontal (E14-SDD, «Un texto largo pasa a
@@ -55,6 +56,7 @@ async function api(page: Page, inicial: Movimiento[]) {
     "GET /api/v1/cuenta/seguridad": responder(200, { ingreso_anterior: null }),
     "GET /api/v1/categorias": responder(200, catalogo),
     "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
+    "GET /api/v1/pulso": responder(200, pulsoConSaldo),
     "GET /api/v1/movimientos": (ruta) =>
       responder(200, {
         periodo_actual: "2026-11",
@@ -165,6 +167,7 @@ for (const ancho of anchos) {
       await api(page, []);
       await page.goto("/movimientos");
       await page.getByRole("link", { name: "Registrar", exact: true }).click();
+      await page.getByRole("link", { name: "Usar el formulario" }).click();
       await page.getByLabel("Monto").fill("45.000");
       await page.getByRole("radio", { name: "Otros gastos" }).check();
       await page.getByRole("radio", { name: "Efectivo" }).check();

@@ -1319,6 +1319,8 @@ export const textos = {
       detalle_con_presupuesto: "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
       // E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula
       detalle_sin_presupuesto: "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
+      // E14-PPN 4.1.2.10 (inicio.pulso.ver_detalle); botón de texto bajo la barra en celular; envía al chat «¿En qué se me fue la plata?» (aprobado el 2026-12-10)
+      ver_detalle: "Ver detalle",
     },
     gastado: {
       // E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4
@@ -1328,6 +1330,28 @@ export const textos = {
       desglose: {
         // E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10
         sin_gastos: "Este mes todavía no registras gastos.",
+      },
+      entrada: {
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.indicacion); del dueño, 2026-12-10
+        indicacion: "Registra o pregunta algo",
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.enviar); literal, aprobado el 2026-12-10
+        enviar: "Enviar",
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.formulario); aprobado: texto del dueño
+        formulario: "Usar el formulario",
+      },
+      sugerencia: {
+        // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.queda); literal, aprobado el 2026-12-10
+        queda: "¿Cuánto me queda este mes?",
+        // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.gasto); literal, aprobado el 2026-12-10
+        gasto: "¿En qué se me fue la plata?",
+        // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.registrar); del dueño, 2026-12-10: solo llena el cuadro, no arma el borrador
+        registrar: "almuerzo 22 mil hoy",
+      },
+      error: {
+        // E14-PPN 4.1.2.10 (inicio.chat.error.texto: «texto» es palabra reservada de es.json); literal, aprobado el 2026-12-10
+        mensaje: "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+        // E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10
+        reintentar: "Intentar de nuevo",
       },
     },
     vacio: {

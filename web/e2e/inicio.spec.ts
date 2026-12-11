@@ -72,8 +72,8 @@ test.describe("Inicio en cada corte", () => {
       if (e.navegacion === "inferior") {
         await expect(inferior(page)).toBeVisible();
         await expect(riel(page)).toHaveCSS("display", "none");
+        // En Inicio no hay «Registrar» fijo: el cuadro de texto del chat ya es esa acción (E14-PPN 4.1.2.9).
         await expect(inferior(page).getByRole("link")).toHaveText([
-          "Registrar",
           "Inicio",
           "Movimientos",
           "Presupuesto",
@@ -132,8 +132,10 @@ test.describe("Inicio en cada corte", () => {
       } else {
         await expect(leyenda(page)).toBeHidden();
       }
-      // «Ver detalle» llega con el chat: sin él, nada lo ofrece.
-      await expect(page.getByText("Ver detalle")).toHaveCount(0);
+      // «Ver detalle» solo en celular, bajo la barra; desde 600 px la leyenda ya dice el detalle.
+      await expect(
+        page.getByRole("button", { name: "Ver detalle" }),
+      ).toBeVisible({ visible: !e.leyenda });
 
       // La barra: cuatro franjas con los tokens de gráfico por lugar, separadas por 2 px blancos.
       const barra = page.locator(".gasto__barra");
@@ -223,7 +225,7 @@ test.describe("Inicio: «Por confirmar» y estados", () => {
       await sinViolaciones(page);
     });
 
-  test("sin movimientos: «Todavía no hay movimientos» y «Registrar» sigue a la vista, sin pulso ni barra", async ({
+  test("sin movimientos: «Todavía no hay movimientos» y el cuadro de texto del chat a la vista, sin pulso ni barra", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -239,17 +241,20 @@ test.describe("Inicio: «Por confirmar» y estados", () => {
     await expect(page.locator(".pulso__cifra")).toHaveCount(0);
     await expect(page.locator(".gasto__barra")).toHaveCount(0);
     await expect(
-      inferior(page).getByRole("link", { name: "Registrar" }),
+      page.getByRole("textbox", { name: "Registra o pregunta algo" }),
     ).toBeVisible();
+    await expect(
+      inferior(page).getByRole("link", { name: "Registrar" }),
+    ).toHaveCount(0);
     await sinViolaciones(page);
   });
 
-  test("«Registrar» sigue abriendo el formulario (el chat llega después)", async ({
+  test("«Registrar» abre el chat de Inicio con el cuadro de texto listo", async ({
     page,
   }) => {
     await abrir(page, 1280);
     await expect(
       riel(page).getByRole("link", { name: "Registrar" }),
-    ).toHaveAttribute("href", "/registrar");
+    ).toHaveAttribute("href", "/inicio?escribir");
   });
 });

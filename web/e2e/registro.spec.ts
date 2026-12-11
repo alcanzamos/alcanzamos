@@ -44,6 +44,7 @@ function api(
     "GET /api/v1/cuenta/seguridad": responder(200, { ingreso_anterior: null }),
     "GET /api/v1/movimientos": responder(200, sinMovimientos),
     "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
+    "GET /api/v1/pulso": responder(200, pulsoConSaldo),
     "GET /api/v1/categorias": responder(200, catalogo),
     "GET /api/v1/repeticiones/proximas": (ruta) => {
       const { searchParams, search } = new URL(ruta.request().url());
@@ -73,18 +74,18 @@ const guardados = (pedidos: { metodo: string; cuerpo: unknown }[]) =>
 
 test.describe("PN-01 · Formulario de registro (US-51)", () => {
   // Control del número de pasos del registro (RNF-001, D-165): el tiempo no se cronometra aquí. Lo que se fija es
-  // cuántas interacciones cuesta: son cinco desde PN-01, con «Hoy»: la categoría
-  // cuenta porque todavía no existe el motor de reglas que la sugiere (D-165).
-  test("un gasto en efectivo: desde PN-01, cinco interacciones, y vuelve a PN-01 con «Listo, registramos tu gasto de $45.000.»", async ({
+  // cuántas interacciones cuesta el camino del formulario: son cinco desde Inicio, con «Hoy», empezando por «Usar el
+  // formulario»; la categoría cuenta porque todavía no existe el motor de reglas que la sugiere (D-165).
+  test("un gasto en efectivo: desde Inicio, cinco interacciones por el formulario, y vuelve a PN-01 con «Listo, registramos tu gasto de $45.000.»", async ({
     page,
   }) => {
     await hoyEs26DeOctubre(page);
     const pedidos = await api(page);
-    await page.goto("/movimientos");
-    await page.getByText("Todavía no hay movimientos").waitFor();
+    await page.goto("/inicio");
+    await page.getByRole("link", { name: "Usar el formulario" }).waitFor();
     let interacciones = 0;
 
-    await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
     interacciones++; // 1. abrir el formulario
     await expect(
       page.getByRole("heading", { level: 1, name: "Registrar" }),
@@ -433,12 +434,13 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
       .getByRole("link", { name: "Movimientos" })
       .click();
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
     await page.getByLabel("Monto").fill("45.000");
     await page.getByRole("radio", { name: "Otros gastos" }).check();
     await page.getByRole("link", { name: "Atrás" }).click();
     await expect(page).toHaveURL(/\/movimientos$/);
     // De PN-01 a PN-71 por el historial: el borrador ya se vació al salir del formulario.
-    for (let i = 0; i < 3; i++) await page.goBack();
+    for (let i = 0; i < 4; i++) await page.goBack();
     await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
 
     await page.getByRole("button", { name: "Cerrar sesión" }).click();
@@ -448,9 +450,9 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
       .getByLabel("Contraseña", { exact: true })
       .fill("OtraContrasena-2026");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    // Entra a Inicio, que ya trae «Registrar».
+    // Entra a Inicio, que trae «Usar el formulario».
     await expect(page).toHaveURL(/\/inicio$/);
-    await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
 
     await expect(page.getByLabel("Monto")).toHaveValue("");
     await expect(
@@ -476,6 +478,7 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
     await api(page);
     await page.goto("/movimientos");
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
     await page.getByLabel("Monto").fill("45.000");
     await page.getByRole("link", { name: "Cambiar" }).click();
     await expect(page).toHaveURL(/\/registrar\/se-repite$/);

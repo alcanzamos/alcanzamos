@@ -24,11 +24,11 @@ const perfilDelRiel = () =>
     .find((e) => !e.closest(".navegacion-lateral__cuenta"))!;
 
 describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
-  it("«Registrar» va primero, arriba de los destinos, y abre el formulario", () => {
+  it("«Registrar» va primero, arriba de los destinos, y abre el chat de Inicio con el cuadro listo", () => {
     render(<NavegacionLateral />);
     const [registrar] = enlaces();
     expect(registrar).toHaveAccessibleName("Registrar");
-    expect(registrar).toHaveAttribute("href", "/registrar");
+    expect(registrar).toHaveAttribute("href", "/inicio?escribir");
     // El ícono Agregar acompaña al texto y no se lee.
     expect(registrar?.querySelector("svg")).toHaveAttribute(
       "aria-hidden",
@@ -159,7 +159,27 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
     fireEvent.click(barra().getByRole("link", { name: "Presupuesto" }));
     expect(window.location.pathname).toBe("/presupuesto");
     fireEvent.click(barra().getByRole("link", { name: "Registrar" }));
-    expect(window.location.pathname).toBe("/registrar");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/inicio?escribir",
+    );
+  });
+
+  it("«Registrar» estando en Inicio no suma otra entrada al historial", () => {
+    window.history.replaceState(null, "", "/inicio");
+    const antes = window.history.length;
+    render(<NavegacionLateral activo="inicio" />);
+    fireEvent.click(barra().getByRole("link", { name: "Registrar" }));
+    expect(window.location.search).toBe("?escribir");
+    expect(window.history.length).toBe(antes);
+  });
+
+  it("un clic con Ctrl en «Registrar» lo deja al navegador", () => {
+    window.history.replaceState(null, "", "/movimientos");
+    render(<NavegacionLateral />);
+    fireEvent.click(barra().getByRole("link", { name: "Registrar" }), {
+      ctrlKey: true,
+    });
+    expect(window.location.pathname).toBe("/movimientos");
   });
 });
 
@@ -198,6 +218,15 @@ describe("Perfil (E14-GDA v0.4, 5)", () => {
 });
 
 describe("NavegacionInferior (E14-SDD 5.9 y 5.14)", () => {
+  it("en Inicio no lleva «Registrar» fijo: el cuadro de texto del chat ya es esa acción (E14-PPN 4.1.2.9)", () => {
+    render(<NavegacionInferior activo="inicio" />);
+    expect(
+      within(screen.getByRole("navigation"))
+        .getAllByRole("link")
+        .map((e) => e.textContent),
+    ).toEqual(["Inicio", "Movimientos", "Presupuesto"]);
+  });
+
   it("lleva «Registrar» fijo encima de Inicio, Movimientos y Presupuesto", () => {
     const { container } = render(<NavegacionInferior activo="movimientos" />);
     const nav = screen.getByRole("navigation");
@@ -214,7 +243,7 @@ describe("NavegacionInferior (E14-SDD 5.9 y 5.14)", () => {
       "/inicio",
     );
     const registrar = screen.getByRole("link", { name: "Registrar" });
-    expect(registrar).toHaveAttribute("href", "/registrar");
+    expect(registrar).toHaveAttribute("href", "/inicio?escribir");
     expect(registrar).toHaveClass("boton--primario");
     expect(
       registrar.compareDocumentPosition(

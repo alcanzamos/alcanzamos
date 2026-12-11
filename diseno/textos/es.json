@@ -2383,6 +2383,10 @@
         "detalle_sin_presupuesto": {
           "texto": "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
           "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula"
+        },
+        "ver_detalle": {
+          "texto": "Ver detalle",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.ver_detalle); botón de texto bajo la barra en celular; envía al chat «¿En qué se me fue la plata?» (aprobado el 2026-12-10)"
         }
       },
       "gastado": {
@@ -2396,6 +2400,44 @@
           "sin_gastos": {
             "texto": "Este mes todavía no registras gastos.",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10"
+          }
+        },
+        "entrada": {
+          "indicacion": {
+            "texto": "Registra o pregunta algo",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.indicacion); del dueño, 2026-12-10"
+          },
+          "enviar": {
+            "texto": "Enviar",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.enviar); literal, aprobado el 2026-12-10"
+          },
+          "formulario": {
+            "texto": "Usar el formulario",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.formulario); aprobado: texto del dueño"
+          }
+        },
+        "sugerencia": {
+          "queda": {
+            "texto": "¿Cuánto me queda este mes?",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.sugerencia.queda); literal, aprobado el 2026-12-10"
+          },
+          "gasto": {
+            "texto": "¿En qué se me fue la plata?",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.sugerencia.gasto); literal, aprobado el 2026-12-10"
+          },
+          "registrar": {
+            "texto": "almuerzo 22 mil hoy",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.sugerencia.registrar); del dueño, 2026-12-10: solo llena el cuadro, no arma el borrador"
+          }
+        },
+        "error": {
+          "mensaje": {
+            "texto": "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.error.texto: «texto» es palabra reservada de es.json); literal, aprobado el 2026-12-10"
+          },
+          "reintentar": {
+            "texto": "Intentar de nuevo",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10"
           }
         }
       },
