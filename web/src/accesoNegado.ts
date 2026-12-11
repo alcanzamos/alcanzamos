@@ -1,5 +1,6 @@
 import { obtenerCatalogo } from "./api/autorizaciones";
 import type { Respuesta } from "./api/cliente";
+import { reiniciarChat } from "./chat";
 import { irConAviso } from "./llegada";
 import { navegar } from "./enrutador";
 
@@ -30,8 +31,11 @@ async function irAAutorizar() {
 export function seguirPorAccesoNegado(
   respuesta: Extract<Respuesta<unknown>, { ok: false }>,
 ): boolean {
-  if (respuesta.estado === 401) irConAviso("/entrar", "sesion_cerrada");
-  else if (
+  if (respuesta.estado === 401) {
+    // Sin sesión, la conversación del chat se borra: quien entre después no la ve.
+    reiniciarChat();
+    irConAviso("/entrar", "sesion_cerrada");
+  } else if (
     respuesta.estado === 403 &&
     respuesta.codigo === "autorizacion_pendiente"
   )

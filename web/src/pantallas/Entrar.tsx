@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { iniciarSesion } from "../api/acceso";
+import { reiniciarChat } from "../chat";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { CampoDeContrasena } from "../componentes/CampoDeContrasena";
@@ -48,6 +49,8 @@ export function Entrar() {
     });
     setEnviando(false);
     if (respuesta.ok) {
+      // Entra una cuenta: nada del chat de otra sesión en este navegador pasa a ella.
+      reiniciarChat();
       // Una cuenta sin verificar no entra (D-172): recibe el 401 de una contraseña errónea. Si no hay autorización,
       // la pantalla de destino lo descubre y sigue a PN-63.
       navegar(DESTINO_ACTIVA, true);

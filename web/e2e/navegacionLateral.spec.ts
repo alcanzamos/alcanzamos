@@ -239,9 +239,10 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
     await expect(
       page.getByRole("heading", { level: 1, name: "Registrar" }),
     ).toBeFocused();
-    await expect(enlace(page, "Registrar")).toHaveAttribute(
+    // «Registrar» apunta al chat, no a esta página: no lleva aria-current.
+    await expect(enlace(page, "Registrar")).not.toHaveAttribute(
       "aria-current",
-      "page",
+      /.*/,
     );
   });
 });

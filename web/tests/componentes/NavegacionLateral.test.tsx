@@ -128,15 +128,6 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
       barra().getByRole("link", { name: "Registrar" }),
     ).not.toHaveAttribute("aria-current");
 
-    rerender(<NavegacionLateral activo="registrar" registrarSecundario />);
-    expect(barra().getByRole("link", { name: "Registrar" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(
-      barra().getByRole("link", { name: "Movimientos" }),
-    ).not.toHaveAttribute("aria-current");
-
     rerender(<NavegacionLateral activo="presupuesto" />);
     expect(barra().getByRole("link", { name: "Presupuesto" })).toHaveAttribute(
       "aria-current",
@@ -310,7 +301,6 @@ describe("Pagina: orden del foco y barra inferior", () => {
     { activo: "movimientos" },
     { activo: "presupuesto" },
     { activo: "perfil" },
-    { activo: "registrar" },
     {},
   ] as const)(
     "sin `barraInferior` (%j) no lleva barra inferior ni ícono Perfil, pero sí el riel",
@@ -661,5 +651,20 @@ describe("Bloque de cuenta de la barra lateral", () => {
       await vaciar();
       expect(pedidosDeCuenta(pedidos)).toBe(0);
     });
+  });
+});
+
+describe("«Registrar» abre el chat: no es la página del formulario", () => {
+  it("en el formulario (sin destino activo) ningún enlace lleva aria-current, tampoco «Registrar», que apunta al chat", () => {
+    window.history.replaceState(null, "", "/registrar");
+    render(
+      <Pagina titulo="Registrar" lateral={{ registrarSecundario: true }}>
+        contenido
+      </Pagina>,
+    );
+    const registrar = barra().getByRole("link", { name: "Registrar" });
+    expect(registrar).toHaveAttribute("href", "/inicio?escribir");
+    expect(registrar).not.toHaveAttribute("aria-current");
+    expect(document.querySelectorAll("[aria-current]")).toHaveLength(0);
   });
 });

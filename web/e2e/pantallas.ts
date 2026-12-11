@@ -148,8 +148,7 @@ const encabezado = (page: Page, nombre: string) =>
 /** Lo que la Navegación lateral web (E14-SDD 5.13) muestra en una pantalla con sesión. */
 export type Lateral = {
   /** El enlace con `aria-current="page"`; `null` cuando la pantalla no es un destino (E14-PTU 4.0). */
-  activo:
-    "Inicio" | "Movimientos" | "Presupuesto" | "Registrar" | "Perfil" | null;
+  activo: "Inicio" | "Movimientos" | "Presupuesto" | "Perfil" | null;
   /** Secundario donde la pantalla ya tiene su Primario: un solo Primario por pantalla (E14-SDD 5.13). */
   registrar: "primario" | "secundario";
 };
@@ -398,13 +397,14 @@ export const pantallas: Pantalla[] = [
   },
   {
     nombre: "F-1 /registrar",
-    lateral: { activo: "Registrar", registrar: "secundario" },
+    // «Registrar» abre el chat de Inicio: no es esta página, así que no lleva aria-current.
+    lateral: { activo: null, registrar: "secundario" },
     preparar: apiDeRegistrar,
     abrir: abrirConTitulo("/registrar", "Registrar"),
   },
   {
     nombre: "F-1 /registrar con «Revisa y confirma»",
-    lateral: { activo: "Registrar", registrar: "secundario" },
+    lateral: { activo: null, registrar: "secundario" },
     preparar: (page) =>
       simularApi(page, {
         "GET /api/v1/cuenta/seguridad": responder(200, {

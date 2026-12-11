@@ -20,10 +20,22 @@ export function Conversacion() {
   const chat = useChat();
   const [vacio, setVacio] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
+  const pie = useRef<HTMLDivElement>(null);
+  // Lo último que llegó termina encima del cuadro fijo: si queda tapado, la página sube lo que falta.
   useEffect(() => {
-    if (chat.mensajes.length > 0)
-      fin.current?.scrollIntoView?.({ block: "nearest" });
-  }, [chat.mensajes.length]);
+    if (chat.mensajes.length === 0 || !fin.current || !pie.current) return;
+    const tapado =
+      fin.current.getBoundingClientRect().bottom -
+      pie.current.getBoundingClientRect().top;
+    if (tapado > 0) window.scrollBy(0, tapado);
+  }, [chat.mensajes, chat.pendiente]);
+
+  // El botón que se toca desaparece al enviar («Enviar», las sugerencias del inicio, «Intentar de nuevo»): el foco
+  // queda en el cuadro de texto y no cae al cuerpo de la página.
+  const mandar = (texto: string, fallido?: number) => {
+    void enviar(texto, fallido);
+    enfocar(CUADRO_DEL_CHAT);
+  };
 
   const llenarCuadro = (texto: string) => {
     escribir(texto);
@@ -32,7 +44,7 @@ export function Conversacion() {
   const alEnviar = (evento: { preventDefault: () => void }) => {
     evento.preventDefault();
     setVacio(chat.escrito.trim() === "");
-    void enviar(chat.escrito);
+    mandar(chat.escrito);
   };
   return (
     <section className="chat">
@@ -46,8 +58,8 @@ export function Conversacion() {
             <RespuestaDelChat
               key={m.id}
               respuesta={m.respuesta}
-              alSugerir={(pregunta) => void enviar(pregunta)}
-              alReintentar={() => m.reintento && void enviar(m.reintento, true)}
+              alSugerir={(pregunta) => mandar(pregunta)}
+              alReintentar={() => m.reintento && mandar(m.reintento, m.id)}
             />
           ),
         )}
@@ -66,7 +78,7 @@ export function Conversacion() {
             <Boton
               key={pregunta}
               variante="secundario"
-              alTocar={() => void enviar(pregunta)}
+              alTocar={() => mandar(pregunta)}
             >
               {pregunta}
             </Boton>
@@ -79,7 +91,7 @@ export function Conversacion() {
           </Boton>
         </div>
       )}
-      <div className="chat__pie">
+      <div ref={pie} className="chat__pie">
         <form
           className="campo__caja chat__entrada"
           onSubmit={alEnviar}

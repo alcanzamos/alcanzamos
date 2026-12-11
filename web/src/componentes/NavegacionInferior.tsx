@@ -65,7 +65,6 @@ export function NavegacionInferior({
         <a
           href={RUTA_DE_REGISTRAR}
           className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
-          aria-current={activo === "registrar" ? "page" : undefined}
           onClick={alTocarRegistrar}
         >
           <IconoAgregar />

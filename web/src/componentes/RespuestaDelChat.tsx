@@ -95,7 +95,7 @@ function Contenido({ bloque }: { bloque: Bloque }) {
         <div className="chat__borrador">
           {b.monto_centavos !== "0" && (
             <p className="chat__monto monto-grande">
-              {cifras(dinero(b.monto_centavos))}
+              <span>{cifras(dinero(b.monto_centavos))}</span>
             </p>
           )}
           {b.categoria && <p>{b.categoria.nombre}</p>}

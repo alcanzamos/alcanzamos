@@ -1759,8 +1759,10 @@
   padding: var(--espacio-1);
 }
 
+/* «Enviar» conserva su área de 48 px sin agrandar el cuadro de 56: se come el borde fino arriba y abajo. */
 .chat__entrada .boton {
   flex: none;
+  margin-block: calc(var(--ancho-borde-fino) * -1);
   padding-block: var(--espacio-2);
 }
 

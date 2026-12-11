@@ -11,8 +11,7 @@ import {
 } from "./Iconos";
 
 /** El lugar de la barra donde está la persona; sin él, la pantalla no es un destino (E14-PTU 4.0). */
-export type Lugar =
-  "inicio" | "registrar" | "movimientos" | "presupuesto" | "perfil";
+export type Lugar = "inicio" | "movimientos" | "presupuesto" | "perfil";
 
 /** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
 export const RUTA_DE_PERFIL = "/cuenta/seguridad";
@@ -106,7 +105,6 @@ export function NavegacionLateral({
       <a
         href={RUTA_DE_REGISTRAR}
         className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
-        aria-current={actual("registrar")}
         onClick={alTocarRegistrar}
       >
         <IconoAgregar />

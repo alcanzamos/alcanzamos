@@ -327,3 +327,183 @@ test.describe("Chat de Inicio: teclado, foco y formatos", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("Chat de Inicio: la respuesta a la vista, el monto del borrador, el reenvío y el foco", () => {
+  const respuestasDelChat = (page: Page) => page.locator(".chat__respuesta");
+  const fallar500 = (page: Page, falla: () => boolean) =>
+    page.route("**/api/v1/chat/mensajes", (ruta) =>
+      falla()
+        ? ruta.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: '{"error":"error_interno"}',
+          })
+        : ruta.fallback(),
+    );
+
+  for (const [ancho, alto] of [
+    [360, 800],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    test(`${ancho} × ${alto}: tras enviar, la respuesta nueva termina encima del cuadro fijo, sin desplazar a mano`, async ({
+      page,
+    }) => {
+      await abrir(page, ancho);
+      await page.setViewportSize({ width: ancho, height: alto });
+      const preguntas = [
+        "¿Cuánto me queda este mes?",
+        "almuerzo 22 mil hoy",
+        "¿En qué se me fue la plata?",
+      ];
+      for (const [i, pregunta] of preguntas.entries()) {
+        await preguntar(page, pregunta);
+        await expect(respuestasDelChat(page)).toHaveCount(i + 1);
+        await expect
+          .poll(
+            async () => {
+              const ultima = (await respuestasDelChat(page)
+                .last()
+                .boundingBox())!;
+              const pie = (await page.locator(".chat__pie").boundingBox())!;
+              return Math.round(ultima.y + ultima.height - pie.y);
+            },
+            { message: `«${pregunta}»: px de la respuesta detrás del cuadro` },
+          )
+          .toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  test("el monto del borrador se ve seguido, «$22.000», sin huecos entre sus cifras", async ({
+    page,
+  }) => {
+    await abrir(page, 1280);
+    await preguntar(page, "almuerzo 22 mil hoy");
+    const monto = page.locator(".chat__borrador .chat__monto");
+    await expect(monto).toHaveText("$22.000");
+    const huecos = await monto.evaluate((p) => {
+      const rango = document.createRange();
+      const cajas = [...p.childNodes].map((nodo) => {
+        rango.selectNodeContents(nodo);
+        return rango.getBoundingClientRect();
+      });
+      return cajas
+        .slice(1)
+        .map((caja, i) =>
+          Math.round(caja.left - (cajas[i]?.right ?? caja.left)),
+        );
+    });
+    expect(Math.max(0, ...huecos)).toBeLessThanOrEqual(1);
+  });
+
+  test("tras un error, reenviar con Enter lo que quedó en el cuadro no repite lo que dijo la persona ni deja el error viejo", async ({
+    page,
+  }) => {
+    await abrir(page, 1280);
+    let falla = true;
+    await fallar500(page, () => falla);
+    await cuadro(page).fill("¿En qué se me fue la plata?");
+    await cuadro(page).press("Enter");
+    await expect(
+      page.getByText(
+        "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+      ),
+    ).toBeVisible();
+    await expect(cuadro(page)).toHaveValue("¿En qué se me fue la plata?");
+    falla = false;
+    await cuadro(page).press("Enter");
+    await expect(page.locator(".chat__filas li")).toHaveCount(4);
+    await expect(page.locator(".chat__persona")).toHaveText([
+      "¿En qué se me fue la plata?",
+    ]);
+    await expect(
+      page.getByRole("button", { name: "Intentar de nuevo" }),
+    ).toHaveCount(0);
+    await expect(respuestasDelChat(page)).toHaveCount(1);
+  });
+
+  test("el foco no cae al cuerpo de la página al enviar con una sugerencia del estado vacío, con «Enviar» ni con «Intentar de nuevo»", async ({
+    page,
+  }) => {
+    await abrir(page, 1280);
+    const conFoco = () =>
+      page.evaluate(() => document.activeElement !== document.body);
+
+    await page
+      .getByRole("button", { name: "¿Cuánto me queda este mes?" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(respuestasDelChat(page)).toHaveCount(1);
+    expect.soft(await conFoco(), "sugerencia del estado vacío").toBe(true);
+
+    await cuadro(page).fill("¿En qué se me fue la plata?");
+    await cuadro(page).press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Enviar", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(respuestasDelChat(page)).toHaveCount(2);
+    expect.soft(await conFoco(), "«Enviar» con el teclado").toBe(true);
+
+    await preguntar(page, "quiero invertir");
+    await expect(respuestasDelChat(page)).toHaveCount(3);
+    expect.soft(await conFoco(), "«Enviar» con el ratón").toBe(true);
+
+    let falla = true;
+    await fallar500(page, () => falla);
+    await cuadro(page).fill("¿Cuáles son mis últimos movimientos?");
+    await cuadro(page).press("Enter");
+    const reintentar = page.getByRole("button", { name: "Intentar de nuevo" });
+    await reintentar.focus();
+    falla = false;
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".chat__filas--lista li")).toHaveCount(1);
+    expect.soft(await conFoco(), "«Intentar de nuevo»").toBe(true);
+  });
+
+  for (const ancho of CORTES) {
+    test(`${ancho} px: «Registrar» desde Movimientos deja el foco en el cuadro, suma una sola entrada al historial y Atrás vuelve a Movimientos`, async ({
+      page,
+    }) => {
+      await abrir(page, ancho, "/movimientos");
+      const antes = await page.evaluate(() => history.length);
+      await page.getByRole("link", { name: "Registrar", exact: true }).click();
+      await expect(page).toHaveURL(/\/inicio$/);
+      await expect(cuadro(page)).toBeFocused();
+      await expect(cuadro(page)).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => history.length)).toBe(antes + 1);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/movimientos$/);
+    });
+  }
+});
+
+test.describe("Chat de Inicio: el cuadro y el formulario", () => {
+  for (const ancho of [360, 1280])
+    test(`${ancho} px: el cuadro mide 56 px vacío y con «Enviar»`, async ({
+      page,
+    }) => {
+      await abrir(page, ancho);
+      const caja = page.locator(".chat__entrada");
+      expect((await caja.boundingBox())!.height).toBe(56);
+      await cuadro(page).fill("hola");
+      await expect(
+        page.getByRole("button", { name: "Enviar", exact: true }),
+      ).toBeVisible();
+      expect((await caja.boundingBox())!.height).toBe(56);
+    });
+
+  test("en el formulario, «Registrar» de la barra apunta al chat y no lleva aria-current", async ({
+    page,
+  }) => {
+    await abrir(page, 1280);
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
+    await expect(page).toHaveURL(/\/registrar$/);
+    const registrar = page
+      .locator("nav.navegacion-lateral")
+      .getByRole("link", { name: "Registrar" });
+    await expect(registrar).toHaveAttribute("href", "/inicio?escribir");
+    await expect(registrar).not.toHaveAttribute("aria-current", /.*/);
+  });
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SIN_CONEXION } from "../api/cliente";
 import { cerrarSesion } from "../api/cuentas";
 import { useFocoPendiente } from "../enfoque";
+import { reiniciarChat } from "../chat";
 import { navegar } from "../enrutador";
 
 /**
@@ -18,7 +19,11 @@ export function useCerrarSesion(idDelAviso: string) {
     if (!respuesta.ok && respuesta.codigo === SIN_CONEXION) {
       setSinConexion(true);
       pedirFoco(idDelAviso);
-    } else navegar("/entrar");
+    } else {
+      // La conversación del chat es de esta sesión: la siguiente persona no la ve.
+      reiniciarChat();
+      navegar("/entrar");
+    }
   }
 
   return { sinConexion, salir };

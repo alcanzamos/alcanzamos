@@ -1,6 +1,5 @@
 import { useEffect, type ReactElement } from "react";
 import { reiniciarBorrador, RUTAS_DEL_BORRADOR } from "./borradorDeRegistro";
-import { reiniciarChat } from "./chat";
 import { navegar, useUbicacion } from "./enrutador";
 import { Autorizacion } from "./pantallas/Autorizacion";
 import { BorrarCuenta } from "./pantallas/BorrarCuenta";
@@ -60,9 +59,5 @@ export function App() {
   useEffect(() => {
     if (!conBorrador) reiniciarBorrador();
   }, [conBorrador]);
-  // Toda salida de la sesión llega a /entrar: la conversación es de la persona y no pasa a la siguiente.
-  useEffect(() => {
-    if (ruta === "/entrar") reiniciarChat();
-  }, [ruta]);
   return Pantalla ? <Pantalla /> : <Redirigir a="/entrar" />;
 }

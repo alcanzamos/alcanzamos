@@ -4,7 +4,7 @@ import { enviarMensaje, type RespuestaDelChat } from "./api/chat";
 import { textos } from "./textos/es.generated";
 
 // La conversación de Inicio (E14-PPN 4.1.2.7). Vive fuera de las pantallas para que siga igual al salir de Inicio y
-// volver. Es de la sesión: `reiniciarChat` la borra al salir.
+// volver. Es de la sesión: `reiniciarChat` la borra al cerrar la sesión, con un 401 y cuando una cuenta entra.
 export type Mensaje =
   | { id: number; de: "persona"; texto: string }
   | {
@@ -54,19 +54,37 @@ export function reiniciarChat() {
 
 export const escribir = (escrito: string) => poner({ escrito });
 
-/** Manda el texto. Con `reenvio` es «Intentar de nuevo»: no repite lo que dijo la persona y quita el error. */
-export async function enviar(texto: string, reenvio = false) {
+/** Quita un turno que falló: la respuesta de error y lo que dijo la persona justo antes. */
+function sinElTurno(mensajes: Mensaje[], id: number): Mensaje[] {
+  const i = mensajes.findIndex((m) => m.id === id);
+  if (i < 0) return mensajes;
+  const desde = mensajes[i - 1]?.de === "persona" ? i - 1 : i;
+  return [...mensajes.slice(0, desde), ...mensajes.slice(i + 1)];
+}
+
+/**
+ * Manda el texto. Si el último turno falló, el envío lo reemplaza: se va el error con lo que dijo la persona y queda un
+ * solo turno. `fallido` es el error que «Intentar de nuevo» reemplaza, esté donde esté.
+ */
+export async function enviar(texto: string, fallido?: number) {
   const dicho = texto.trim();
   if (!dicho || estado.pendiente) return;
   const mia = epoca;
+  const ultimo = estado.mensajes.at(-1);
+  const reemplaza =
+    fallido ??
+    (ultimo?.de === "alcanzamos" && ultimo.reintento !== null
+      ? ultimo.id
+      : null);
   poner({
     pendiente: true,
     escrito: estado.escrito.trim() === dicho ? "" : estado.escrito,
-    mensajes: reenvio
-      ? estado.mensajes.filter(
-          (m) => m.de === "persona" || m.reintento !== dicho,
-        )
-      : [...estado.mensajes, { id: ++ultimoId, de: "persona", texto: dicho }],
+    mensajes: [
+      ...(reemplaza === null
+        ? estado.mensajes
+        : sinElTurno(estado.mensajes, reemplaza)),
+      { id: ++ultimoId, de: "persona", texto: dicho },
+    ],
   });
   const respuesta = await enviarMensaje(dicho);
   if (mia !== epoca) return;

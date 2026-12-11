@@ -43,6 +43,8 @@ function api() {
         resumen: { total: 0, ingresos: 0, gastos: 0 },
       });
     if (p.ruta === "/api/v1/chat/mensajes") return alChatear(p);
+    if (p.ruta === "/api/v1/sesiones/actual") return json(204);
+    if (p.ruta === "/api/v1/sesiones") return json(200, { estado: "activa" });
     return json(500, { error: "error_interno" });
   });
 }
@@ -281,24 +283,74 @@ describe("Inicio con chat: formatos y enlaces", () => {
     expect(screen.queryByRole("link", { name: "Ver por qué" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Ver en/ })).toBeNull();
   });
+});
 
-  it("al volver a /entrar la conversación se borra: la siguiente persona no la ve", async () => {
-    api();
+// La conversación es de quien tiene la sesión: se borra al cerrar la sesión, con un 401 y cuando una cuenta entra, y
+// nunca solo por pasar por /entrar.
+describe("Inicio con chat: la conversación y la sesión", () => {
+  const ir = (ruta: string) =>
+    act(() => {
+      window.history.pushState(null, "", ruta);
+      window.dispatchEvent(new Event("alcanzamos:navegacion"));
+    });
+  const atras = (ruta: string) =>
+    act(() => {
+      window.history.replaceState(null, "", ruta);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  const conversacionVacia = () =>
+    expect(
+      document.querySelectorAll(
+        ".chat__persona, .chat__respuesta, .chat__puntos",
+      ),
+    ).toHaveLength(0);
+  async function conUnaRespuesta() {
     await abrir();
     escribir("¿En qué se me fue la plata?");
     enviar();
     await screen.findByText(/Lo que más pesa es Arriendo/);
-    act(() => {
-      window.history.pushState(null, "", "/entrar");
-      window.dispatchEvent(new Event("alcanzamos:navegacion"));
-    });
-    await screen.findByRole("heading", { level: 1 });
-    act(() => {
-      window.history.pushState(null, "", "/inicio");
-      window.dispatchEvent(new Event("alcanzamos:navegacion"));
-    });
+  }
+  async function volverAInicio() {
+    ir("/inicio");
     await screen.findByRole("textbox", { name: "Registra o pregunta algo" });
-    expect(screen.queryByText(/Lo que más pesa es Arriendo/)).toBeNull();
+  }
+
+  it("Atrás hasta /entrar con la sesión viva no la borra: al volver a Inicio sigue ahí, con lo escrito", async () => {
+    api();
+    await conUnaRespuesta();
+    escribir("nota sin enviar");
+    atras("/entrar");
+    await screen.findByRole("button", { name: "Iniciar sesión" });
+    await volverAInicio();
+    expect(screen.getByText(/Lo que más pesa es Arriendo/)).toBeVisible();
+    expect(cuadro()).toHaveValue("nota sin enviar");
+  });
+
+  it("«Cerrar sesión» la borra", async () => {
+    const pedidos = api();
+    await conUnaRespuesta();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Cerrar sesión" })[0]!,
+    );
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`)).toContain(
+      "DELETE /api/v1/sesiones/actual",
+    );
+    await volverAInicio();
+    conversacionVacia();
+    expect(cuadro()).toHaveValue("");
+  });
+
+  it("un 401 la borra", async () => {
+    api();
+    await conUnaRespuesta();
+    alChatear = () => json(401, { error: "sin_sesion" });
+    escribir("¿Cuánto me queda este mes?");
+    enviar();
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    await volverAInicio();
+    conversacionVacia();
+    expect(cuadro()).toHaveValue("");
   });
 });
 
@@ -348,5 +400,82 @@ describe("«Registrar» abre el chat con el cuadro listo", () => {
         within(inferior()).getByRole("link", { name: "Registrar" }),
       ).toBeVisible(),
     );
+  });
+});
+describe("Inicio con chat: reenviar tras un error y lo que es de una persona", () => {
+  const ir = (ruta: string) =>
+    act(() => {
+      window.history.pushState(null, "", ruta);
+      window.dispatchEvent(new Event("alcanzamos:navegacion"));
+    });
+
+  it("tras un error, reenviar con «Enviar» lo que quedó en el cuadro no repite lo que dijo la persona ni deja el error viejo", async () => {
+    const pedidos = api();
+    alChatear = () => json(500, { error: "error_interno" });
+    await abrir();
+    escribir("¿Cuánto me queda este mes?");
+    enviar();
+    await screen.findByText(
+      "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+    );
+    expect(cuadro()).toHaveValue("¿Cuánto me queda este mes?");
+
+    alChatear = () => json(200, d.queda);
+    enviar();
+    expect(
+      await screen.findByText(porTexto("Este mes te quedan $350.000.")),
+    ).toBeVisible();
+    expect(delChat(pedidos)).toHaveLength(2);
+    expect(
+      screen.queryByText(/No pudimos responder ahora/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Intentar de nuevo" }),
+    ).not.toBeInTheDocument();
+    const mensajes = document.querySelector<HTMLElement>(".chat__mensajes")!;
+    expect(
+      within(mensajes).getAllByText("¿Cuánto me queda este mes?"),
+    ).toHaveLength(1);
+  });
+
+  it("si entra otra cuenta en el mismo navegador, no ve la conversación de la anterior: ni una respuesta que venía en camino ni lo escrito sin enviar", async () => {
+    const pedidos = api();
+    let soltar!: (respuesta: Response) => void;
+    alChatear = () => new Promise<Response>((listo) => (soltar = listo));
+    await abrir();
+    escribir("¿Cuánto me queda este mes?");
+    enviar();
+    await waitFor(() => expect(delChat(pedidos)).toHaveLength(1));
+    escribir("nota sin enviar");
+
+    // La otra persona vuelve a /entrar (sin cerrar la sesión) y entra con su cuenta.
+    ir("/entrar");
+    fireEvent.change(await screen.findByLabelText("Correo electrónico"), {
+      target: { value: "otra@correo.co" },
+    });
+    fireEvent.change(screen.getByLabelText("Contraseña", { exact: true }), {
+      target: { value: "OtraContrasena-2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    await screen.findByRole("textbox", { name: "Registra o pregunta algo" });
+    await act(async () => {
+      soltar(json(200, d.queda));
+      await new Promise((listo) => setTimeout(listo, 0));
+    });
+
+    expect(cuadro()).toHaveValue("");
+    expect(
+      document.querySelectorAll(
+        ".chat__persona, .chat__respuesta, .chat__puntos",
+      ),
+    ).toHaveLength(0);
+    // Quien entra puede enviar: no quedó una respuesta «en curso» colgada.
+    alChatear = () => json(200, d.desglose);
+    escribir("¿En qué se me fue la plata?");
+    enviar();
+    expect(
+      await screen.findByText(/Lo que más pesa es Arriendo/),
+    ).toBeVisible();
   });
 });
