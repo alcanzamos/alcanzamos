@@ -48,6 +48,13 @@ func bancoConMes(adulta bool, cs ...presupuesto.CategoriaDelMes) bancoDePrueba {
 	b := nuevoBanco()
 	b.pulso.mes = presupuesto.DelMes{Periodo: "2026-11", Adulta: adulta, Categorias: cs}
 	b.pulso.p = pulso("quedan", 35000000, false, adulta)
+	for _, c := range cs { // lo que el registro le muestra a un menor: todas las que se pasan, salvo que la prueba lo cambie
+		if c.Tipo == registro.Gasto {
+			b.reg.visibles.Gasto = append(b.reg.visibles.Gasto, registro.Categoria{ID: c.ID, Nombre: c.Nombre, Tipo: c.Tipo})
+		} else {
+			b.reg.visibles.Ingreso = append(b.reg.visibles.Ingreso, registro.Categoria{ID: c.ID, Nombre: c.Nombre, Tipo: c.Tipo})
+		}
+	}
 	return b
 }
 
@@ -235,14 +242,76 @@ func TestPresupuestoDeUnaCategoriaQueNoSeVePasaPorRegistrar(t *testing.T) {
 	}
 }
 
-// En la cuenta de un menor no hay presupuesto de una categoría: responde el pulso (4.1.2.6) y no muestra presupuestos.
-func TestPresupuestoDeUnaCategoriaEnLaCuentaDeUnMenorEsElPulso(t *testing.T) {
-	b := bancoConMes(false, cat(1, "Alimentación", 1500000, 9999999))
+// Un menor tiene presupuestos como una persona adulta: la pregunta por una categoría sigue el mismo camino. Sin presupuesto en esa
+// categoría responde el texto de siempre, y no el pulso; con uno, la cifra con su barra.
+func TestPresupuestoDeUnaCategoriaEnLaCuentaDeUnMenorEsComoLaDeUnAdulto(t *testing.T) {
+	b := bancoConMes(false, cat(1, "Alimentación", 1500000), cat(8, "Transporte", 100000, 500000))
 	b.pulso.p = pulso("quedan", 3500000, false, false)
-	r := responder(t, b, preguntaCategoria)
-	if !strings.Contains(r, `"titulo":"Tu plata este mes"`) || !strings.Contains(r, `"monto_centavos":3500000`) || strings.Contains(r, "9999999") || strings.Contains(r, "barra") ||
-		!strings.Contains(r, `"detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."`) || b.reg.llamadas != 0 {
-		t.Errorf("menor: %s", r)
+	igual(t, responder(t, b, preguntaCategoria),
+		`{"texto":"No tienes presupuesto en Alimentación. Este mes llevas $15.000.","bloque":{"tipo":"texto"},`+origenDelDos+`,`+verPresupuesto+`,`+sugerenciasDeCifra+`}`)
+	if b.pulso.llamadas != 0 || b.reg.llamadas != 0 {
+		t.Errorf("pulso %d veces; interpretación %d", b.pulso.llamadas, b.reg.llamadas)
+	}
+	if r := responder(t, b, "cuanto me queda en transporte"); !strings.Contains(r, `"texto":"En Transporte te quedan $4.000 de $5.000."`) ||
+		!strings.Contains(r, `"barra":{"gastado_centavos":100000,"presupuestado_centavos":500000}`) {
+		t.Errorf("con presupuesto: %s", r)
+	}
+}
+
+// RN-011: una categoría que no es apta para un menor (por ejemplo «Bebidas alcohólicas y tabaco») queda oculta siempre en su cuenta.
+// El banco de un menor ve el catálogo completo en `DelMes` (que no sabe de edades) y el chat deja solo lo que el registro le muestra.
+func bancoDeUnMenorConAlcohol() bancoDePrueba {
+	alcohol := cat(2, "Bebidas alcohólicas y tabaco", 777000, 500000)
+	b := bancoConMes(false, alcohol, cat(1, "Alimentación", 1500000), cat(8, "Transporte", 0))
+	b.reg.visibles = registro.Catalogo{Gasto: []registro.Categoria{{ID: 1, Nombre: "Alimentación", Tipo: registro.Gasto}, {ID: 8, Nombre: "Transporte", Tipo: registro.Gasto}}}
+	return b
+}
+
+// Preguntar por una categoría no apta se trata como una oculta: sigue por «registrar», sin nombrarla ni decir que no hay presupuesto.
+func TestUnMenorNoRecibeRespuestaDeUnaCategoriaNoApta(t *testing.T) {
+	for _, texto := range []string{"¿Cuánto me queda en bebidas alcohólicas y tabaco?", "cuanto me queda en el tabaco y bebidas alcoholicas"} {
+		b := bancoDeUnMenorConAlcohol()
+		b.reg.res = registro.Interpretada{Resultado: registro.ResultadoPregunta}
+		r := responder(t, b, texto)
+		if b.reg.llamadas != 1 || !strings.Contains(r, `"tipo":"no-sabemos"`) || strings.Contains(r, "No tienes presupuesto") || strings.Contains(strings.ToLower(r), "alcohol") || strings.Contains(r, "777") {
+			t.Errorf("%q: interpretación %d veces; %s", texto, b.reg.llamadas, r)
+		}
+	}
+	// Una categoría apta sigue respondiéndose, y para una persona adulta no se consulta el catálogo.
+	b := bancoDeUnMenorConAlcohol()
+	if r := responder(t, b, "cuanto me queda en alimentacion"); !strings.Contains(r, "No tienes presupuesto en Alimentación. Este mes llevas $15.000.") {
+		t.Errorf("apta: %s", r)
+	}
+	adulta := bancoConMes(true, cat(2, "Bebidas alcohólicas y tabaco", 0, 500000))
+	if r := responder(t, adulta, "cuanto me queda en bebidas alcoholicas y tabaco"); !strings.Contains(r, "Bebidas alcohólicas y tabaco te quedan") || adulta.reg.catalogos != 0 {
+		t.Errorf("adulta: catálogo %d veces; %s", adulta.reg.catalogos, r)
+	}
+}
+
+// El desglose y la lista de un menor nunca traen una categoría no apta, aunque la lectura la trajera con montos.
+func TestUnMenorNoVeUnaCategoriaNoAptaEnElDesgloseNiEnLaLista(t *testing.T) {
+	b := bancoDeUnMenorConAlcohol()
+	r := responder(t, b, preguntaGasto)
+	if strings.Contains(strings.ToLower(r), "alcohol") || !strings.Contains(r, `"total_centavos":1500000`) || !strings.Contains(r, "Lo que más pesa es Alimentación.") {
+		t.Errorf("desglose: %s", r)
+	}
+	b.reg.listado = registro.Listado{Movimientos: []registro.Movimiento{mov("1", "gasto", 1500000, "2026-11-02", 1)}}
+	if r := responder(t, b, preguntaUltimos); strings.Contains(strings.ToLower(r), "alcohol") || !strings.Contains(r, `"categoria":"Alimentación"`) {
+		t.Errorf("lista: %s", r)
+	}
+	b.reg.listado = registro.Listado{Movimientos: []registro.Movimiento{mov("2", "gasto", 5, "2026-11-02", 2)}}
+	_, err := b.servicio().Responder(context.Background(), "persona-1", preguntaUltimos)
+	if err == nil || strings.Contains(strings.ToLower(err.Error()), "alcohol") {
+		t.Errorf("una fila de una categoría no apta no se muestra ni se nombra: %v", err)
+	}
+	// Una categoría que el menor ocultó y tiene gasto sigue en el desglose: es plata gastada y no es de las no aptas.
+	oculta := cat(8, "Transporte", 250000)
+	oculta.Oculta = true
+	b = bancoDeUnMenorConAlcohol()
+	b.pulso.mes.Categorias = append(b.pulso.mes.Categorias[:2], oculta)
+	b.reg.visibles.Gasto = b.reg.visibles.Gasto[:1]
+	if r := responder(t, b, preguntaGasto); !strings.Contains(r, `"total_centavos":1750000`) || !strings.Contains(r, "Transporte") {
+		t.Errorf("oculta con gasto: %s", r)
 	}
 }
 

@@ -207,7 +207,7 @@ func TestChatUltimosMovimientosMaximoCinco(t *testing.T) {
 }
 
 // La cuenta de un menor (todavía sin acceso por HTTP: las cuentas de menores llegan después): el desglose y los últimos movimientos
-// son los suyos; el presupuesto de una categoría no existe y responde el pulso (la base no admite presupuestos de un menor).
+// son los suyos; el presupuesto de una categoría sigue el mismo camino que el de un adulto (hoy sin presupuesto en la base, porque la base no admite los de un menor).
 func TestChatConsultasEnLaCuentaDeUnMenor(t *testing.T) {
 	s := nuevoServidor(t)
 	menor := nuevoMenor(t, s)
@@ -233,8 +233,20 @@ func TestChatConsultasEnLaCuentaDeUnMenor(t *testing.T) {
 	if r := responder(preguntaUltimos); !strings.Contains(r, "Estos son tus últimos movimientos.") || !strings.Contains(r, "Mesada") {
 		t.Errorf("últimos: %s", r)
 	}
+	// RN-011: lo que no es apto para un menor no aparece nunca. Preguntar por ello se responde como por una categoría que no existe.
+	noExiste := responder("¿Cuánto me queda en vacaciones?")
+	for _, p := range []string{"¿Cuánto me queda en bebidas alcohólicas y tabaco?", "cuanto me queda en el tabaco y bebidas alcoholicas"} {
+		if r := responder(p); strings.Contains(strings.ToLower(r), "alcohol") || strings.Contains(r, "No tienes presupuesto") || r != noExiste {
+			t.Errorf("%q: %s\nse esperaba lo mismo que para una categoría que no existe:\n%s", p, r, noExiste)
+		}
+	}
+	for _, p := range []string{preguntaGasto, preguntaUltimos, "cuanto me queda en alimentacion"} {
+		if r := responder(p); strings.Contains(strings.ToLower(r), "alcohol") || strings.Contains(strings.ToLower(r), "tabaco") {
+			t.Errorf("%q nombra una categoría no apta: %s", p, r)
+		}
+	}
 	r := responder(preguntaCategoria)
-	if !strings.Contains(r, "Tu plata este mes") || !strings.Contains(r, `"monto_centavos":3500000`) || strings.Contains(r, "barra") {
+	if !strings.Contains(r, `"texto":"No tienes presupuesto en Alimentación. Este mes llevas $15.000."`) || strings.Contains(r, "Tu plata este mes") || strings.Contains(r, "barra") {
 		t.Errorf("categoría: %s", r)
 	}
 }

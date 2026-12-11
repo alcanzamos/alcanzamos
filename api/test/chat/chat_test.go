@@ -35,6 +35,13 @@ type registradorFalso struct {
 	errLista  error
 	listados  int
 	periodoDe string
+	visibles  registro.Catalogo
+	catalogos int
+}
+
+func (r *registradorFalso) Categorias(context.Context, string) (registro.Catalogo, error) {
+	r.catalogos++
+	return r.visibles, nil
 }
 
 func (r *registradorFalso) Listar(_ context.Context, persona, periodo, _ string) (registro.Listado, error) {

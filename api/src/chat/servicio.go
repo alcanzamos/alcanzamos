@@ -23,6 +23,7 @@ const medioDelBorrador = "efectivo"
 type Registrador interface {
 	InterpretarTexto(ctx context.Context, persona, texto string) (registro.Interpretada, error)
 	Listar(ctx context.Context, persona, periodo, categoria string) (registro.Listado, error)
+	Categorias(ctx context.Context, persona string) (registro.Catalogo, error)
 }
 
 // Pulsador es la herramienta «cuánto me queda»: el pulso del mes (`presupuesto.Servicio`).

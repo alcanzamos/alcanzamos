@@ -41,10 +41,37 @@ func sinMovimientos() Respuesta {
 	return simple(BloqueTexto, vacioDelMes, pregunta(HerramientaCuantoQueda))
 }
 
+// delMes es el mes de la persona sin las categorías que no puede ver (RN-011): en la cuenta de un menor, las que no son aptas para
+// su edad («Bebidas alcohólicas y tabaco») quedan ocultas siempre y no se nombran ni se suman. `DelMes` trae todo el catálogo y no
+// sabe de edades; lo que el registro le muestra al menor son las aptas que no ocultó, así que una categoría fuera de esa lista
+// se descarta salvo la que el propio menor ocultó y tiene gasto (no puede ser una no apta: no admite movimientos).
+func (s *Servicio) delMes(ctx context.Context, persona string) (presupuesto.DelMes, error) {
+	m, err := s.d.Pulso.DelMes(ctx, persona)
+	if err != nil || m.Adulta {
+		return m, err
+	}
+	catalogo, err := s.d.Registro.Categorias(ctx, persona)
+	if err != nil {
+		return presupuesto.DelMes{}, err
+	}
+	visibles := map[int]bool{}
+	for _, c := range append(catalogo.Gasto, catalogo.Ingreso...) {
+		visibles[c.ID] = true
+	}
+	aptas := make([]presupuesto.CategoriaDelMes, 0, len(m.Categorias))
+	for _, c := range m.Categorias {
+		if visibles[c.ID] || (c.Oculta && c.Gastado != nil && c.Gastado.Sign() > 0) {
+			aptas = append(aptas, c)
+		}
+	}
+	m.Categorias = aptas
+	return m, nil
+}
+
 // desglose es `desglose`: lo gastado del mes por categoría, sin aportes, con las tres de mayor gasto y «Otras» (4.1.2.6). Con
 // empate manda el orden del presupuesto (nombre y id), así que la respuesta es siempre la misma.
 func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, error) {
-	m, err := s.d.Pulso.DelMes(ctx, persona)
+	m, err := s.delMes(ctx, persona)
 	if err != nil {
 		return Respuesta{}, err
 	}
@@ -92,7 +119,7 @@ func (s *Servicio) ultimosMovimientos(ctx context.Context, persona string) (Resp
 	if len(elegidos) == 0 {
 		return sinMovimientos(), nil
 	}
-	m, err := s.d.Pulso.DelMes(ctx, persona)
+	m, err := s.delMes(ctx, persona)
 	if err != nil {
 		return Respuesta{}, err
 	}
@@ -134,15 +161,12 @@ func categoriaNombrada(m presupuesto.DelMes, texto string) (presupuesto.Categori
 }
 
 // presupuestoDeCategoria es `cifra` con lo que queda del presupuesto de una categoría, con la barra de gastado contra
-// presupuestado (4.1.2.6). La cuenta de un menor no tiene presupuesto: responde el pulso. Si la pregunta no nombra una categoría
-// que la persona ve, no se adivina: sigue el camino de «registrar», como cualquier otro texto.
+// presupuestado (4.1.2.6), igual para una persona adulta y para un menor. Si la pregunta no nombra una categoría que la persona
+// ve, no se adivina: sigue el camino de «registrar», como cualquier otro texto.
 func (s *Servicio) presupuestoDeCategoria(ctx context.Context, persona, texto string) (Respuesta, error) {
-	m, err := s.d.Pulso.DelMes(ctx, persona)
+	m, err := s.delMes(ctx, persona)
 	if err != nil {
 		return Respuesta{}, err
-	}
-	if !m.Adulta {
-		return s.cuantoQueda(ctx, persona)
 	}
 	c, ok := categoriaNombrada(m, texto)
 	if !ok {
