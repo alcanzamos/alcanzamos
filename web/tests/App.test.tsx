@@ -108,14 +108,32 @@ describe("App · rutas", () => {
     ).toBeInTheDocument();
   });
 
-  it.each(["/", "/no-existe"])(
-    "%s lleva a /entrar sin dejar la ruta en el historial",
+  it("/ lleva a /entrar sin dejar la ruta en el historial", async () => {
+    irA("/");
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    expect(
+      screen.getByRole("heading", { name: "Inicia sesión" }),
+    ).toBeInTheDocument();
+  });
+
+  // Página que no existe (E14-PCP 4.17): se queda en la dirección escrita y no pide nada al API.
+  it.each(["/no-existe", "/cuenta/no-existe?x=1"])(
+    "%s muestra la página que no existe y se queda en la dirección",
     async (ruta) => {
+      const pedidos = simularApi(() => json(200, {}));
       irA(ruta);
-      await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
       expect(
-        screen.getByRole("heading", { name: "Inicia sesión" }),
+        screen.getByRole("heading", { level: 1, name: "Esa página no está." }),
       ).toBeInTheDocument();
+      expect(
+        screen.getByText("Revisa la dirección o vuelve al inicio."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Ir al inicio" }),
+      ).toHaveAttribute("href", "/inicio");
+      await new Promise((listo) => setTimeout(listo, 0));
+      expect(window.location.pathname + window.location.search).toBe(ruta);
+      expect(pedidos).toEqual([]);
     },
   );
 });

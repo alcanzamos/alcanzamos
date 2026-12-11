@@ -1305,6 +1305,14 @@ export const textos = {
     // E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino
     pedirOtro: "Pedir otro enlace",
   },
+  paginaNoEncontrada: {
+    // E14-PCP 4.17 (página que no existe), fila 1; aprobado por el dueño el 2026-12-11
+    titulo: "Esa página no está.",
+    // E14-PCP 4.17 (página que no existe), fila 2; aprobado por el dueño el 2026-12-11
+    mensaje: "Revisa la dirección o vuelve al inicio.",
+    // E14-PCP 4.17 (página que no existe), fila 3; aprobado por el dueño el 2026-12-11
+    irAlInicio: "Ir al inicio",
+  },
   inicio: {
     // E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9
     destino: "Inicio",
