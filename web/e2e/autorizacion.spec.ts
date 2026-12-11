@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { responder, simularApi, sinViolaciones } from "./ayudas";
+import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 import {
   AVISOS,
   catalogoCompleto,
@@ -161,18 +162,26 @@ test.describe("PN-64 · Autorización de datos", () => {
   });
 
   // Registro de iteraciones v0.28, Ejecución de I05, cierre de la US-49 (dueño, 2026-10-24): «una persona nueva que entra, autoriza en PN-64 y llega a PN-71 en la misma sesión debe ver
-  // «Este es tu primer ingreso.»». El API está simulado: igual que el real, autorizar no reautentica ni toca el ingreso
-  // anterior, y PN-71 contesta `ingreso_anterior: null` solo porque nada vuelve a iniciar sesión (la prueba de integración
-  // del API, TestLaPersonaNuevaAutorizaYVeSuPrimerIngresoEnLaMismaSesion, prueba el lado del servidor).
-  test("USA-003: una persona nueva que entra, autoriza en PN-64 y llega a PN-71 en la misma sesión ve «Este es tu primer ingreso.»", async ({
+  // «Este es tu primer ingreso.»». Inicio es ahora la pantalla a la que llega; PN-71 está a un toque, en Perfil. El API
+  // está simulado: igual que el real, autorizar no reautentica ni toca el ingreso anterior, y PN-71 contesta
+  // `ingreso_anterior: null` solo porque nada vuelve a iniciar sesión (la prueba de integración del API,
+  // TestLaPersonaNuevaAutorizaYVeSuPrimerIngresoEnLaMismaSesion, prueba el lado del servidor).
+  test("USA-003: una persona nueva que entra y autoriza en PN-64 llega a Inicio y, en la misma sesión, ve en Perfil «Este es tu primer ingreso.»", async ({
     page,
   }) => {
     let autorizada = false;
     const pedidos = await simularApi(page, {
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
-      "GET /api/v1/cuenta/seguridad": (ruta, cuerpo) =>
+      "GET /api/v1/cuenta/seguridad": responder(200, {
+        ingreso_anterior: null,
+      }),
+      "GET /api/v1/pulso": (ruta, cuerpo) =>
         autorizada
-          ? responder(200, { ingreso_anterior: null })(ruta, cuerpo)
+          ? responder(200, pulsoConSaldo)(ruta, cuerpo)
+          : responder(403, { error: "autorizacion_pendiente" })(ruta, cuerpo),
+      "GET /api/v1/repeticiones/pendientes": (ruta, cuerpo) =>
+        autorizada
+          ? responder(200, sinPendientes)(ruta, cuerpo)
           : responder(403, { error: "autorizacion_pendiente" })(ruta, cuerpo),
       "GET /api/v1/autorizaciones": responder(200, catalogo),
       "POST /api/v1/autorizaciones": (ruta, cuerpo) => {
@@ -181,7 +190,7 @@ test.describe("PN-64 · Autorización de datos", () => {
       },
     });
 
-    // Entra: la cuenta no tiene autorización, así que PN-71 la manda a PN-63.
+    // Entra: la cuenta no tiene autorización, así que Inicio la manda a PN-63.
     await page.goto("/entrar");
     await page.getByLabel("Correo electrónico").fill("laura@ejemplo.com");
     await page
@@ -198,7 +207,10 @@ test.describe("PN-64 · Autorización de datos", () => {
     await page.getByLabel(AVISOS).check();
     await page.getByRole("button", { name: "Autorizar y continuar" }).click();
 
-    // Llega a PN-71 en la misma sesión: ve su primer ingreso.
+    // Llega a Inicio y, desde Perfil, a PN-71 en la misma sesión: ve su primer ingreso.
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.getByText("Te quedan $350.000")).toBeVisible();
+    await page.locator(".navegacion-lateral__cuenta").getByRole("link").click();
     await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
     await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
     await sinViolaciones(page);
@@ -259,16 +271,15 @@ test.describe("PN-64 · Autorización de datos", () => {
     const pedidos = await simularApi(page, {
       "GET /api/v1/autorizaciones": responder(200, catalogo),
       "POST /api/v1/autorizaciones": responder(200, { estado: "autorizada" }),
-      "GET /api/v1/cuenta/seguridad": responder(200, {
-        ingreso_anterior: null,
-      }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
+      "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
     });
     await page.goto("/autorizacion");
     await page.getByLabel(NECESARIAS).check();
     await page.getByLabel(TRANSMISION).check();
     await page.getByRole("button", { name: "Autorizar y continuar" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.getByText("Te quedan $350.000")).toBeVisible();
     expect(
       pedidos.filter((p) => p.ruta.startsWith("/api/v1/dispositivos")),
     ).toEqual([]);
@@ -314,9 +325,8 @@ test.describe("PN-64 · modo «falta una aceptación»", () => {
     const pedidos = await simularApi(page, {
       "GET /api/v1/autorizaciones": responder(200, catalogoLimitado),
       "POST /api/v1/autorizaciones": responder(200, { estado: "autorizada" }),
-      "GET /api/v1/cuenta/seguridad": responder(200, {
-        ingreso_anterior: "2026-12-13T02:40:00Z",
-      }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
+      "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
     });
     await page.goto("/autorizacion");
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
@@ -344,10 +354,8 @@ test.describe("PN-64 · modo «falta una aceptación»", () => {
     expect(pedidos).toHaveLength(1);
     await page.getByLabel(TRANSMISION).check();
     await page.getByRole("button", { name: "Autorizar y continuar" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await expect(
-      page.getByText(/Tu ingreso anterior fue el 12 de diciembre de 2026/),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.getByText("Te quedan $350.000")).toBeVisible();
     expect(pedidos.find((p) => p.metodo === "POST")?.cuerpo).toEqual({
       finalidades: ["transmision_a_encargados"],
       version: "1.2",

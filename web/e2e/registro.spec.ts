@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 
 // Los nombres de `nombre` son los del catálogo de la base; la pantalla pone el texto de E14 por `id` (api/README.md).
 const catalogo = {
@@ -422,6 +423,7 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
       "GET /api/v1/categorias": responder(200, catalogo),
       "GET /api/v1/movimientos": responder(200, sinMovimientos),
       "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
       "DELETE /api/v1/sesiones/actual": responder(204),
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
     });
@@ -446,11 +448,8 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
       .getByLabel("Contraseña", { exact: true })
       .fill("OtraContrasena-2026");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await page
-      .getByRole("main")
-      .getByRole("link", { name: "Movimientos" })
-      .click();
+    // Entra a Inicio, que ya trae «Registrar».
+    await expect(page).toHaveURL(/\/inicio$/);
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
 
     await expect(page.getByLabel("Monto")).toHaveValue("");

@@ -75,6 +75,13 @@ export const IconoAgregar = () => (
   </Icono>
 );
 
+// Inicio, del destino de la navegación (E14-SDD 5.1 y 5.9; «Ícono / Inicio» de Penpot): una casa.
+export const IconoInicio = () => (
+  <Icono>
+    <path d="M3.5 11 12 3.8 20.5 11M6 9v11h12V9" />
+  </Icono>
+);
+
 // Movimientos, del destino de la navegación (E14-SDD 5.1 y 5.9; «Ícono / Movimientos» de Penpot): una lista.
 export const IconoMovimientos = () => (
   <Icono>

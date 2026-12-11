@@ -7,6 +7,7 @@ import { CambiarContrasena } from "./pantallas/CambiarContrasena";
 import { CrearCuenta } from "./pantallas/CrearCuenta";
 import { Entrar } from "./pantallas/Entrar";
 import { Ingresos } from "./pantallas/Ingresos";
+import { Inicio } from "./pantallas/Inicio";
 import { Movimientos } from "./pantallas/Movimientos";
 import { Politica } from "./pantallas/Politica";
 import { Presupuesto } from "./pantallas/Presupuesto";
@@ -42,6 +43,7 @@ const pantallas: Record<string, () => ReactElement> = {
   "/cuenta/contrasena": CambiarContrasena,
   "/cuenta/borrar": BorrarCuenta,
   "/cuenta/privacidad": PrivacidadDesdeElMenu,
+  "/inicio": Inicio,
   "/movimientos": Movimientos,
   "/registrar": Registrar,
   "/registrar/se-repite": SeRepite,

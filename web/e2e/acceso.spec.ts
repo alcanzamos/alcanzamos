@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { responder, simularApi, sinViolaciones } from "./ayudas";
+import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
 import { catalogoCompleto, catalogoLimitado } from "./datosDeAutorizacion";
+import { pulsoConSaldo } from "./datosDeInicio";
+
+// Inicio es lo primero que pide una cuenta al entrar: sin autorización, el API niega las dos lecturas de la pantalla.
+const sinAutorizar = {
+  "GET /api/v1/pulso": responder(403, { error: "autorizacion_pendiente" }),
+  "GET /api/v1/repeticiones/pendientes": responder(403, {
+    error: "autorizacion_pendiente",
+  }),
+};
 
 const espera =
   "Hiciste muchos intentos. Espera unos minutos e intenta de nuevo.";
@@ -100,19 +109,16 @@ test.describe("PN-60 · Iniciar sesión", () => {
     await sinViolaciones(page);
   });
 
-  test("cuenta activa con autorización va a la seguridad de la cuenta", async ({
-    page,
-  }) => {
+  test("cuenta activa con autorización va a Inicio", async ({ page }) => {
     await simularApi(page, {
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
-      "GET /api/v1/cuenta/seguridad": responder(200, {
-        ingreso_anterior: null,
-      }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
+      "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
     });
     await page.goto("/entrar");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.getByText("Te quedan $350.000")).toBeVisible();
   });
 
   test("USA-003 cuenta activa sin autorización va a PN-63", async ({
@@ -120,9 +126,7 @@ test.describe("PN-60 · Iniciar sesión", () => {
   }) => {
     await simularApi(page, {
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
-      "GET /api/v1/cuenta/seguridad": responder(403, {
-        error: "autorizacion_pendiente",
-      }),
+      ...sinAutorizar,
       "GET /api/v1/autorizaciones": responder(200, catalogoCompleto),
     });
     await page.goto("/entrar");
@@ -137,9 +141,7 @@ test.describe("PN-60 · Iniciar sesión", () => {
   }) => {
     const pedidos = await simularApi(page, {
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
-      "GET /api/v1/cuenta/seguridad": responder(403, {
-        error: "autorizacion_pendiente",
-      }),
+      ...sinAutorizar,
       "GET /api/v1/autorizaciones": responder(200, catalogoLimitado),
     });
     await page.goto("/entrar");
@@ -153,20 +155,18 @@ test.describe("PN-60 · Iniciar sesión", () => {
     ).toBeVisible();
     expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`)).toEqual([
       "POST /api/v1/sesiones",
-      "GET /api/v1/cuenta/seguridad",
+      "GET /api/v1/pulso",
+      "GET /api/v1/repeticiones/pendientes",
       "GET /api/v1/autorizaciones",
       "GET /api/v1/autorizaciones",
     ]);
   });
 
-  test("solo con el teclado: de los campos a la seguridad de la cuenta", async ({
-    page,
-  }) => {
+  test("solo con el teclado: de los campos a Inicio", async ({ page }) => {
     await simularApi(page, {
       "POST /api/v1/sesiones": responder(200, { estado: "activa" }),
-      "GET /api/v1/cuenta/seguridad": responder(200, {
-        ingreso_anterior: null,
-      }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
+      "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
     });
     await page.goto("/entrar");
     // La app monta cuando llega /config.json: sin esta espera el Tab puede llegar antes de que exista el formulario.
@@ -195,10 +195,8 @@ test.describe("PN-60 · Iniciar sesión", () => {
     ).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Seguridad de la cuenta" }),
-    ).toBeFocused();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator("#titulo-de-pagina")).toBeFocused();
   });
 
   test("llega con «Tu sesión se cerró» cuando el API niega la sesión", async ({

@@ -1,6 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { responder, simularApi, sinPendientes } from "./ayudas";
 import { catalogoCompleto, catalogoLimitado } from "./datosDeAutorizacion";
+import {
+  apiDeInicio,
+  dosPorConfirmar,
+  pulsoConFaltante,
+  pulsoSinMovimientos,
+} from "./datosDeInicio";
 import { apiDeIngresos, apiDePresupuesto, casos } from "./datosDePresupuesto";
 
 // Todas las pantallas de la web, cada una con su API simulado: las recorren la prueba sin desplazamiento horizontal
@@ -142,7 +148,8 @@ const encabezado = (page: Page, nombre: string) =>
 /** Lo que la Navegación lateral web (E14-SDD 5.13) muestra en una pantalla con sesión. */
 export type Lateral = {
   /** El enlace con `aria-current="page"`; `null` cuando la pantalla no es un destino (E14-PTU 4.0). */
-  activo: "Movimientos" | "Presupuesto" | "Registrar" | "Perfil" | null;
+  activo:
+    "Inicio" | "Movimientos" | "Presupuesto" | "Registrar" | "Perfil" | null;
   /** Secundario donde la pantalla ya tiene su Primario: un solo Primario por pantalla (E14-SDD 5.13). */
   registrar: "primario" | "secundario";
 };
@@ -313,6 +320,37 @@ export const pantallas: Pantalla[] = [
     lateral: { activo: "Perfil", registrar: "secundario" },
     preparar: soloLaCuenta,
     abrir: abrirConTitulo("/cuenta/contrasena", "Cambiar mi contraseña"),
+  },
+  // Inicio (E14-PPN 4.1 y 4.1.2): el pulso, la barra por categoría y «Por confirmar».
+  {
+    nombre: "Inicio /inicio",
+    lateral: { activo: "Inicio", registrar: "primario" },
+    preparar: (page) => apiDeInicio(page),
+    abrir: abrirConTitulo("/inicio", "Diciembre"),
+  },
+  {
+    nombre: "Inicio /inicio con faltante y «Por confirmar»",
+    lateral: { activo: "Inicio", registrar: "primario" },
+    preparar: (page) => apiDeInicio(page, pulsoConFaltante, dosPorConfirmar),
+    abrir: async (page) => {
+      await page.goto("/inicio");
+      await expect(encabezado(page, "Diciembre")).toBeVisible();
+      await expect(page.getByText("Te faltan $130.000")).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Confirmar todos" }),
+      ).toBeVisible();
+    },
+  },
+  {
+    nombre: "Inicio /inicio sin movimientos",
+    lateral: { activo: "Inicio", registrar: "primario" },
+    preparar: (page) => apiDeInicio(page, pulsoSinMovimientos),
+    abrir: async (page) => {
+      await page.goto("/inicio");
+      await expect(
+        page.getByRole("heading", { name: "Todavía no hay movimientos" }),
+      ).toBeVisible();
+    },
   },
   {
     nombre: "PN-01 /movimientos con «Por confirmar»",

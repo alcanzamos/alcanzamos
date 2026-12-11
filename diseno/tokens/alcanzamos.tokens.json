@@ -13,6 +13,14 @@
         "claro": {
           "$value": "#DCEDE9",
           "$type": "color"
+        },
+        "grafico-2": {
+          "$value": "#3E8277",
+          "$type": "color"
+        },
+        "grafico-3": {
+          "$value": "#5C9A90",
+          "$type": "color"
         }
       },
       "teja": {
@@ -554,6 +562,26 @@
         },
         "punto-sobre-marca": {
           "$value": "{paleta.teja.luz}",
+          "$type": "color"
+        },
+        "franja-1": {
+          "$value": "{paleta.monte.base}",
+          "$type": "color"
+        },
+        "franja-2": {
+          "$value": "{paleta.monte.grafico-2}",
+          "$type": "color"
+        },
+        "franja-3": {
+          "$value": "{paleta.monte.grafico-3}",
+          "$type": "color"
+        },
+        "franja-otras": {
+          "$value": "{paleta.neutro.borde-campo}",
+          "$type": "color"
+        },
+        "separador": {
+          "$value": "{paleta.neutro.blanco}",
           "$type": "color"
         }
       },

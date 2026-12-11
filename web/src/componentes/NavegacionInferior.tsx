@@ -2,6 +2,7 @@ import { alTocarEnlace } from "../enrutador";
 import { textos } from "../textos/es.generated";
 import {
   IconoAgregar,
+  IconoInicio,
   IconoMovimientos,
   IconoPerfil,
   IconoPresupuesto,
@@ -13,6 +14,12 @@ import {
 } from "./NavegacionLateral";
 
 const destinos = [
+  {
+    lugar: "inicio",
+    href: "/inicio",
+    nombre: textos.inicio.destino,
+    Icono: IconoInicio,
+  },
   {
     lugar: "movimientos",
     href: "/movimientos",

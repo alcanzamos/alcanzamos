@@ -4,18 +4,20 @@ import { textos } from "../textos/es.generated";
 import { CuentaLateral } from "./CuentaLateral";
 import {
   IconoAgregar,
+  IconoInicio,
   IconoMovimientos,
   IconoPerfil,
   IconoPresupuesto,
 } from "./Iconos";
 
 /** El lugar de la barra donde está la persona; sin él, la pantalla no es un destino (E14-PTU 4.0). */
-export type Lugar = "registrar" | "movimientos" | "presupuesto" | "perfil";
+export type Lugar =
+  "inicio" | "registrar" | "movimientos" | "presupuesto" | "perfil";
 
 /** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
 export const RUTA_DE_PERFIL = "/cuenta/seguridad";
 
-const PANTALLAS_PRINCIPALES = ["/movimientos", "/presupuesto"];
+const PANTALLAS_PRINCIPALES = ["/inicio", "/movimientos", "/presupuesto"];
 
 /** Para el enlace a Perfil: navega dejando en el historial la pantalla principal de donde salió la persona. */
 export function alTocarPerfil(evento: MouseEvent) {
@@ -50,9 +52,16 @@ export type Lateral = {
   barraInferior?: boolean;
 };
 
-// Los destinos de E14-SDD 5.9, en su orden, que ya existen en la web (nota del 2026-11-10 de 5.13): «Presupuesto» va
-// después de «Movimientos» desde la US-77. Inicio y Metas llegan con su pantalla: sin ella serían un enlace muerto.
+// Los destinos de E14-SDD 5.9, en su orden, que ya existen en la web (nota del 2026-11-10 de 5.13): «Inicio» va primero
+// desde su pantalla y «Presupuesto» después de «Movimientos» desde la US-77. Metas llega con su pantalla: sin ella sería
+// un enlace muerto.
 const destinos = [
+  {
+    lugar: "inicio",
+    href: "/inicio",
+    nombre: textos.inicio.destino,
+    Icono: IconoInicio,
+  },
   {
     lugar: "movimientos",
     href: "/movimientos",

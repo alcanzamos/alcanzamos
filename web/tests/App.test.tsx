@@ -49,6 +49,13 @@ describe("App · rutas", () => {
     ).toBeInTheDocument();
   });
 
+  it("/inicio muestra Inicio, con el título del mes", () => {
+    simularApi(() => json(500, { error: "interno" }));
+    irA("/inicio");
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(document.querySelector("nav a[href='/inicio']")).not.toBeNull();
+  });
+
   it("/cuenta/seguridad muestra PN-71, que pide el ingreso anterior", () => {
     simularApi(() => json(200, { ingreso_anterior: null }));
     irA("/cuenta/seguridad");
