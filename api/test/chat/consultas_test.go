@@ -300,9 +300,8 @@ func TestUnMenorNoVeUnaCategoriaNoAptaEnElDesgloseNiEnLaLista(t *testing.T) {
 		t.Errorf("lista: %s", r)
 	}
 	b.reg.listado = registro.Listado{Movimientos: []registro.Movimiento{mov("2", "gasto", 5, "2026-11-02", 2)}}
-	_, err := b.servicio().Responder(context.Background(), "persona-1", preguntaUltimos)
-	if err == nil || strings.Contains(strings.ToLower(err.Error()), "alcohol") {
-		t.Errorf("una fila de una categoría no apta no se muestra ni se nombra: %v", err)
+	if r := responder(t, b, preguntaUltimos); strings.Contains(strings.ToLower(r), "alcohol") || !strings.Contains(r, vacioDelMes) {
+		t.Errorf("una fila de una categoría no apta no se muestra ni se nombra, y tampoco es un error: %s", r)
 	}
 	// Una categoría que el menor ocultó y tiene gasto sigue en el desglose: es plata gastada y no es de las no aptas.
 	oculta := cat(8, "Transporte", 250000)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
@@ -80,19 +81,22 @@ func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, err
 }
 
 // ultimosMovimientos es `lista`: los cinco movimientos más recientes del mes, del más reciente al más antiguo y sin aportes ni
-// retiros de metas (4.1.2.4). Usa el mismo listado de `GET /api/v1/movimientos`.
+// retiros de metas (4.1.2.4). Usa el mismo listado de `GET /api/v1/movimientos`, que ya trae el orden completo (fecha, instante de
+// registro y, al final, el id), así que con los mismos datos salen siempre las mismas cinco filas. En la cuenta de un menor, un
+// gasto de una categoría que no es apta para su edad (solo se guarda con SQL) se salta sin nombrarlo y la lista sigue con el
+// siguiente; en la de una persona adulta, una categoría que el catálogo no tiene es un error de la herramienta.
 func (s *Servicio) ultimosMovimientos(ctx context.Context, persona string) (Respuesta, error) {
 	l, err := s.d.Registro.Listar(ctx, persona, "", "")
 	if err != nil {
 		return Respuesta{}, err
 	}
-	var elegidos []registro.Movimiento
+	var candidatos []registro.Movimiento
 	for _, mov := range l.Movimientos {
-		if mov.Tipo != registro.Aporte && mov.Meta == nil && len(elegidos) < filasDeLaLista {
-			elegidos = append(elegidos, mov)
+		if mov.Tipo != registro.Aporte && mov.Meta == nil {
+			candidatos = append(candidatos, mov)
 		}
 	}
-	if len(elegidos) == 0 {
+	if len(candidatos) == 0 {
 		return sinMovimientos(), nil
 	}
 	m, err := s.delMes(ctx, persona)
@@ -103,14 +107,27 @@ func (s *Servicio) ultimosMovimientos(ctx context.Context, persona string) (Resp
 	for _, c := range m.Categorias {
 		nombres[c.ID] = c.Nombre
 	}
-	filas := make([]FilaDeLista, 0, len(elegidos))
-	for _, mov := range elegidos {
-		dia, errDia := time.Parse(time.DateOnly, mov.Fecha)
-		if mov.CategoriaID == nil || nombres[*mov.CategoriaID] == "" || errDia != nil {
-			return Respuesta{}, fmt.Errorf("el movimiento %s no tiene una fecha o una categoría del catálogo", mov.ID)
+	filas := make([]FilaDeLista, 0, filasDeLaLista)
+	for _, mov := range candidatos {
+		if len(filas) == filasDeLaLista {
+			break
 		}
-		filas = append(filas, FilaDeLista{Categoria: nombres[*mov.CategoriaID], Tipo: mov.Tipo, Fecha: mov.Fecha,
+		dia, errDia := time.Parse(time.DateOnly, mov.Fecha)
+		nombre := ""
+		if mov.CategoriaID != nil {
+			nombre = nombres[*mov.CategoriaID]
+		}
+		switch {
+		case errDia != nil || (nombre == "" && m.Adulta):
+			return Respuesta{}, fmt.Errorf("el movimiento %s no tiene una fecha o una categoría del catálogo", mov.ID)
+		case nombre == "": // RN-011: lo que un menor no puede ver no se muestra ni rompe la lista
+			continue
+		}
+		filas = append(filas, FilaDeLista{Categoria: nombre, Tipo: mov.Tipo, Fecha: mov.Fecha,
 			FechaEnPalabras: fmt.Sprintf("%d de %s", dia.Day(), fechas.NombreDelMes(dia.Month())), MontoCentavos: mov.MontoCentavos})
+	}
+	if len(filas) == 0 {
+		return sinMovimientos(), nil
 	}
 	return Respuesta{
 		Texto:       "Estos son tus últimos movimientos.",
@@ -121,8 +138,10 @@ func (s *Servicio) ultimosMovimientos(ctx context.Context, persona string) (Resp
 	}, nil
 }
 
-// categoriaNombrada es la categoría de gasto que la persona ve (no oculta) y que la pregunta nombra, sin importar tildes,
-// mayúsculas ni artículos; si caben dos nombres, el más largo.
+// categoriaNombrada es la categoría de gasto que la persona ve (no oculta) y que la pregunta nombra. Primero el nombre completo,
+// sin importar tildes, mayúsculas ni artículos; si caben dos nombres, el más largo. Si ningún nombre completo está en la
+// pregunta, un nombre parcial (lo que se dice después del último «en», como «el arriendo» por «Arriendo o cuota de vivienda»)
+// solo cuenta si coincide con una única categoría de las que la persona ve: con dos o más no se adivina.
 func categoriaNombrada(m presupuesto.DelMes, texto string) (presupuesto.CategoriaDelMes, bool) {
 	dicho := " " + interpretacion.NormalizarPregunta(texto) + " "
 	var mejor presupuesto.CategoriaDelMes
@@ -133,12 +152,56 @@ func categoriaNombrada(m presupuesto.DelMes, texto string) (presupuesto.Categori
 			mejor, largo = c, len(nombre)
 		}
 	}
-	return mejor, largo > 0
+	if largo > 0 {
+		return mejor, true
+	}
+	return categoriaParcial(m, texto)
+}
+
+var articulos = []string{"el", "la", "los", "las"}
+
+// categoriaParcial es la única categoría de gasto visible cuyo nombre lleva, seguidas y en ese orden, las palabras que la
+// pregunta dice después del último «en» (sin artículos al principio).
+func categoriaParcial(m presupuesto.DelMes, texto string) (presupuesto.CategoriaDelMes, bool) {
+	dicho := strings.Fields(interpretacion.NormalizarPregunta(texto))
+	frase := dicho[len(dicho):]
+	for i := len(dicho) - 1; i >= 0; i-- {
+		if dicho[i] == "en" {
+			frase = dicho[i+1:]
+			break
+		}
+	}
+	for len(frase) > 0 && slices.Contains(articulos, frase[0]) {
+		frase = frase[1:]
+	}
+	if len(frase) == 0 {
+		return presupuesto.CategoriaDelMes{}, false
+	}
+	var unica presupuesto.CategoriaDelMes
+	coinciden := 0
+	for _, c := range m.Categorias {
+		if c.Tipo == registro.Gasto && !c.Oculta && llevaSeguidas(strings.Fields(interpretacion.NormalizarPregunta(c.Nombre)), frase) {
+			unica = c
+			coinciden++
+		}
+	}
+	return unica, coinciden == 1
+}
+
+// llevaSeguidas dice si `palabras` contiene `frase` como una sucesión de palabras seguidas.
+func llevaSeguidas(palabras, frase []string) bool {
+	for i := 0; i+len(frase) <= len(palabras); i++ {
+		if slices.Equal(palabras[i:i+len(frase)], frase) {
+			return true
+		}
+	}
+	return false
 }
 
 // presupuestoDeCategoria es `cifra` con lo que queda del presupuesto de una categoría, con la barra de gastado contra
 // presupuestado (4.1.2.6), igual para una persona adulta y para un menor. Si la pregunta no nombra una categoría que la persona
-// ve, no se adivina: sigue el camino de «registrar», como cualquier otro texto.
+// ve, o si solo la nombra con un nombre parcial que coincide con dos o más, no se adivina: sigue el camino de «registrar», como
+// cualquier otro texto.
 func (s *Servicio) presupuestoDeCategoria(ctx context.Context, persona, texto string) (Respuesta, error) {
 	m, err := s.delMes(ctx, persona)
 	if err != nil {

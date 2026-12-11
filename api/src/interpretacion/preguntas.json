@@ -22,14 +22,15 @@
    "herramienta": "ultimos_movimientos",
    "pregunta": "¿Cuáles son mis últimos movimientos?",
    "patrones": [
-    "^(?:cuales son )?mis ultimos movimientos$"
+    "^(?:cuales son )?mis ultimos movimientos(?: del mes| de este mes| este mes| en el mes)?$"
    ]
   },
   {
    "herramienta": "presupuesto_categoria",
    "pregunta": "¿Cuánto me queda en alimentación?",
    "patrones": [
-    "^cuanto me queda en (?:(?:el|la|los|las) )?[a-z0-9]{3,}(?: [a-z0-9]+)*$"
+    "^cuanto me queda en (?:(?:el|la|los|las) )?[a-z0-9]{3,}(?: [a-z0-9]+)*$",
+    "^cuanto me queda este mes en (?:(?:el|la|los|las) )?(?:(?:[a-ln-z0-9][a-z0-9]{2,}|m[a-df-z0-9][a-z0-9]+|me[a-rt-z0-9][a-z0-9]*|mes[a-z0-9]+)(?: [a-z0-9]+)*|mes(?: [a-z0-9]+)+)$"
    ]
   }
  ]
