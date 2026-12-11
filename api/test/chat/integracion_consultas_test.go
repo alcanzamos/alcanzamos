@@ -217,7 +217,7 @@ func TestChatConsultasEnLaCuentaDeUnMenor(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := registro.NuevoServicio(pg.NuevoMovimientos(s.pool), reloj).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
-	svc := chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: reg, Pulso: presupuesto.NuevoServicio(pg.NuevoPresupuestos(s.pool), reloj), Reloj: reloj})
+	svc := chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: reg, Pulso: presupuesto.NuevoServicio(pg.NuevoPresupuestos(s.pool), reloj).ConCatalogo(reg), Reloj: reloj})
 	s.ejecutar(`INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, categoria_id) VALUES ($1::uuid,'ingreso',5000000,'2026-11-01','efectivo',$2), ($1::uuid,'gasto',1500000,'2026-11-02','efectivo',$3)`, menor, 21, alimentacion)
 	responder := func(texto string) string {
 		r, err := svc.Responder(context.Background(), menor, texto)

@@ -125,8 +125,20 @@ func (sesionFalsa) SujetoDe(*http.Request) (seguridad.Sujeto, error) {
 	return seguridad.Sujeto{Persona: persona, Verificada: true, Autorizada: true}, nil
 }
 
-// api arma el enrutador real con las rutas del presupuesto, la sesión de una persona autorizada y la hora dada.
+// api arma el enrutador real con las rutas del presupuesto, la sesión de una persona autorizada, la hora dada y, como en
+// producción, el catálogo de las categorías visibles.
 func api(t *testing.T, repo presupuesto.Repositorio, ahora string) http.Handler {
+	t.Helper()
+	return apiConCatalogo(t, repo, ahora, &catalogoFalso{visibles: todasLasVisibles()})
+}
+
+// apiSinCatalogo es api con el servicio sin catálogo de visibles.
+func apiSinCatalogo(t *testing.T, repo presupuesto.Repositorio, ahora string) http.Handler {
+	t.Helper()
+	return apiConCatalogo(t, repo, ahora, nil)
+}
+
+func apiConCatalogo(t *testing.T, repo presupuesto.Repositorio, ahora string, visibles presupuesto.Catalogo) http.Handler {
 	t.Helper()
 	hora, err := time.Parse(time.RFC3339, ahora)
 	if err != nil {
@@ -134,7 +146,11 @@ func api(t *testing.T, repo presupuesto.Repositorio, ahora string) http.Handler 
 	}
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	e := servidor.NuevoEnrutador(sesionFalsa{}, seguridad.NuevoRegistro(log), log).ConURLPublica(urlPublica)
-	presupuesto.NuevoHandler(presupuesto.NuevoServicio(repo, &relojtest.Fijo{T: hora}), log).Registrar(e)
+	servicio := presupuesto.NuevoServicio(repo, &relojtest.Fijo{T: hora})
+	if visibles != nil {
+		servicio = servicio.ConCatalogo(visibles)
+	}
+	presupuesto.NuevoHandler(servicio, log).Registrar(e)
 	h, err := e.Construir()
 	if err != nil {
 		t.Fatal(err)

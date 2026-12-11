@@ -56,9 +56,10 @@ func nuevoServidor(t *testing.T) *servidorDePrueba {
 		t.Fatal(err)
 	}
 	reg := registro.NuevoServicio(pg.NuevoMovimientos(pool), reloj).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
-	pre := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), reloj)
+	pre := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), reloj).ConCatalogo(reg)
 	enr := servidor.NuevoEnrutador(sesion.NuevoResolutor(pg.NuevoSesiones(pool), reloj), seguridad.NuevoRegistro(log), log).ConURLPublica(urlPublica)
 	registro.NuevoHandler(reg, log).Registrar(enr)
+	presupuesto.NuevoHandler(pre, log).Registrar(enr)
 	chat.NuevoHandler(chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: reg, Pulso: pre, Reloj: reloj}), log).Registrar(enr)
 	api, err := enr.Construir()
 	if err != nil {

@@ -103,8 +103,9 @@ type Repositorio interface {
 
 // Servicio son los casos de uso del presupuesto.
 type Servicio struct {
-	repo  Repositorio
-	reloj reloj.Reloj
+	repo     Repositorio
+	reloj    reloj.Reloj
+	catalogo Catalogo // las categorías visibles de la persona (ConCatalogo); el pulso lo necesita para la cuenta de un menor
 }
 
 // NuevoServicio arma el servicio.
