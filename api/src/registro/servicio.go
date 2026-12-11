@@ -53,11 +53,19 @@ const (
 	DescripcionLarga        = "descripcion_larga"
 	PeriodicidadRequerida   = "periodicidad_requerida"
 	PeriodicidadDesconocida = "periodicidad_invalida"
+	ClaveInvalida           = "clave_idempotencia_invalida" // `clave_idempotencia` no es un UUID (tampoco el de ceros)
 )
 
 // ErrSinCuenta lo devuelve el repositorio cuando la persona ya no existe: la cuenta se borró entre la sesión y este
 // pedido. La ruta responde 401, como a cualquier sesión que ya no sirve.
 var ErrSinCuenta = errors.New("la cuenta ya no existe")
+
+// claveNula es el UUID de ceros: no es una clave (nadie lo genera) y se rechaza como una clave mal formada.
+const claveNula = "00000000-0000-0000-0000-000000000000"
+
+// ErrClaveReutilizada lo devuelve el repositorio cuando la misma persona ya guardó esa clave de idempotencia con otro contenido
+// (otro tipo, monto, fecha, categoría, medio, descripción o repetición): la ruta responde 409 y no guarda nada.
+var ErrClaveReutilizada = errors.New("la clave de idempotencia ya se usó con otro contenido")
 
 // ErrCategoriaInvalida lo devuelve el repositorio cuando la categoría no existe, no es del tipo del movimiento o la
 // persona no la ve (la misma regla del catálogo: no apta para un menor, u oculta por ella).
@@ -95,6 +103,8 @@ type Solicitud struct {
 	Repeticion    *struct {
 		Periodicidad string `json:"periodicidad"`
 	} `json:"repeticion"`
+	// ClaveIdempotencia es el `id_borrador` del chat, opcional. Con ella, guardar dos veces el mismo borrador no duplica.
+	ClaveIdempotencia *string `json:"clave_idempotencia"`
 }
 
 // Guardado es lo que el repositorio guarda en una sola transacción.
@@ -108,17 +118,24 @@ type Guardado struct {
 	Descripcion   *string
 	Periodicidad  fechas.Periodicidad // vacía si no se repite; si no, se guarda el recurrente (inicio = Fecha)
 	ConMovimiento bool                // guardar el movimiento de Fecha (con la repetición, enlazado como su fecha confirmada)
+	Clave         string              // clave de idempotencia (UUID en minúscula) que queda en cada fila que se crea; vacía si no viene
 }
 
-// Creados son los ids de lo guardado; vacío lo que no se creó.
-type Creados struct{ MovimientoID, RecurrenteID string }
+// Creados son los ids de lo guardado; vacío lo que no se creó. Con `Repetido`, la clave de idempotencia ya estaba guardada
+// por la misma persona: nada se escribió y los ids son los de lo que ya estaba (no de lo que se pidió ahora).
+type Creados struct {
+	MovimientoID, RecurrenteID string
+	Repetido                   bool
+}
 
 // Repositorio es la persistencia que el servicio necesita (la implementa src/pg).
 type Repositorio interface {
 	// Categorias devuelve las categorías que la persona puede usar y no ocultó, por tipo y id.
 	Categorias(ctx context.Context, persona string) ([]Categoria, error)
 	// Guardar inserta en una transacción lo que dice `g`, con `creado_en = ahora`. ErrCategoriaInvalida si la
-	// categoría no existe, es de otro tipo o la persona no la ve (no apta para un menor, u oculta por ella).
+	// categoría no existe, es de otro tipo o la persona no la ve (no apta para un menor, u oculta por ella). Con `g.Clave`,
+	// la deja en cada fila que crea; si la misma persona ya la guardó (en un movimiento o en una repetición) no escribe nada
+	// y devuelve los ids de lo que ya estaba con `Repetido` (también si otro guardado con la misma clave ganó la carrera).
 	Guardar(ctx context.Context, g Guardado, ahora time.Time) (Creados, error)
 	// Listar devuelve los movimientos de la persona del mes de `mes` (con el filtro de categoría si no es nulo) y los
 	// datos de los filtros de PN-01: `Resumen`, `Meses`, `Categorias` y `Movimientos`, del más reciente al más antiguo.
@@ -178,7 +195,8 @@ func (s *Servicio) Categorias(ctx context.Context, persona string) (Catalogo, er
 // repetición (D-164), de una fecha de hoy o pasada guarda la repetición y el movimiento de esa fecha, enlazado como
 // su fecha confirmada; de una fecha futura guarda solo la repetición y esa fecha queda pendiente (D-091). Las fechas
 // intermedias son historia (E15 5.2): no quedan pendientes. Sin repetición, el movimiento se guarda con su fecha aunque sea
-// futura (RF-057). «Hoy» es el de Colombia.
+// futura (RF-057). «Hoy» es el de Colombia. Con `clave_idempotencia` (el `id_borrador` del chat), guardar dos veces el mismo
+// borrador no duplica: la misma persona con la misma clave recibe lo que ya se guardó (deLoYaGuardado).
 func (s *Servicio) Registrar(ctx context.Context, persona string, sol Solicitud) (Resultado, error) {
 	ahora := s.reloj.Ahora()
 	hoy := fechas.HoyEnColombia(ahora)
@@ -193,6 +211,9 @@ func (s *Servicio) Registrar(ctx context.Context, persona string, sol Solicitud)
 	}
 	if err != nil {
 		return Resultado{}, err
+	}
+	if creados.Repetido {
+		return s.deLoYaGuardado(ctx, persona, creados, hoy)
 	}
 	res := Resultado{Proximas: []string{}, Pendientes: []string{}}
 	if creados.MovimientoID != "" {
@@ -215,6 +236,41 @@ func (s *Servicio) Registrar(ctx context.Context, persona string, sol Solicitud)
 		return Resultado{}, err
 	}
 	res.Pendientes, res.Proximas = enTexto(pendientes), enTexto(proximas)
+	return res, nil
+}
+
+// deLoYaGuardado es la respuesta de un guardado cuya clave de idempotencia ya estaba guardada por la misma persona (el borrador
+// se guardó antes, por un doble toque o un reintento): los ids de lo que ya estaba, con el mismo formato de la respuesta de
+// guardar. El cuerpo de este pedido no se compara con el del primero: la clave identifica el borrador. Si la clave es de una
+// repetición, las próximas fechas y las pendientes se calculan otra vez, con la repetición guardada y con el día de hoy, igual
+// que «Por confirmar»; si la repetición ya no está (la persona la borró), la respuesta no trae fechas.
+func (s *Servicio) deLoYaGuardado(ctx context.Context, persona string, creados Creados, hoy time.Time) (Resultado, error) {
+	res := Resultado{Proximas: []string{}, Pendientes: []string{}}
+	if creados.MovimientoID != "" {
+		res.MovimientoID = &creados.MovimientoID
+	}
+	if creados.RecurrenteID == "" {
+		return res, nil
+	}
+	res.RecurrenteID = &creados.RecurrenteID
+	repeticiones, err := s.repo.Recurrentes(ctx, persona)
+	if err != nil {
+		return Resultado{}, err
+	}
+	for _, r := range repeticiones {
+		if r.ID != creados.RecurrenteID {
+			continue
+		}
+		pendientes, err := fechas.PorConfirmar(r.Periodicidad, r.Inicio, r.Confirmadas, r.Omitidas, r.CreadoEl, hoy, r.DetenidoEn)
+		if err != nil {
+			return Resultado{}, err
+		}
+		proximas, err := fechas.Proximas(r.Periodicidad, r.Inicio, hoy, ProximasQueSeMuestran)
+		if err != nil {
+			return Resultado{}, err
+		}
+		res.Pendientes, res.Proximas = enTexto(pendientes), enTexto(proximas)
+	}
 	return res, nil
 }
 
@@ -308,6 +364,15 @@ func validar(sol Solicitud, hoy time.Time) (Guardado, error) {
 		// del 20 de diciembre en E14-PPN 9). Con repetición y una fecha futura solo se guarda la repetición: esa fecha
 		// queda pendiente hasta que la persona la confirme (D-091, que es solo de los recurrentes).
 		g.ConMovimiento = sol.Repeticion == nil || !fecha.After(hoy)
+	}
+
+	// La clave es el `id_borrador` del chat. Se guarda en minúscula, como un uuid.
+	if sol.ClaveIdempotencia != nil {
+		if clave := strings.ToLower(*sol.ClaveIdempotencia); idDeMovimiento.MatchString(clave) && clave != claveNula {
+			g.Clave = clave
+		} else {
+			campos["clave_idempotencia"] = ClaveInvalida
+		}
 	}
 
 	if len(campos) > 0 {

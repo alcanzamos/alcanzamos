@@ -184,6 +184,13 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"DELETE FROM persona",
 		"UPDATE persona SET etapa = etapa WHERE false",
 		"INSERT INTO sesion SELECT * FROM sesion WHERE false",
+		// La clave de idempotencia del guardado (sin tabla nueva): la aplicación la lee y la escribe en las dos tablas.
+		// El guardado con clave toma un candado consultivo de la transacción (no es de ninguna tabla: lo puede cualquier rol).
+		"SELECT pg_advisory_xact_lock(hashtextextended(gen_random_uuid()::text || '|' || gen_random_uuid()::text, 0))",
+		"SELECT clave_idempotencia FROM movimiento",
+		"SELECT clave_idempotencia FROM movimiento_recurrente",
+		"INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, categoria_id, clave_idempotencia) SELECT persona_id, 'gasto', 1, '2026-12-11', 'efectivo', 1, gen_random_uuid() FROM perfil_adulto WHERE false",
+		"INSERT INTO movimiento_recurrente (persona_id, tipo, categoria_id, periodicidad, monto_habitual, medio, inicio, clave_idempotencia) SELECT persona_id, 'gasto', 1, 'mensual', 1, 'efectivo', '2027-01-05', gen_random_uuid() FROM perfil_adulto WHERE false",
 	} {
 		if codigo := intentar(t, pool, rol, permitida); codigo != "" {
 			t.Errorf("%q debía poder: SQLSTATE %s", permitida, codigo)
@@ -210,6 +217,11 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"UPDATE moneda SET nombre = nombre",
 		"DELETE FROM moneda",
 		"TRUNCATE moneda",
+		// La restricción única por persona de la clave de idempotencia es de las migraciones: la aplicación no la quita ni le
+		// agrega índices (si pudiera, el guardado repetido dejaría de ser idempotente).
+		"ALTER TABLE movimiento DROP CONSTRAINT uq_movimiento_persona_clave_idempotencia",
+		"ALTER TABLE movimiento_recurrente DROP CONSTRAINT uq_movimiento_recurrente_persona_clave_idempotencia",
+		"CREATE INDEX intrusa ON movimiento (clave_idempotencia)",
 	} {
 		// CREATE TEMP TABLE lo permite PostgreSQL a todo el que se conecta (TEMPORARY sobre la base es de PUBLIC): se documenta, no se prueba.
 		if strings.HasPrefix(prohibida, "CREATE TEMP") {

@@ -25,7 +25,8 @@ import (
 // sinLeerOcultas es el repositorio de producción (pg.Movimientos) con un solo cambio: Guardar no lee las categorías
 // ocultas de la persona. Es una copia de pg.Movimientos.Guardar sin la cláusula `NOT EXISTS (… ocultamiento_categoria …)`
 // de su regla `visible`; todo lo demás (la transacción, la revisión de la categoría, los dos INSERT y el commit) es igual.
-// Los errores de los INSERT no se traducen como en errorDeGuardar: la medición no pasa por ellos. Si Guardar cambia en
+// Los errores de los INSERT no se traducen como en errorDeGuardar: la medición no pasa por ellos. La medición no usa la clave
+// de idempotencia: los INSERT llevan `clave_idempotencia` nula (que no choca) y no hay búsqueda previa. Si Guardar cambia en
 // src/pg/movimientos.go, esta copia tiene que cambiar con él: la prueba comprueba que las dos versiones guardan lo mismo.
 type sinLeerOcultas struct {
 	*pg.Movimientos
@@ -53,8 +54,8 @@ func (s sinLeerOcultas) Guardar(ctx context.Context, g registro.Guardado, ahora 
 	var recurrente *string
 	if g.Periodicidad != "" {
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO movimiento_recurrente (persona_id, tipo, categoria_id, periodicidad, monto_habitual, medio, inicio, creado_en)
-			 VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8) RETURNING id::text`,
+			`INSERT INTO movimiento_recurrente (persona_id, tipo, categoria_id, periodicidad, monto_habitual, medio, inicio, creado_en, clave_idempotencia)
+			 VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, NULL) ON CONFLICT (persona_id, clave_idempotencia) DO NOTHING RETURNING id::text`,
 			g.Persona, g.Tipo, g.CategoriaID, string(g.Periodicidad), g.Monto, g.Medio, g.Fecha, ahora).Scan(&creados.RecurrenteID); err != nil {
 			return registro.Creados{}, err
 		}
@@ -66,8 +67,8 @@ func (s sinLeerOcultas) Guardar(ctx context.Context, g registro.Guardado, ahora 
 			programada = &g.Fecha
 		}
 		if err := tx.QueryRow(ctx,
-			`INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, descripcion, categoria_id, recurrente_id, fecha_programada, creado_en)
-			 VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::uuid, $9, $10) RETURNING id::text`,
+			`INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, descripcion, categoria_id, recurrente_id, fecha_programada, creado_en, clave_idempotencia)
+			 VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::uuid, $9, $10, NULL) ON CONFLICT (persona_id, clave_idempotencia) DO NOTHING RETURNING id::text`,
 			g.Persona, g.Tipo, g.Monto, g.Fecha, g.Medio, g.Descripcion, g.CategoriaID, recurrente, programada, ahora).Scan(&creados.MovimientoID); err != nil {
 			return registro.Creados{}, err
 		}
