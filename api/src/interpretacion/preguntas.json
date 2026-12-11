@@ -1,0 +1,15 @@
+{
+ "version": "P-1.0",
+ "descripcion": "Preguntas guionadas del chat de Inicio: una lista cerrada de frases, cada una con la herramienta que la responde. Es propio del chat y no parte de reglas.json (D-1.0, congelado). Se carga con el mismo cargador de patrones que las reglas: macros <<NOMBRE>> de «definiciones», subconjunto portable y RE2.",
+ "normalizacion": "El texto de la persona se pasa a minúsculas, se le quitan las tildes y los signos y se deja un solo espacio entre palabras antes de compararlo. Los patrones se leen sobre ese texto, van anclados (^…$) y solo usan letras minúsculas sin tilde, dígitos y espacios: una pregunta que no coincide con ninguna no se adivina.",
+ "definiciones": {},
+ "preguntas": [
+  {
+   "herramienta": "cuanto_queda",
+   "pregunta": "¿Cuánto me queda este mes?",
+   "patrones": [
+    "^cuanto me queda(?: este mes| en el mes)?$"
+   ]
+  }
+ ]
+}

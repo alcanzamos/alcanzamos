@@ -17,10 +17,7 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/reloj"
 )
 
-const (
-	preguntaQueda    = "¿Cuánto me queda este mes?"
-	medioDelBorrador = "efectivo"
-)
+const medioDelBorrador = "efectivo"
 
 // Registrador es la herramienta «registrar»: la interpretación de texto del registro (`registro.Servicio`).
 type Registrador interface {
@@ -153,9 +150,9 @@ func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respue
 		}
 		return simple(BloqueTexto, "¿Quisiste decir $"+i.Lecturas.ConPuntoDeMiles+" o $"+i.Lecturas.ConComaDecimal+"?"), nil
 	case registro.ResultadoRecomendacion:
-		return simple(BloqueNoSabemos, "No damos consejos de inversión. Lo que sí podemos mostrarte es cuánto te queda este mes.", preguntaQueda), nil
+		return simple(BloqueNoSabemos, "No damos consejos de inversión. Lo que sí podemos mostrarte es cuánto te queda este mes.", pregunta(HerramientaCuantoQueda)), nil
 	case registro.ResultadoPregunta:
-		return simple(BloqueNoSabemos, "Todavía no podemos responder eso. Lo que sí podemos mostrarte es cuánto te queda este mes o en qué se fue tu plata.", preguntaQueda), nil
+		return simple(BloqueNoSabemos, "Todavía no podemos responder eso. Lo que sí podemos mostrarte es cuánto te queda este mes o en qué se fue tu plata.", pregunta(HerramientaCuantoQueda)), nil
 	case registro.ResultadoTiempoAgotado:
 		return simple(BloqueError, "No pudimos responder ahora. Lo que escribiste sigue ahí."), nil
 	}
@@ -163,7 +160,7 @@ func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respue
 }
 
 func noEntendimos() Respuesta {
-	return simple(BloqueNoEntendimos, `No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como "almuerzo 22 mil hoy".`, preguntaQueda)
+	return simple(BloqueNoEntendimos, `No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como "almuerzo 22 mil hoy".`, pregunta(HerramientaCuantoQueda))
 }
 
 // borrador es `confirmacion`. Sin categoría el texto dice qué falta y el borrador solo ofrece «Corregir» (4.1.2.5).
