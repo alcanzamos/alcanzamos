@@ -17,7 +17,9 @@ const (
 // Pulso es la respuesta de `GET /api/v1/pulso`, la tarjeta «Tu plata este mes» (E14-PPN 4.1.2.2, D-228). Los montos van en
 // centavos exactos (D-082) y nunca son negativos (RNF-017): `faltan_centavos` y `quedan_centavos` no son ambos mayores que
 // cero, y `estado` dice cuál de los dos es la cifra. `con_presupuesto` dice si hay algún presupuesto propio en el mes, para
-// elegir el detalle «Contamos lo que entró, lo que gastaste y lo que falta de tu presupuesto.» o el de sin presupuesto.
+// elegir el detalle «Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.»
+// o el de sin presupuesto, «Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.», que es también el de la
+// cuenta de un menor (E14-PPN 4.1.2.2).
 type Pulso struct {
 	Periodo        string   `json:"periodo"` // el mes de hoy en Colombia, AAAA-MM
 	Ingresos       *big.Int `json:"ingresos_centavos"`

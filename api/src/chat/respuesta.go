@@ -19,6 +19,8 @@ const (
 const (
 	BloqueTexto         = "texto"
 	BloqueCifra         = "cifra"
+	BloqueDesglose      = "desglose"
+	BloqueLista         = "lista"
 	BloqueConfirmacion  = "confirmacion"
 	BloqueNoSabemos     = "no-sabemos"
 	BloqueNoEntendimos  = "no-entendimos"
@@ -26,6 +28,7 @@ const (
 	tonoNeutro          = "neutro"
 	tonoAtencion        = "atencion"
 	pantallaPresupuesto = "presupuesto"
+	pantallaMovimientos = "movimientos"
 	pantallaFaltante    = "aviso-de-faltante" // el aviso de 4.2
 )
 
@@ -62,7 +65,42 @@ type BloqueDeCifra struct {
 	Titulo        string   `json:"titulo"`
 	MontoCentavos *big.Int `json:"monto_centavos"`
 	Tono          string   `json:"tono"`
-	Detalle       string   `json:"detalle"`
+	Detalle       string   `json:"detalle,omitempty"`
+	Barra         *Barra   `json:"barra,omitempty"`
+}
+
+// Barra es la barra de lo gastado contra lo presupuestado de una categoría, en centavos.
+type Barra struct {
+	GastadoCentavos       *big.Int `json:"gastado_centavos"`
+	PresupuestadoCentavos *big.Int `json:"presupuestado_centavos"`
+}
+
+// BloqueDeDesglose es en qué se fue la plata: el total y hasta tres categorías más «Otras». Sin íconos, como Movimientos.
+type BloqueDeDesglose struct {
+	Tipo          string           `json:"tipo"`
+	TotalCentavos *big.Int         `json:"total_centavos"`
+	Filas         []FilaDeDesglose `json:"filas"`
+}
+
+// FilaDeDesglose es una categoría y lo que se gastó en ella; la barra de cada fila la dibuja la app con monto y total.
+type FilaDeDesglose struct {
+	Categoria     string   `json:"categoria"`
+	MontoCentavos *big.Int `json:"monto_centavos"`
+}
+
+// BloqueDeLista son los movimientos más recientes del mes, hasta cinco y sin aportes.
+type BloqueDeLista struct {
+	Tipo  string        `json:"tipo"`
+	Filas []FilaDeLista `json:"filas"`
+}
+
+// FilaDeLista es un movimiento: su categoría, el tipo, la fecha (AAAA-MM-DD y en palabras) y el monto en centavos.
+type FilaDeLista struct {
+	Categoria       string `json:"categoria"`
+	Tipo            string `json:"tipo"`
+	Fecha           string `json:"fecha"`
+	FechaEnPalabras string `json:"fecha_en_palabras"`
+	MontoCentavos   int64  `json:"monto_centavos"`
 }
 
 // BloqueDeConfirmacion es el borrador y su identificador. El borrador vive en el cliente; `id_borrador` no se guarda en el

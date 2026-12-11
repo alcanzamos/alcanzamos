@@ -158,8 +158,10 @@ func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 		{"cuanto me queda en el mes", queda, "cifra"},
 		{"¿Debería invertir en bitcoin?", inversion, "no-sabemos"},
 		{"¿Cuánto me queda este mes de plata?", fuera, "no-sabemos"}, // una pregunta fuera de la lista cerrada no se adivina
-		{"¿Cuánto me queda en alimentación?", fuera, "no-sabemos"},
-		{"¿En qué se me fue la plata?", fuera, "no-sabemos"},
+		{"¿Cuánto me queda en alimentación?", "No tienes presupuesto en Alimentación. Este mes llevas $0.", "texto"},
+		{"¿Cuánto me queda en vacaciones?", fuera, "no-sabemos"}, // una categoría que la persona no ve no se adivina
+		{"¿En qué se me fue la plata?", sinGastos, "texto"},
+		{"¿Cuáles son mis últimos movimientos?", vacioDelMes, "texto"},
 		{"hola", noEntendimos, "no-entendimos"},
 		{"asdf", noEntendimos, "no-entendimos"},
 	}
@@ -177,4 +179,32 @@ func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 			t.Errorf("%q: %d %s; se esperaba %q en un bloque %s", k.texto, r.Codigo, r.Cuerpo, k.quiere, k.bloque)
 		}
 	}
+}
+
+// nuevoMenor crea una persona menor por SQL (las cuentas de menores llegan después): la base exige el perfil y el nacimiento en la
+// misma transacción.
+func nuevoMenor(t *testing.T, s *servidorDePrueba) string {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	var menor string
+	if err := tx.QueryRow(ctx, `INSERT INTO persona (nombre, etapa) VALUES ('Mateo', 'menor') RETURNING id::text`).Scan(&menor); err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		`INSERT INTO perfil_menor (persona_id, nombre_de_usuario) VALUES ($1::uuid, 'mateo.prueba')`,
+		`INSERT INTO nacimiento_menor (persona_id, valor_cifrado, version_clave) VALUES ($1::uuid, decode(repeat('ab', 38), 'hex'), 1)`,
+	} {
+		if _, err := tx.Exec(ctx, sql, menor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return menor
 }

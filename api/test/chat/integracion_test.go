@@ -197,7 +197,7 @@ func TestChatCuantoMeQuedaUsaSoloLosDatosDeLaPersona(t *testing.T) {
 
 		r := laura.mensaje("¿Cuánto me queda este mes?")
 		const quiere = `{"texto":"Este mes te quedan $350.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":35000000,"tono":"neutro",` +
-			`"detalle":"Contamos lo que entró y lo que gastaste."},"origen":"Con tus movimientos al 2 de noviembre",` +
+			`"detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."},"origen":"Con tus movimientos al 2 de noviembre",` +
 			`"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`
 		if r.Codigo != 200 || r.Cache != "no-store" || r.Cuerpo != quiere {
 			t.Errorf("laura: %d %q\n%s\nse esperaba\n%s", r.Codigo, r.Cache, r.Cuerpo, quiere)
