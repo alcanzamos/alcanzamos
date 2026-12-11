@@ -166,7 +166,7 @@ describe("PN-08 · Ingresos del periodo de varias fuentes (E14-PPA 4.3)", () => 
         .getAllByRole("link")
         .filter(sinFilaDeCuenta)
         .map((e) => e.textContent),
-    ).toEqual(["Registrar", "Movimientos", "Presupuesto", "Perfil"]);
+    ).toEqual(["Registrar", "Inicio", "Movimientos", "Presupuesto", "Perfil"]);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
     );

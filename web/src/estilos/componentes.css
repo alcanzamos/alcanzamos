@@ -1494,3 +1494,98 @@
   padding: 0;
   list-style: none;
 }
+
+/* Inicio (E14-PPN 4.1 y 4.1.2.1): una columna en el contenedor de 960 (560 × 12/7, como el formulario de la web), centrada
+   en el área de contenido: el pulso, «Por confirmar» y «Lo que has gastado este mes». El pulso lleva su cifra en Monto ·
+   Grande: con faltante, en Atención y con su ícono (nunca rojo ni signo menos, RNF-017); con saldo, en Neutro. */
+.inicio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-4);
+  width: 100%;
+  max-width: calc(var(--tamano-columna-contenido) * 12 / 7);
+  margin: 0 auto;
+}
+
+.pulso__cifra {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.pulso__cifra--atencion,
+.pulso__cifra--atencion .icono {
+  color: var(--color-estado-atencion-texto);
+}
+
+/* La barra apilada por categoría: las franjas miden lo que gastó cada categoría (el `flex-grow` lo pone el componente),
+   el color va por su lugar (tokens `color.grafico.franja-*`) y las separa una línea blanca de 2 px. La leyenda con el nombre
+   completo y el monto de cada franja se ve desde 600 px; en celular la barra va sola, decorativa, con el total en texto. */
+.gasto {
+  gap: var(--espacio-4);
+}
+
+.gasto__barra {
+  display: flex;
+  height: var(--espacio-6);
+  overflow: hidden;
+  border-radius: var(--radio-pequeno);
+}
+
+.gasto__franja {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.gasto__barra .gasto__franja + .gasto__franja {
+  border-left: var(--ancho-borde-grueso) solid var(--color-grafico-separador);
+}
+
+.gasto__franja--franja-1 {
+  background: var(--color-grafico-franja-1);
+}
+
+.gasto__franja--franja-2 {
+  background: var(--color-grafico-franja-2);
+}
+
+.gasto__franja--franja-3 {
+  background: var(--color-grafico-franja-3);
+}
+
+.gasto__franja--franja-otras {
+  background: var(--color-grafico-franja-otras);
+}
+
+.gasto__leyenda {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 600px) {
+  .gasto__leyenda {
+    display: grid;
+    gap: var(--espacio-3);
+  }
+}
+
+.gasto__fila {
+  display: grid;
+  grid-template-columns: var(--espacio-4) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--espacio-3);
+}
+
+.gasto__muestra {
+  width: var(--espacio-4);
+  height: var(--espacio-4);
+  margin-top: var(--espacio-1);
+  border-radius: var(--radio-pequeno);
+}
+
+.gasto__nombre {
+  overflow-wrap: anywhere;
+}

@@ -433,14 +433,12 @@ describe("PN-64 · Autorización de datos", () => {
     });
 
     // SC-E21-25 3.8, criterio 2: la versión es la del catálogo y se mandan las tres necesarias.
-    it("con las dos casillas manda las tres necesarias y la versión, sin accesorias, y va a PN-71", async () => {
+    it("con las dos casillas manda las tres necesarias y la versión, sin accesorias, y va a Inicio", async () => {
       const pedidos = api();
       await cargada();
       marcarLasNecesarias();
       tocar("Autorizar y continuar");
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(pedidos[1]).toEqual({
         metodo: "POST",
         ruta: "/api/v1/autorizaciones",
@@ -506,9 +504,7 @@ describe("PN-64 · Autorización de datos", () => {
       tocar("Autorizar y continuar");
       await waitFor(() => expect(pedidos).toHaveLength(2));
       soltar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(pedidos).toHaveLength(2);
     });
   });
@@ -581,9 +577,7 @@ describe("PN-64 · Autorización de datos", () => {
       // Lo marcado se conserva y la persona reintenta con la versión nueva.
       expect(screen.getByRole("checkbox", { name: AVISOS })).toBeChecked();
       tocar("Autorizar y continuar");
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(pedidos[3]?.cuerpo).toMatchObject({ version: "1.3" });
     });
 
@@ -676,13 +670,11 @@ describe("PN-64 · Autorización de datos", () => {
       expect(window.history.state).toEqual({ llegada: "sesion_cerrada" });
     });
 
-    it("403 ya_autorizada (otra pestaña autorizó): la cuenta sigue y va a PN-71", async () => {
+    it("403 ya_autorizada (otra pestaña autorizó): la cuenta sigue y va a Inicio", async () => {
       api(() => json(403, { error: "ya_autorizada" }));
       await cargada();
       tocar("No autorizo");
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
     });
   });
 
@@ -893,14 +885,12 @@ describe("PN-64 · Autorización de datos", () => {
       expect(window.location.pathname).toBe("/");
     });
 
-    it("al aceptar manda solo transmision_a_encargados con la versión del catálogo y llega a Inicio (PN-71)", async () => {
+    it("al aceptar manda solo transmision_a_encargados con la versión del catálogo y llega a Inicio", async () => {
       const pedidos = apiLimitada();
       await cargadaLimitada();
       marcar(TRANSMISION);
       tocar("Autorizar y continuar");
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(pedidos).toEqual([
         { metodo: "GET", ruta: "/api/v1/autorizaciones", cuerpo: undefined },
         {
@@ -1016,14 +1006,12 @@ describe("PN-64 · Autorización de datos", () => {
       expect(pedidos).toHaveLength(1);
     });
 
-    it("al aceptar manda las tres necesarias, ninguna opcional, con la versión 1.2, y llega a Inicio (PN-71)", async () => {
+    it("al aceptar manda las tres necesarias, ninguna opcional, con la versión 1.2, y llega a Inicio", async () => {
       const pedidos = apiDeLaVersionNueva();
       await cargadaConLaVersionNueva();
       marcarLasNecesarias();
       tocar("Autorizar y continuar");
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/cuenta/seguridad"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(pedidos).toEqual([
         { metodo: "GET", ruta: "/api/v1/autorizaciones", cuerpo: undefined },
         {

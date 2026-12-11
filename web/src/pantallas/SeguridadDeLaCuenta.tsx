@@ -19,7 +19,7 @@ type Estado =
   | { fase: "listo"; ingreso: string | null };
 
 // PN-71 · Seguridad de la cuenta: el ingreso anterior, nunca el de ahora (E14-PCP 4.14, RF-062).
-// Es la pantalla de inicio provisional de quien entra con autorización, hasta que haya un Inicio. «Movimientos» es su
+// Ya no es la pantalla de inicio de quien entra: lo es Inicio. «Movimientos» es su
 // entrada a PN-01 (E14-SDD 5.9), que ya trae «Registrar» (D-164): aquí no hay botón para registrar. «Presupuesto» es la
 // entrada provisional a PN-06, justo después (E14-SDD v2.4), hasta que llegue la navegación (ítem 290).
 // «Cerrar sesión» y «Borrar mi cuenta» (filas 7 y 8 de PN-66, que todavía no existe) viven aquí hasta que haya un

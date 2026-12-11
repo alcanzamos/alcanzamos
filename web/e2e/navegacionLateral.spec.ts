@@ -4,8 +4,8 @@ import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 
 // Bug 233 (USA-008): las pantallas web con sesión llevan la Navegación lateral web de E14-SDD 5.13, con
 // «Registrar» como acción principal arriba de los destinos (E14-MCO 4.2, punto 5). Desde 1200 px; de 600 a 1199 es
-// el riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts y barraLateral.spec.ts). Solo los destinos que ya existen: hoy, Movimientos y Presupuesto (nota del 2026-11-10
-// de E14-SDD 5.13, versión 2.4).
+// el riel y por debajo, la barra inferior (navegacionPorTamano.spec.ts y barraLateral.spec.ts). Solo los destinos que ya existen: hoy, Inicio, Movimientos y Presupuesto (nota del
+// 2026-11-10 de E14-SDD 5.13, versión 2.4); Metas llega con su pantalla.
 const barra = (page: Page) => page.locator("nav.navegacion-lateral");
 const enlace = (page: Page, nombre: string) =>
   barra(page).getByRole("link", { name: nombre, exact: true });
@@ -50,6 +50,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       // «Registrar» primero; luego solo los destinos construidos.
       await expect(barra(page).getByRole("link")).toHaveText([
         "Registrar",
+        "Inicio",
         "Movimientos",
         "Presupuesto",
         "Lucía Gómez lucia@ejemplo.co",
@@ -61,6 +62,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       await expect(enlace(page, "Registrar")).toHaveClass(
         new RegExp(`\\bboton--${registrar}\\b`),
       );
+      await expect(enlace(page, "Inicio")).toHaveAttribute("href", "/inicio");
       await expect(enlace(page, "Movimientos")).toHaveAttribute(
         "href",
         "/movimientos",
@@ -93,6 +95,8 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
         "outline-style",
         "solid",
       );
+      await page.keyboard.press("Tab");
+      await expect(enlace(page, "Inicio")).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(enlace(page, "Movimientos")).toBeFocused();
       await page.keyboard.press("Tab");
