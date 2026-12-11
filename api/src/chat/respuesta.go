@@ -65,7 +65,7 @@ type BloqueDeCifra struct {
 	Titulo        string   `json:"titulo"`
 	MontoCentavos *big.Int `json:"monto_centavos"`
 	Tono          string   `json:"tono"`
-	Detalle       string   `json:"detalle"`
+	Detalle       string   `json:"detalle,omitempty"`
 	Barra         *Barra   `json:"barra,omitempty"`
 }
 

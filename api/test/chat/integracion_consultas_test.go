@@ -151,14 +151,14 @@ func TestChatConsultasHogarCompartido(t *testing.T) {
 func TestChatConsultasDeUnMesVacio(t *testing.T) {
 	s := nuevoServidor(t)
 	c := s.nuevaPersona("laura@ejemplo.test", true, true)
-	for _, p := range []string{preguntaGasto, preguntaUltimos} {
-		if x, r := c.preguntar(p); x.Texto != vacioDelMes || string(x.Bloque) != `{"tipo":"texto"}` || x.Origen != nil || x.Accion != nil || strings.Contains(r.Cuerpo, "no-sabemos") {
+	for p, quiere := range map[string]string{preguntaGasto: sinGastos, preguntaUltimos: vacioDelMes} {
+		if x, r := c.preguntar(p); x.Texto != quiere || string(x.Bloque) != `{"tipo":"texto"}` || x.Origen != nil || x.Accion != nil || strings.Contains(r.Cuerpo, "no-sabemos") {
 			t.Errorf("%q: %s", p, r.Cuerpo)
 		}
 	}
 	// Solo del mes pasado: también está vacío.
 	c.guardar(registro.Gasto, 5000, "2026-10-31", alimentacion)
-	if x, _ := c.preguntar(preguntaGasto); x.Texto != vacioDelMes {
+	if x, _ := c.preguntar(preguntaGasto); x.Texto != sinGastos {
 		t.Errorf("mes pasado: %s", x.Texto)
 	}
 }

@@ -17,6 +17,7 @@ const (
 	filasDelDesglose = 3 // las categorías de mayor gasto; el resto va junto en «Otras»
 	filasDeLaLista   = 5
 	nombreDeOtras    = "Otras"
+	sinGastos        = "Este mes todavía no registras gastos."
 	vacioDelMes      = "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes."
 )
 
@@ -59,8 +60,8 @@ func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, err
 			otras.Add(otras, c.Gastado)
 		}
 	}
-	if total.Sign() == 0 {
-		return sinMovimientos(), nil
+	if total.Sign() == 0 { // con o sin ingresos: lo que falta son los gastos
+		return simple(BloqueTexto, sinGastos, pregunta(HerramientaCuantoQueda)), nil
 	}
 	if otras.Sign() > 0 {
 		filas = append(filas, FilaDeDesglose{Categoria: nombreDeOtras, MontoCentavos: otras})

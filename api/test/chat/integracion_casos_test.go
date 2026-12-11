@@ -160,7 +160,7 @@ func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 		{"¿Cuánto me queda este mes de plata?", fuera, "no-sabemos"}, // una pregunta fuera de la lista cerrada no se adivina
 		{"¿Cuánto me queda en alimentación?", "No tienes presupuesto en Alimentación. Este mes llevas $0.", "texto"},
 		{"¿Cuánto me queda en vacaciones?", fuera, "no-sabemos"}, // una categoría que la persona no ve no se adivina
-		{"¿En qué se me fue la plata?", vacioDelMes, "texto"},
+		{"¿En qué se me fue la plata?", sinGastos, "texto"},
 		{"¿Cuáles son mis últimos movimientos?", vacioDelMes, "texto"},
 		{"hola", noEntendimos, "no-entendimos"},
 		{"asdf", noEntendimos, "no-entendimos"},

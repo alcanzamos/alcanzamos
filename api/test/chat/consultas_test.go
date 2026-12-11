@@ -22,6 +22,7 @@ const (
 	preguntaGasto      = "¿En qué se me fue la plata?"
 	preguntaUltimos    = "¿Cuáles son mis últimos movimientos?"
 	preguntaCategoria  = "¿Cuánto me queda en alimentación?"
+	sinGastos          = "Este mes todavía no registras gastos."
 	vacioDelMes        = "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes."
 	origenDelDos       = `"origen":"Con tus movimientos al 2 de noviembre"`
 	verMovimientos     = `"accion":{"texto":"Ver en Movimientos","destino":{"pantalla":"movimientos","periodo":"2026-11"}}`
@@ -121,10 +122,10 @@ func TestDesgloseEmpateConservaElOrdenDelPresupuesto(t *testing.T) {
 	}
 }
 
-// Un mes sin gastos: el texto aprobado del estado vacío, sin cifras ni bloque de desglose.
+// Un mes sin gastos: el texto propio del desglose, sin cifras ni bloque de desglose.
 func TestDesgloseDeUnMesSinGastos(t *testing.T) {
 	igual(t, responder(t, bancoConMes(true, cat(1, "Alimentación", 0)), preguntaGasto),
-		`{"texto":"`+vacioDelMes+`","bloque":{"tipo":"texto"},"origen":null,"sugerencias":["¿Cuánto me queda este mes?"]}`)
+		`{"texto":"`+sinGastos+`","bloque":{"tipo":"texto"},"origen":null,"sugerencias":["¿Cuánto me queda este mes?"]}`)
 }
 
 // Un ingreso no es un gasto: solo cuentan las categorías de gasto.
@@ -175,11 +176,11 @@ func TestUltimosMovimientosVacioYCategoriaSinCatalogo(t *testing.T) {
 func TestPresupuestoDeUnaCategoria(t *testing.T) {
 	casos := []struct{ nombre, texto, quiere string }{
 		{"quedan, con barra", "¿Cuánto me queda en alimentación?",
-			`{"texto":"En Alimentación te quedan $180.000 de $300.000.","bloque":{"tipo":"cifra","titulo":"Alimentación","monto_centavos":18000000,"tono":"neutro","detalle":"",` +
+			`{"texto":"En Alimentación te quedan $180.000 de $300.000.","bloque":{"tipo":"cifra","titulo":"Alimentación","monto_centavos":18000000,"tono":"neutro",` +
 				`"barra":{"gastado_centavos":12000000,"presupuestado_centavos":30000000}},` + origenDelDos + `,` + verPresupuesto + `,` + sugerenciasDeCifra + `}`},
 		{"el artículo y las tildes no importan", "cuanto me queda en la alimentacion", `"texto":"En Alimentación te quedan $180.000 de $300.000."`},
 		{"usó todo: quedan $0", "cuanto me queda en transporte",
-			`{"texto":"En Transporte te quedan $0 de $30.000.","bloque":{"tipo":"cifra","titulo":"Transporte","monto_centavos":0,"tono":"neutro","detalle":"",` +
+			`{"texto":"En Transporte te quedan $0 de $30.000.","bloque":{"tipo":"cifra","titulo":"Transporte","monto_centavos":0,"tono":"neutro",` +
 				`"barra":{"gastado_centavos":3000000,"presupuestado_centavos":3000000}},` + origenDelDos + `,` + verPresupuesto + `,` + sugerenciasDeCifra + `}`},
 		{"superado: sin signo menos", "cuanto me queda en el hogar y mantenimiento",
 			`"texto":"En Hogar y mantenimiento llevas $45.000, más que los $30.000 que presupuestaste.","bloque":{"tipo":"cifra","titulo":"Hogar y mantenimiento","monto_centavos":4500000,"tono":"neutro"`},
@@ -200,6 +201,18 @@ func TestPresupuestoDeUnaCategoria(t *testing.T) {
 				t.Errorf("lecturas %d; interpretación %d; pulso %d", b.pulso.lecturas, b.reg.llamadas, b.pulso.llamadas)
 			}
 		})
+	}
+}
+
+// Sin detalle que decir, el campo no se manda (ni vacío): la cifra de una categoría no lo lleva y la del pulso sí.
+func TestLaCifraDeUnaCategoriaNoMandaDetalleVacio(t *testing.T) {
+	b := bancoConMes(true, cat(1, "Alimentación", 1000, 5000))
+	if r := responder(t, b, preguntaCategoria); strings.Contains(r, "detalle") || !strings.Contains(r, `"tipo":"cifra"`) {
+		t.Errorf("categoría: %s", r)
+	}
+	b.pulso.p = pulso("quedan", 100, false, true)
+	if r := responder(t, b, preguntaQueda); !strings.Contains(r, `"detalle":"Cuenta lo que entró`) {
+		t.Errorf("pulso: %s", r)
 	}
 }
 
