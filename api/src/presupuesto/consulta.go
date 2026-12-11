@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 	"slices"
+	"time"
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -39,6 +40,12 @@ func (s *Servicio) DelMes(ctx context.Context, persona string) (DelMes, error) {
 	if err != nil {
 		return DelMes{}, err
 	}
+	return delMesDe(d, mes), nil
+}
+
+// delMesDe arma el mes con lo que ya se leyó, sin otra consulta: lo usan DelMes y Pulso, así que las dos ven las mismas categorías
+// en el mismo orden.
+func delMesDe(d DatosDelPresupuesto, mes time.Time) DelMes {
 	presupuestos := map[int]*big.Int{}
 	for _, p := range d.Presupuestos {
 		if d.Adulta {
@@ -60,5 +67,5 @@ func (s *Servicio) DelMes(ctx context.Context, persona string) (DelMes, error) {
 		}
 		return a.ID - b.ID
 	})
-	return m, nil
+	return m
 }

@@ -15,11 +15,9 @@ import (
 )
 
 const (
-	filasDelDesglose = 3 // las categorías de mayor gasto; el resto va junto en «Otras»
-	filasDeLaLista   = 5
-	nombreDeOtras    = "Otras"
-	sinGastos        = "Este mes todavía no registras gastos."
-	vacioDelMes      = "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes."
+	filasDeLaLista = 5
+	sinGastos      = "Este mes todavía no registras gastos."
+	vacioDelMes    = "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes."
 )
 
 // origenDe es «Con tus movimientos al {día} de {mes}», el origen de toda cifra.
@@ -42,10 +40,8 @@ func sinMovimientos() Respuesta {
 	return simple(BloqueTexto, vacioDelMes, pregunta(HerramientaCuantoQueda))
 }
 
-// delMes es el mes de la persona sin las categorías que no puede ver (RN-011): en la cuenta de un menor, las que no son aptas para
-// su edad («Bebidas alcohólicas y tabaco») quedan ocultas siempre y no se nombran ni se suman. `DelMes` trae todo el catálogo y no
-// sabe de edades; lo que el registro le muestra al menor son las aptas que no ocultó, así que una categoría fuera de esa lista
-// se descarta salvo la que el propio menor ocultó y tiene gasto (no puede ser una no apta: no admite movimientos).
+// delMes es el mes de la persona sin las categorías que no puede ver (RN-011): en la cuenta de un menor, las que el registro no le
+// muestra (`presupuesto.DelMes.SoloVisibles`, la misma regla del pulso). `DelMes` trae todo el catálogo y no sabe de edades.
 func (s *Servicio) delMes(ctx context.Context, persona string) (presupuesto.DelMes, error) {
 	m, err := s.d.Pulso.DelMes(ctx, persona)
 	if err != nil || m.Adulta {
@@ -55,49 +51,29 @@ func (s *Servicio) delMes(ctx context.Context, persona string) (presupuesto.DelM
 	if err != nil {
 		return presupuesto.DelMes{}, err
 	}
-	visibles := map[int]bool{}
-	for _, c := range append(catalogo.Gasto, catalogo.Ingreso...) {
-		visibles[c.ID] = true
-	}
-	aptas := make([]presupuesto.CategoriaDelMes, 0, len(m.Categorias))
-	for _, c := range m.Categorias {
-		if visibles[c.ID] || (c.Oculta && c.Gastado != nil && c.Gastado.Sign() > 0) {
-			aptas = append(aptas, c)
-		}
-	}
-	m.Categorias = aptas
-	return m, nil
+	return m.SoloVisibles(catalogo), nil
 }
 
-// desglose es `desglose`: lo gastado del mes por categoría, sin aportes, con las tres de mayor gasto y «Otras» (4.1.2.6). Con
-// empate manda el orden del presupuesto (nombre y id), así que la respuesta es siempre la misma.
+// desglose es `desglose`: lo gastado del mes por categoría, sin aportes, con las tres de mayor gasto y «Otras» (4.1.2.6). La
+// selección es `presupuesto.DelMes.Desglose`, la misma de las categorías del pulso; con empate manda el orden del presupuesto
+// (nombre y id), así que la respuesta es siempre la misma.
 func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, error) {
 	m, err := s.delMes(ctx, persona)
 	if err != nil {
 		return Respuesta{}, err
 	}
-	total, otras, filas := new(big.Int), new(big.Int), []FilaDeDesglose{}
-	for _, c := range m.Categorias {
-		if c.Tipo != registro.Gasto || c.Gastado == nil || c.Gastado.Sign() <= 0 {
-			continue
-		}
-		total.Add(total, c.Gastado)
-		if len(filas) < filasDelDesglose {
-			filas = append(filas, FilaDeDesglose{Categoria: c.Nombre, MontoCentavos: c.Gastado})
-		} else {
-			otras.Add(otras, c.Gastado)
-		}
-	}
-	if total.Sign() == 0 { // con o sin ingresos: lo que falta son los gastos
+	d := m.Desglose()
+	if d.Total.Sign() == 0 { // con o sin ingresos: lo que falta son los gastos
 		return simple(BloqueTexto, sinGastos, pregunta(HerramientaCuantoQueda)), nil
 	}
-	if otras.Sign() > 0 {
-		filas = append(filas, FilaDeDesglose{Categoria: nombreDeOtras, MontoCentavos: otras})
+	filas := make([]FilaDeDesglose, len(d.Filas))
+	for i, f := range d.Filas {
+		filas[i] = FilaDeDesglose{Categoria: f.Nombre, MontoCentavos: f.Gastado}
 	}
 	hoy := fechas.HoyEnColombia(s.d.Reloj.Ahora())
 	return Respuesta{
-		Texto:       "Llevas " + pesos(total) + " gastados en " + fechas.NombreDelMes(hoy.Month()) + ". Lo que más pesa es " + filas[0].Categoria + ".",
-		Bloque:      BloqueDeDesglose{Tipo: BloqueDesglose, TotalCentavos: total, Filas: filas},
+		Texto:       "Llevas " + pesos(d.Total) + " gastados en " + fechas.NombreDelMes(hoy.Month()) + ". Lo que más pesa es " + filas[0].Categoria + ".",
+		Bloque:      BloqueDeDesglose{Tipo: BloqueDesglose, TotalCentavos: d.Total, Filas: filas},
 		Origen:      origenDe(hoy),
 		Accion:      &Accion{Texto: "Ver en Movimientos", Destino: Destino{Pantalla: pantallaMovimientos, Periodo: m.Periodo}},
 		Sugerencias: preguntas(HerramientaCuantoQueda, HerramientaUltimosMovimientos),

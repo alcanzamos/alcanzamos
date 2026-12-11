@@ -24,6 +24,7 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/pg"
 	"github.com/alcanzamos/alcanzamos/api/src/presupuesto"
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
+	"github.com/alcanzamos/alcanzamos/api/src/reloj"
 	"github.com/alcanzamos/alcanzamos/api/src/seguridad"
 	"github.com/alcanzamos/alcanzamos/api/src/servidor"
 	"github.com/alcanzamos/alcanzamos/api/src/sesion"
@@ -56,15 +57,21 @@ func nuevoServidor(t *testing.T) *servidorDePrueba {
 		t.Fatal(err)
 	}
 	reg := registro.NuevoServicio(pg.NuevoMovimientos(pool), reloj).ConInterpretador(interpretacion.NuevoPorReglas(reglas))
-	pre := presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), reloj)
+	pre := presupuestoConCatalogo(pool, reloj, reg)
 	enr := servidor.NuevoEnrutador(sesion.NuevoResolutor(pg.NuevoSesiones(pool), reloj), seguridad.NuevoRegistro(log), log).ConURLPublica(urlPublica)
 	registro.NuevoHandler(reg, log).Registrar(enr)
+	presupuesto.NuevoHandler(pre, log).Registrar(enr)
 	chat.NuevoHandler(chat.NuevoServicio(chat.Dependencias{Elector: chat.NuevoElectorPorReglas(), Registro: reg, Pulso: pre, Reloj: reloj}), log).Registrar(enr)
 	api, err := enr.Construir()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &servidorDePrueba{t: t, pool: pool, h: servidor.ManejadorConAPI(api), log: registroDelLog}
+}
+
+// presupuestoConCatalogo arma el servicio del pulso con el catálogo del registro, como en producción.
+func presupuestoConCatalogo(pool *pgxpool.Pool, r reloj.Reloj, reg *registro.Servicio) *presupuesto.Servicio {
+	return presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), r).ConCatalogo(reg)
 }
 
 type cliente struct {
