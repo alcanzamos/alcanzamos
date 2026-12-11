@@ -14,14 +14,19 @@ import (
 // permisos de la persona y arma la respuesta con formato fijo. Una que no esté aquí no se ejecuta.
 type Herramienta string
 
-// Las herramientas de la primera entrega. «En qué se me fue la plata», los últimos movimientos y el presupuesto de una
-// categoría llegan después.
+// Las herramientas de la primera versión (E14-PPN 4.1.2.6).
 const (
 	// HerramientaRegistrar interpreta el texto como un movimiento y devuelve un borrador (`POST /movimientos/interpretacion`);
 	// de lo que la interpretación no entiende, responde `no-sabemos`, `no-entendimos` o `error`.
 	HerramientaRegistrar Herramienta = "registrar"
 	// HerramientaCuantoQueda responde con el pulso del mes.
 	HerramientaCuantoQueda Herramienta = "cuanto_queda"
+	// HerramientaDesglose responde en qué se fue la plata del mes: `desglose` con las tres categorías de mayor gasto y «Otras».
+	HerramientaDesglose Herramienta = "desglose"
+	// HerramientaUltimosMovimientos responde con `lista`: los cinco movimientos más recientes del mes, sin aportes.
+	HerramientaUltimosMovimientos Herramienta = "ultimos_movimientos"
+	// HerramientaPresupuestoCategoria responde con lo que queda del presupuesto de una categoría que la persona ve.
+	HerramientaPresupuestoCategoria Herramienta = "presupuesto_categoria"
 	// HerramientaNinguna es no haber entendido: `no-entendimos`.
 	HerramientaNinguna Herramienta = "ninguna"
 )
@@ -62,7 +67,9 @@ var preguntasIncluidas = sync.OnceValue(func() *interpretacion.ConjuntoDePregunt
 
 // HerramientasGuionadas son las herramientas que una pregunta guionada puede elegir. `registrar` no está: es lo que pasa con
 // todo lo que no es una pregunta.
-func HerramientasGuionadas() []Herramienta { return []Herramienta{HerramientaCuantoQueda} }
+func HerramientasGuionadas() []Herramienta {
+	return []Herramienta{HerramientaCuantoQueda, HerramientaDesglose, HerramientaUltimosMovimientos, HerramientaPresupuestoCategoria}
+}
 
 func comprobarHerramientas(p *interpretacion.ConjuntoDePreguntas) error {
 	for _, h := range p.Herramientas() {

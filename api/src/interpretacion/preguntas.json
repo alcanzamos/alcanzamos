@@ -10,6 +10,27 @@
    "patrones": [
     "^cuanto me queda(?: este mes| en el mes)?$"
    ]
+  },
+  {
+   "herramienta": "desglose",
+   "pregunta": "¿En qué se me fue la plata?",
+   "patrones": [
+    "^en que se me fue (?:la|mi) plata(?: este mes| en el mes)?$"
+   ]
+  },
+  {
+   "herramienta": "ultimos_movimientos",
+   "pregunta": "¿Cuáles son mis últimos movimientos?",
+   "patrones": [
+    "^(?:cuales son )?mis ultimos movimientos$"
+   ]
+  },
+  {
+   "herramienta": "presupuesto_categoria",
+   "pregunta": "¿Cuánto me queda en alimentación?",
+   "patrones": [
+    "^cuanto me queda en (?:(?:el|la|los|las) )?[a-z0-9]{3,}(?: [a-z0-9]+)*$"
+   ]
   }
  ]
 }

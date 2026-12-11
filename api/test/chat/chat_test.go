@@ -31,6 +31,16 @@ type registradorFalso struct {
 	err       error
 	llamadas  int
 	personaDe string
+	listado   registro.Listado
+	errLista  error
+	listados  int
+	periodoDe string
+}
+
+func (r *registradorFalso) Listar(_ context.Context, persona, periodo, _ string) (registro.Listado, error) {
+	r.listados++
+	r.personaDe, r.periodoDe = persona, periodo
+	return r.listado, r.errLista
 }
 
 func (r *registradorFalso) InterpretarTexto(_ context.Context, persona, _ string) (registro.Interpretada, error) {
@@ -44,6 +54,15 @@ type pulsadorFalso struct {
 	err       error
 	llamadas  int
 	personaDe string
+	mes       presupuesto.DelMes
+	errMes    error
+	lecturas  int
+}
+
+func (p *pulsadorFalso) DelMes(_ context.Context, persona string) (presupuesto.DelMes, error) {
+	p.lecturas++
+	p.personaDe = persona
+	return p.mes, p.errMes
 }
 
 func (p *pulsadorFalso) Pulso(_ context.Context, persona string) (presupuesto.Pulso, error) {
@@ -113,22 +132,22 @@ func TestCuantoMeQuedaResponeCifraDelPulso(t *testing.T) {
 		quiere string
 	}{
 		{"saldo sin presupuestos", pulso("quedan", 35000000, false, true),
-			`{"texto":"Este mes te quedan $350.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":35000000,"tono":"neutro","detalle":"Contamos lo que entró y lo que gastaste."},` +
+			`{"texto":"Este mes te quedan $350.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":35000000,"tono":"neutro","detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`},
 		{"saldo con presupuestos", pulso("quedan", 17000000, true, true),
-			`{"texto":"Este mes te quedan $170.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":17000000,"tono":"neutro","detalle":"Contamos lo que entró, lo que gastaste y lo que falta de tu presupuesto."},` +
+			`{"texto":"Este mes te quedan $170.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":17000000,"tono":"neutro","detalle":"Cuenta lo que entró y salió en noviembre y lo que falta de tu presupuesto. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`},
 		{"faltante: Ver por qué abre el aviso de faltante", pulso("faltan", 13000000, true, true),
-			`{"texto":"Este mes te faltan $130.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":13000000,"tono":"atencion","detalle":"Contamos lo que entró, lo que gastaste y lo que falta de tu presupuesto."},` +
+			`{"texto":"Este mes te faltan $130.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":13000000,"tono":"atencion","detalle":"Cuenta lo que entró y salió en noviembre y lo que falta de tu presupuesto. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver por qué","destino":{"pantalla":"aviso-de-faltante"}}}`},
 		{"balance cero: Te quedan $0", pulso("quedan", 0, false, true),
-			`{"texto":"Este mes te quedan $0.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":0,"tono":"neutro","detalle":"Contamos lo que entró y lo que gastaste."},` +
+			`{"texto":"Este mes te quedan $0.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":0,"tono":"neutro","detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`},
 		{"centavos solo si los hay", pulso("quedan", 123450, false, true),
-			`{"texto":"Este mes te quedan $1.234,50.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":123450,"tono":"neutro","detalle":"Contamos lo que entró y lo que gastaste."},` +
+			`{"texto":"Este mes te quedan $1.234,50.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":123450,"tono":"neutro","detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`},
 		{"cuenta de un menor", pulso("quedan", 3500000, false, false),
-			`{"texto":"Este mes te quedan $35.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":3500000,"tono":"neutro","detalle":"Contamos lo que te entró y lo que gastaste."},` +
+			`{"texto":"Este mes te quedan $35.000.","bloque":{"tipo":"cifra","titulo":"Tu plata este mes","monto_centavos":3500000,"tono":"neutro","detalle":"Cuenta lo que entró y salió en noviembre. No incluye lo que tenías antes."},` +
 				origenDeDos + `,"accion":{"texto":"Ver en Presupuesto","destino":{"pantalla":"presupuesto","periodo":"2026-11"}}}`},
 	}
 	for _, c := range casos {

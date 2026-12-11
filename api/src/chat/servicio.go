@@ -22,11 +22,13 @@ const medioDelBorrador = "efectivo"
 // Registrador es la herramienta «registrar»: la interpretación de texto del registro (`registro.Servicio`).
 type Registrador interface {
 	InterpretarTexto(ctx context.Context, persona, texto string) (registro.Interpretada, error)
+	Listar(ctx context.Context, persona, periodo, categoria string) (registro.Listado, error)
 }
 
 // Pulsador es la herramienta «cuánto me queda»: el pulso del mes (`presupuesto.Servicio`).
 type Pulsador interface {
 	Pulso(ctx context.Context, persona string) (presupuesto.Pulso, error)
+	DelMes(ctx context.Context, persona string) (presupuesto.DelMes, error)
 }
 
 // Dependencias son lo que el Servicio necesita. NuevoID es opcional: sin él, el id del borrador es un UUID v4 aleatorio.
@@ -80,6 +82,12 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 	switch eleccion.Herramienta {
 	case HerramientaCuantoQueda:
 		r, err = s.cuantoQueda(ctx, persona)
+	case HerramientaDesglose:
+		r, err = s.desglose(ctx, persona)
+	case HerramientaUltimosMovimientos:
+		r, err = s.ultimosMovimientos(ctx, persona)
+	case HerramientaPresupuestoCategoria:
+		r, err = s.presupuestoDeCategoria(ctx, persona, texto)
 	case HerramientaRegistrar:
 		r, err = s.registrar(ctx, persona, texto)
 	default: // HerramientaNinguna o una que el API no conoce: no se ejecuta y el texto fijo no recibe líneas de un modelo
@@ -110,15 +118,14 @@ func (s *Servicio) cuantoQueda(ctx context.Context, persona string) (Respuesta, 
 	if (p.Estado == presupuesto.PulsoFaltan && p.Faltan == nil) || (p.Estado != presupuesto.PulsoFaltan && p.Quedan == nil) {
 		return Respuesta{}, errors.New("el pulso no trae el monto de su estado")
 	}
-	detalle := "Contamos lo que entró y lo que gastaste."
-	switch {
-	case !p.Adulta:
-		detalle = "Contamos lo que te entró y lo que gastaste."
-	case p.ConPresupuesto:
-		detalle = "Contamos lo que entró, lo que gastaste y lo que falta de tu presupuesto."
-	}
 	hoy := fechas.HoyEnColombia(s.d.Reloj.Ahora())
-	origen := fmt.Sprintf("Con tus movimientos al %d de %s", hoy.Day(), fechas.NombreDelMes(hoy.Month()))
+	// El detalle dice qué cuenta y qué no (4.1.2.2, aprobado): el mes va en minúscula; el menor usa el de sin presupuesto.
+	mes := fechas.NombreDelMes(hoy.Month())
+	detalle := "Cuenta lo que entró y salió en " + mes + ". No incluye lo que tenías antes."
+	if p.Adulta && p.ConPresupuesto {
+		detalle = "Cuenta lo que entró y salió en " + mes + " y lo que falta de tu presupuesto. No incluye lo que tenías antes."
+	}
+	origen := *origenDe(hoy)
 	r := Respuesta{Origen: &origen}
 	cifra := BloqueDeCifra{Tipo: BloqueCifra, Titulo: "Tu plata este mes", Detalle: detalle}
 	if p.Estado == presupuesto.PulsoFaltan {
