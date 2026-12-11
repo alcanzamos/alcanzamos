@@ -215,6 +215,11 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"UPDATE moneda SET nombre = nombre",
 		"DELETE FROM moneda",
 		"TRUNCATE moneda",
+		// La restricción única por persona de la clave de idempotencia es de las migraciones: la aplicación no la quita ni le
+		// agrega índices (si pudiera, el guardado repetido dejaría de ser idempotente).
+		"ALTER TABLE movimiento DROP CONSTRAINT uq_movimiento_persona_clave_idempotencia",
+		"ALTER TABLE movimiento_recurrente DROP CONSTRAINT uq_movimiento_recurrente_persona_clave_idempotencia",
+		"CREATE INDEX intrusa ON movimiento (clave_idempotencia)",
 	} {
 		// CREATE TEMP TABLE lo permite PostgreSQL a todo el que se conecta (TEMPORARY sobre la base es de PUBLIC): se documenta, no se prueba.
 		if strings.HasPrefix(prohibida, "CREATE TEMP") {

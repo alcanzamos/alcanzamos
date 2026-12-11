@@ -8,8 +8,10 @@ package registro_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alcanzamos/alcanzamos/api/src/chat"
 	"github.com/alcanzamos/alcanzamos/api/src/pg"
@@ -235,5 +237,225 @@ func TestDosPedidosALaVezConLaMismaClaveDejanUnaSolaFila(t *testing.T) {
 	}
 	if n, quiere := s.contar(`SELECT count(*) FROM movimiento_recurrente`), rondas*2; n != quiere {
 		t.Errorf("repeticiones en total: %d, se esperaban %d", n, quiere)
+	}
+}
+
+// foto es lo guardado en las dos tablas, para comprobar que un guardado rechazado no cambia nada.
+func (s *servidorDePrueba) foto() string {
+	s.t.Helper()
+	var f string
+	if err := s.pool.QueryRow(context.Background(),
+		`SELECT COALESCE((SELECT string_agg(to_jsonb(m)::text, '|' ORDER BY id) FROM movimiento m), '') || '#' || COALESCE((SELECT string_agg(to_jsonb(r)::text, '|' ORDER BY id) FROM movimiento_recurrente r), '')`).Scan(&f); err != nil {
+		s.t.Fatal(err)
+	}
+	return f
+}
+
+const reutilizada = `{"error":"clave_idempotencia_reutilizada"}`
+
+// La misma persona con la misma clave y otro contenido (tipo, monto, fecha, categoría, medio, descripción, o con y sin
+// repetición, o con otra periodicidad) es un 409 `clave_idempotencia_reutilizada`: no se guarda nada y lo guardado no cambia.
+// El mismo contenido, aunque venga escrito de otra forma, es el 201 de lo ya guardado.
+func TestLaMismaClaveConOtroContenidoEs409EnLaBase(t *testing.T) {
+	formas(t, func(t *testing.T, android bool) {
+		s := nuevoServidor(t)
+		c, _ := s.nuevaCuenta("laura@ejemplo.test", android, true)
+		const descripcion = `,"descripcion":"mercado"`
+		original := cuerpoDe("gasto", "1000", "2026-10-26", "4", descripcion+conClave(claveA))
+		primera := c.llamar("POST", rutaMovimientos, original)
+		if primera.Codigo != 201 {
+			t.Fatalf("primer guardado: %d %s", primera.Codigo, primera.Cuerpo)
+		}
+		guardado := s.foto()
+
+		mismo := map[string]string{
+			"la descripción con blancos": cuerpoDe("gasto", "1000", "2026-10-26", "4", `,"descripcion":"  mercado  "`+conClave(claveA)),
+			"la clave en mayúscula":      cuerpoDe("gasto", "1000", "2026-10-26", "4", descripcion+conClave(strings.ToUpper(claveA))),
+		}
+		for que, cuerpo := range mismo {
+			if r := c.llamar("POST", rutaMovimientos, cuerpo); r.Codigo != 201 || r.Cuerpo != primera.Cuerpo {
+				t.Errorf("el mismo contenido con %s: %d %s", que, r.Codigo, r.Cuerpo)
+			}
+		}
+		otros := map[string]string{
+			"el tipo":               cuerpoDe("ingreso", "1000", "2026-10-26", "17", descripcion+conClave(claveA)),
+			"el monto":              cuerpoDe("gasto", "99900", "2026-10-26", "4", descripcion+conClave(claveA)),
+			"la fecha":              cuerpoDe("gasto", "1000", "2026-10-20", "4", descripcion+conClave(claveA)),
+			"la categoría":          cuerpoDe("gasto", "1000", "2026-10-26", "5", descripcion+conClave(claveA)),
+			"el medio":              strings.Replace(cuerpoDe("gasto", "1000", "2026-10-26", "4", descripcion+conClave(claveA)), `"transferencia"`, `"efectivo"`, 1),
+			"la descripción":        cuerpoDe("gasto", "1000", "2026-10-26", "4", `,"descripcion":"corregido"`+conClave(claveA)),
+			"sin descripción":       cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(claveA)),
+			"la repetición añadida": cuerpoDe("gasto", "1000", "2026-10-26", "4", descripcion+`,"repeticion":{"periodicidad":"mensual"}`+conClave(claveA)),
+			"una repetición futura": cuerpoDe("gasto", "1000", "2026-11-26", "4", descripcion+`,"repeticion":{"periodicidad":"mensual"}`+conClave(claveA)),
+		}
+		for que, cuerpo := range otros {
+			if r := c.llamar("POST", rutaMovimientos, cuerpo); r.Codigo != 409 || r.Cuerpo != reutilizada {
+				t.Errorf("otro contenido en %s: %d %s", que, r.Codigo, r.Cuerpo)
+			}
+		}
+		if s.foto() != guardado {
+			t.Error("un guardado rechazado cambió lo guardado")
+		}
+		if r := c.llamar("POST", rutaMovimientos, original); r.Codigo != 201 || r.Cuerpo != primera.Cuerpo {
+			t.Errorf("el original sigue respondiendo lo suyo: %d %s", r.Codigo, r.Cuerpo)
+		}
+
+		// Con repetición: otra periodicidad, otro monto o sin repetición es otro contenido; lo mismo es el mismo.
+		const claveR = "0192f3c4-bbbb-4000-8000-0000000000c1"
+		pasada := cuerpoDe("gasto", "65000000", "2026-08-15", "4", arriendo+conClave(claveR))
+		rep := c.llamar("POST", rutaMovimientos, pasada)
+		if rep.Codigo != 201 {
+			t.Fatalf("repetición: %d %s", rep.Codigo, rep.Cuerpo)
+		}
+		guardado = s.foto()
+		for que, cuerpo := range map[string]string{
+			"otra periodicidad":        strings.Replace(pasada, `"mensual"`, `"semanal"`, 1),
+			"sin repetición":           cuerpoDe("gasto", "65000000", "2026-08-15", "4", `,"descripcion":"Arriendo"`+conClave(claveR)),
+			"otro monto de repetición": cuerpoDe("gasto", "65000001", "2026-08-15", "4", arriendo+conClave(claveR)),
+			"otra fecha de inicio":     cuerpoDe("gasto", "65000000", "2026-08-16", "4", arriendo+conClave(claveR)),
+		} {
+			if r := c.llamar("POST", rutaMovimientos, cuerpo); r.Codigo != 409 || r.Cuerpo != reutilizada {
+				t.Errorf("repetición, %s: %d %s", que, r.Codigo, r.Cuerpo)
+			}
+		}
+		if s.foto() != guardado {
+			t.Error("un guardado de repetición rechazado cambió lo guardado")
+		}
+		if r := c.llamar("POST", rutaMovimientos, pasada); r.Codigo != 201 || r.Cuerpo != rep.Cuerpo {
+			t.Errorf("la repetición repetida: %d %s", r.Codigo, r.Cuerpo)
+		}
+	})
+}
+
+// Una repetición con fecha futura guardada y repetida días después, cuando esa fecha ya llegó, es el mismo contenido (sigue sin
+// movimiento: es lo que se guardó) y no crea nada. Distinto contenido sigue siendo 409.
+func TestUnaRepeticionFuturaRepetidaCuandoSuFechaYaLlegoEsElMismoGuardado(t *testing.T) {
+	s := nuevoServidor(t)
+	c, persona := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	cuerpo := cuerpoDe("gasto", "1000", "2026-10-27", "4", arriendo+conClave(claveA))
+	primera := c.llamar("POST", rutaMovimientos, cuerpo)
+	s.reloj.T = s.reloj.T.Add(48 * time.Hour)
+	repetida := c.llamar("POST", rutaMovimientos, cuerpo)
+	if primera.Codigo != 201 || repetida.Codigo != 201 || !strings.Contains(repetida.Cuerpo, `"movimiento_id":null`) {
+		t.Fatalf("primera: %d %s; repetida: %d %s", primera.Codigo, primera.Cuerpo, repetida.Codigo, repetida.Cuerpo)
+	}
+	if s.cuantosConClave(persona, claveA) != 0 || s.repeticionesConClave(persona, claveA) != 1 {
+		t.Errorf("la repetición repetida dejó %d movimientos y %d repeticiones con la clave", s.cuantosConClave(persona, claveA), s.repeticionesConClave(persona, claveA))
+	}
+	if r := c.llamar("POST", rutaMovimientos, cuerpoDe("gasto", "1001", "2026-10-27", "4", arriendo+conClave(claveA))); r.Codigo != 409 || r.Cuerpo != reutilizada {
+		t.Errorf("otro monto: %d %s", r.Codigo, r.Cuerpo)
+	}
+}
+
+// El UUID de ceros no es una clave; un valor que no es texto no tiene la forma del contrato.
+func TestLaClaveNulaEsUn422YUnaClaveQueNoEsTextoUn400(t *testing.T) {
+	s := nuevoServidor(t)
+	c, _ := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	for _, clave := range []string{"00000000-0000-0000-0000-000000000000", "", "{" + claveA + "}", "urn:uuid:" + claveA, claveA + "x"} {
+		if r := c.llamar("POST", rutaMovimientos, cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(clave))); r.Codigo != 422 || r.Cuerpo != `{"campos":{"clave_idempotencia":"clave_idempotencia_invalida"},"error":"datos_invalidos"}` {
+			t.Errorf("clave %q: %d %s", clave, r.Codigo, r.Cuerpo)
+		}
+	}
+	for _, extra := range []string{`,"clave_idempotencia":123`, `,"clave_idempotencia":["` + claveA + `"]`, `,"clave_idempotencia":true`} {
+		if r := c.llamar("POST", rutaMovimientos, cuerpoDe("gasto", "1000", "2026-10-26", "4", extra)); r.Codigo != 400 || r.Cuerpo != `{"error":"solicitud_invalida"}` {
+			t.Errorf("%s: %d %s", extra, r.Codigo, r.Cuerpo)
+		}
+	}
+	r := c.llamar("POST", rutaMovimientos, cuerpoDe("gasto", "0", "2026-10-26", "4", `,"clave_idempotencia":"x"`))
+	if r.Codigo != 422 || !strings.Contains(r.Cuerpo, `"clave_idempotencia":"clave_idempotencia_invalida"`) || !strings.Contains(r.Cuerpo, `"monto_centavos":"monto_no_positivo"`) {
+		t.Errorf("una clave inválida con otro campo inválido: %d %s", r.Codigo, r.Cuerpo)
+	}
+	if s.contar(`SELECT count(*) FROM movimiento`)+s.contar(`SELECT count(*) FROM movimiento_recurrente`) != 0 {
+		t.Error("ninguno de esos pedidos guarda nada")
+	}
+}
+
+// Borrar el movimiento borra su clave: guardar otra vez con la misma crea otro (decisión del dueño: el reintento tras borrar no
+// se reconoce).
+func TestGuardarOtraVezTrasBorrarElMovimientoCreaOtro(t *testing.T) {
+	s := nuevoServidor(t)
+	c, persona := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	cuerpo := cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(claveA))
+	primero := s.crear(c, cuerpo)
+	if r := c.llamar("DELETE", rutaMovimientos+"/"+*primero.MovimientoID, ""); r.Codigo != 204 {
+		t.Fatalf("borrar: %d %s", r.Codigo, r.Cuerpo)
+	}
+	otro := s.crear(c, cuerpo)
+	if otro.MovimientoID == nil || *otro.MovimientoID == *primero.MovimientoID || s.cuantosConClave(persona, claveA) != 1 {
+		t.Errorf("tras borrar, guardar otra vez crea otro: %+v y %+v, con la clave: %d", primero, otro, s.cuantosConClave(persona, claveA))
+	}
+}
+
+// Dos pedidos a la vez con la misma clave y contenidos distintos, entre un movimiento solo y una repetición futura (que viven
+// en tablas distintas, así que ninguna restricción los junta), dejan **un solo objeto**: uno gana con 201 y los demás de otro
+// contenido reciben 409; los del contenido ganador reciben el mismo 201. Otra persona con la misma clave guarda lo suyo.
+func TestPedidosALaVezConLaMismaClaveYOtroContenidoDejanUnSoloObjeto(t *testing.T) {
+	const rondas = 15
+	s := nuevoServidor(t)
+	c, persona := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	otra, idOtra := s.nuevaCuenta("otra@ejemplo.test", true, true)
+	n := 0
+	for ronda := range rondas {
+		clave := fmt.Sprintf("0192f3c4-eeee-4000-8000-%012d", ronda)
+		cuerpos := []string{
+			cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(clave)),
+			cuerpoDe("gasto", "65000000", "2026-11-01", "4", arriendo+conClave(clave)),
+			cuerpoDe("gasto", "65000000", "2026-08-15", "4", arriendo+conClave(clave)),
+		}
+		const pedidos = 9
+		respuestas := make([]respuesta, pedidos+1)
+		var listos, salida sync.WaitGroup
+		listos.Add(1)
+		for i := range pedidos + 1 {
+			n++
+			salida.Add(1)
+			go func(i, n int) {
+				defer salida.Done()
+				listos.Wait()
+				if i == pedidos { // la otra persona, con la misma clave y el primer contenido
+					respuestas[i] = s.enviarSinContar(otra, n, cuerpos[0])
+					return
+				}
+				respuestas[i] = s.enviarSinContar(c, n, cuerpos[i%3])
+			}(i, n)
+		}
+		listos.Done()
+		salida.Wait()
+
+		movimientos, repeticiones := s.cuantosConClave(persona, clave), s.repeticionesConClave(persona, clave)
+		ganador := -1
+		switch {
+		case movimientos == 1 && repeticiones == 0:
+			ganador = 0
+		case movimientos == 0 && repeticiones == 1:
+			ganador = 1
+		case movimientos == 1 && repeticiones == 1:
+			// Un movimiento enlazado a su repetición es un solo guardado; sueltos serían dos (uno de cada contenido).
+			if s.contar(`SELECT count(*) FROM movimiento m JOIN movimiento_recurrente r ON r.id = m.recurrente_id WHERE m.persona_id = $1::uuid AND m.clave_idempotencia = $2::uuid AND r.clave_idempotencia = $2::uuid`, persona, clave) != 1 {
+				t.Fatalf("ronda %d: un movimiento y una repetición con la clave que no están enlazados: son dos objetos", ronda)
+			}
+			ganador = 2
+		default:
+			t.Fatalf("ronda %d: %d movimientos y %d repeticiones con la clave: debe quedar un solo objeto", ronda, movimientos, repeticiones)
+		}
+		var cuerpoGanador string
+		for i, r := range respuestas[:pedidos] {
+			if i%3 == ganador {
+				if r.Codigo != 201 {
+					t.Fatalf("ronda %d: el pedido %d (contenido ganador) dio %d %s", ronda, i, r.Codigo, r.Cuerpo)
+				}
+				if cuerpoGanador == "" {
+					cuerpoGanador = r.Cuerpo
+				}
+				if r.Cuerpo != cuerpoGanador {
+					t.Errorf("ronda %d: los 201 del contenido ganador difieren: %s y %s", ronda, r.Cuerpo, cuerpoGanador)
+				}
+			} else if r.Codigo != 409 || r.Cuerpo != reutilizada {
+				t.Errorf("ronda %d: el pedido %d (otro contenido) dio %d %s, se esperaba 409", ronda, i, r.Codigo, r.Cuerpo)
+			}
+		}
+		if o := respuestas[pedidos]; o.Codigo != 201 || s.cuantosConClave(idOtra, clave) != 1 {
+			t.Errorf("ronda %d: la otra persona: %d %s, con la clave: %d", ronda, o.Codigo, o.Cuerpo, s.cuantosConClave(idOtra, clave))
+		}
 	}
 }

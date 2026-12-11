@@ -35,7 +35,7 @@ func TestLaClaveDeIdempotenciaLlegaAlRepositorioEnMinuscula(t *testing.T) {
 func TestUnaClaveQueNoEsUnUUIDEsUn422YNoGuardaNada(t *testing.T) {
 	repo := &repoFalso{}
 	h := api(t, repo, hoy)
-	for _, clave := range []string{"", " ", "no-es-un-uuid", claveDelBorrador + "0", claveDelBorrador[:35], "{" + claveDelBorrador + "}", " " + claveDelBorrador, "0192f3c4aaaa40008000000000000001", "0192f3c4-aaaa-4000-8000-00000000000g"} {
+	for _, clave := range []string{"", " ", "no-es-un-uuid", claveDelBorrador + "0", claveDelBorrador[:35], "{" + claveDelBorrador + "}", " " + claveDelBorrador, "0192f3c4aaaa40008000000000000001", "0192f3c4-aaaa-4000-8000-00000000000g", "00000000-0000-0000-0000-000000000000"} {
 		codigo, resp, _ := llamar(h, "POST", rutaDeMovimientos, cuerpo(conClave(clave)))
 		if codigo != 422 || resp != `{"campos":{"clave_idempotencia":"clave_idempotencia_invalida"},"error":"datos_invalidos"}` {
 			t.Errorf("clave %q: %d %s", clave, codigo, resp)
@@ -68,9 +68,11 @@ func TestGuardarDosVecesLaMismaClaveResponde201IgualYGuardaUnaVez(t *testing.T) 
 	if len(repo.guardados) != 1 {
 		t.Errorf("guardados: %d, se esperaba 1", len(repo.guardados))
 	}
-	// Con otro cuerpo (la persona cambió el monto) y la misma clave, sigue respondiendo lo guardado.
-	if c3, r3, _ := llamar(h, "POST", rutaDeMovimientos, `{"tipo":"ingreso","monto_centavos":1,"fecha":"2026-10-01","categoria_id":17,"medio":"transferencia","clave_idempotencia":"`+claveDelBorrador+`"}`); c3 != 201 || r3 != quiere || len(repo.guardados) != 1 {
-		t.Errorf("otro cuerpo, misma clave: %d %s (guardados %d)", c3, r3, len(repo.guardados))
+	// Con el mismo contenido escrito de otra forma (la descripción vacía o con blancos, la clave en mayúscula) es el mismo guardado.
+	for _, extra := range []string{`,"descripcion":"   "`, `,"descripcion":""`, `,"descripcion":null`} {
+		if c3, r3, _ := llamar(h, "POST", rutaDeMovimientos, cuerpo(conClave(strings.ToUpper(claveDelBorrador))+extra)); c3 != 201 || r3 != quiere || len(repo.guardados) != 1 {
+			t.Errorf("mismo contenido %s: %d %s (guardados %d)", extra, c3, r3, len(repo.guardados))
+		}
 	}
 	// Otra clave es otro movimiento; sin clave se guarda siempre.
 	llamar(h, "POST", rutaDeMovimientos, cuerpo(conClave(otraClave)))
@@ -91,12 +93,9 @@ func TestUnGuardadoRepetidoConRepeticionCalculaOtraVezLasFechas(t *testing.T) {
 	if codigo != 201 || resp != primera {
 		t.Fatalf("primera: %d %s", codigo, resp)
 	}
-	// El mismo guardado, repetido, y con un cuerpo distinto (sin repetición): igual respuesta.
+	// El mismo guardado, repetido: igual respuesta.
 	if codigo, resp, _ := llamar(api(t, repo, hoy), "POST", rutaDeMovimientos, arriendoAgosto); codigo != 201 || resp != primera {
 		t.Errorf("repetido: %d %s", codigo, resp)
-	}
-	if codigo, resp, _ := llamar(api(t, repo, hoy), "POST", rutaDeMovimientos, cuerpo(conClave(claveDelBorrador))); codigo != 201 || resp != primera {
-		t.Errorf("repetido con otro cuerpo: %d %s", codigo, resp)
 	}
 	// El 20 de noviembre ya llegó el 15: queda pendiente, y las próximas son las de ese día.
 	const despues = `{"movimiento_id":"m-1","recurrente_id":"r-1","proximas":["2026-12-15","2027-01-15","2027-02-15"],"pendientes":["2026-11-15"]}`
@@ -163,5 +162,61 @@ func TestUnConflictoConcurrenteAlGuardarDa409(t *testing.T) {
 	repo := &repoFalso{error: registro.ErrConflictoConcurrente}
 	if codigo, resp, _ := llamar(api(t, repo, hoy), "POST", rutaDeMovimientos, cuerpo(conClave(claveDelBorrador))); codigo != 409 || resp != `{"error":"conflicto_concurrente"}` {
 		t.Errorf("%d %s", codigo, resp)
+	}
+}
+
+// La misma persona con la misma clave y otro contenido (cualquier campo, o con y sin repetición) es un 409 y no guarda nada; el
+// guardado original sigue respondiendo lo suyo.
+func TestLaMismaClaveConOtroContenidoEs409YNoGuardaNada(t *testing.T) {
+	repo := &repoFalso{}
+	h := api(t, repo, hoy)
+	const original = `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":4,"medio":"efectivo","descripcion":"mercado"`
+	primera := original + `,"clave_idempotencia":"` + claveDelBorrador + `"}`
+	codigo, quiere, _ := llamar(h, "POST", rutaDeMovimientos, primera)
+	if codigo != 201 {
+		t.Fatalf("primer guardado: %d %s", codigo, quiere)
+	}
+	otros := map[string]string{
+		"tipo":            `{"tipo":"ingreso","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":17,"medio":"efectivo","descripcion":"mercado"`,
+		"monto":           `{"tipo":"gasto","monto_centavos":65000001,"fecha":"2026-10-26","categoria_id":4,"medio":"efectivo","descripcion":"mercado"`,
+		"fecha":           `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-25","categoria_id":4,"medio":"efectivo","descripcion":"mercado"`,
+		"categoría":       `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":5,"medio":"efectivo","descripcion":"mercado"`,
+		"medio":           `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":4,"medio":"transferencia","descripcion":"mercado"`,
+		"descripción":     `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":4,"medio":"efectivo","descripcion":"Mercado"`,
+		"sin descripción": `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-10-26","categoria_id":4,"medio":"efectivo"`,
+		"con repetición":  original + `,"repeticion":{"periodicidad":"mensual"}`,
+	}
+	for campo, cuerpo := range otros {
+		if c, r, _ := llamar(h, "POST", rutaDeMovimientos, cuerpo+`,"clave_idempotencia":"`+claveDelBorrador+`"}`); c != 409 || r != `{"error":"clave_idempotencia_reutilizada"}` {
+			t.Errorf("otro %s: %d %s", campo, c, r)
+		}
+	}
+	if len(repo.guardados) != 1 {
+		t.Errorf("guardados: %d, se esperaba 1", len(repo.guardados))
+	}
+	if c, r, _ := llamar(h, "POST", rutaDeMovimientos, primera); c != 201 || r != quiere {
+		t.Errorf("el original sigue respondiendo lo suyo: %d %s", c, r)
+	}
+}
+
+// Una repetición guardada con otra periodicidad, o el mismo movimiento ahora con repetición, es otro contenido.
+func TestLaMismaClaveConOtraRepeticionEs409(t *testing.T) {
+	repo := &repoFalso{}
+	h := api(t, repo, hoy)
+	const con = `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-08-15","categoria_id":4,"medio":"transferencia","repeticion":{"periodicidad":"%s"},"clave_idempotencia":"` + claveDelBorrador + `"}`
+	if c, r, _ := llamar(h, "POST", rutaDeMovimientos, strings.Replace(con, "%s", "mensual", 1)); c != 201 {
+		t.Fatalf("%d %s", c, r)
+	}
+	for _, p := range []string{"semanal", "anual"} {
+		if c, r, _ := llamar(h, "POST", rutaDeMovimientos, strings.Replace(con, "%s", p, 1)); c != 409 || r != `{"error":"clave_idempotencia_reutilizada"}` {
+			t.Errorf("periodicidad %s: %d %s", p, c, r)
+		}
+	}
+	sin := `{"tipo":"gasto","monto_centavos":65000000,"fecha":"2026-08-15","categoria_id":4,"medio":"transferencia","clave_idempotencia":"` + claveDelBorrador + `"}`
+	if c, r, _ := llamar(h, "POST", rutaDeMovimientos, sin); c != 409 || r != `{"error":"clave_idempotencia_reutilizada"}` {
+		t.Errorf("sin repetición: %d %s", c, r)
+	}
+	if len(repo.guardados) != 1 {
+		t.Errorf("guardados: %d, se esperaba 1", len(repo.guardados))
 	}
 }

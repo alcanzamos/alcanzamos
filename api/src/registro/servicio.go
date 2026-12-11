@@ -53,12 +53,19 @@ const (
 	DescripcionLarga        = "descripcion_larga"
 	PeriodicidadRequerida   = "periodicidad_requerida"
 	PeriodicidadDesconocida = "periodicidad_invalida"
-	ClaveInvalida           = "clave_idempotencia_invalida" // `clave_idempotencia` no es un UUID
+	ClaveInvalida           = "clave_idempotencia_invalida" // `clave_idempotencia` no es un UUID (tampoco el de ceros)
 )
 
 // ErrSinCuenta lo devuelve el repositorio cuando la persona ya no existe: la cuenta se borró entre la sesión y este
 // pedido. La ruta responde 401, como a cualquier sesión que ya no sirve.
 var ErrSinCuenta = errors.New("la cuenta ya no existe")
+
+// claveNula es el UUID de ceros: no es una clave (nadie lo genera) y se rechaza como una clave mal formada.
+const claveNula = "00000000-0000-0000-0000-000000000000"
+
+// ErrClaveReutilizada lo devuelve el repositorio cuando la misma persona ya guardó esa clave de idempotencia con otro contenido
+// (otro tipo, monto, fecha, categoría, medio, descripción o repetición): la ruta responde 409 y no guarda nada.
+var ErrClaveReutilizada = errors.New("la clave de idempotencia ya se usó con otro contenido")
 
 // ErrCategoriaInvalida lo devuelve el repositorio cuando la categoría no existe, no es del tipo del movimiento o la
 // persona no la ve (la misma regla del catálogo: no apta para un menor, u oculta por ella).
@@ -361,7 +368,7 @@ func validar(sol Solicitud, hoy time.Time) (Guardado, error) {
 
 	// La clave es el `id_borrador` del chat. Se guarda en minúscula, como un uuid.
 	if sol.ClaveIdempotencia != nil {
-		if clave := strings.ToLower(*sol.ClaveIdempotencia); idDeMovimiento.MatchString(clave) {
+		if clave := strings.ToLower(*sol.ClaveIdempotencia); idDeMovimiento.MatchString(clave) && clave != claveNula {
 			g.Clave = clave
 		} else {
 			campos["clave_idempotencia"] = ClaveInvalida

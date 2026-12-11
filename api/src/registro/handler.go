@@ -79,6 +79,8 @@ func (h *Handler) crear(w http.ResponseWriter, r *http.Request) {
 		servidor.EscribirJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "datos_invalidos", "campos": invalido.Campos})
 	case errors.Is(err, ErrSinCuenta):
 		servidor.EscribirError(w, http.StatusUnauthorized, servidor.CodigoSinSesion)
+	case errors.Is(err, ErrClaveReutilizada): // la misma persona usó esa clave con otro contenido: no se guarda nada
+		servidor.EscribirError(w, http.StatusConflict, "clave_idempotencia_reutilizada")
 	case errors.Is(err, ErrConflictoConcurrente): // la clave ya estaba y desapareció en ese instante: se puede reintentar
 		servidor.EscribirError(w, http.StatusConflict, "conflicto_concurrente")
 	case err != nil:
