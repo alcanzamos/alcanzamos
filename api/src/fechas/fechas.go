@@ -59,6 +59,9 @@ func HoyEnColombia(ahora time.Time) time.Time {
 // meses son los nombres propios de los meses: no dependen del idioma ni de la zona del sistema (D-090).
 var meses = [...]string{"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"}
 
+// NombreDelMes es el nombre propio del mes, en minúscula («noviembre»).
+func NombreDelMes(m time.Month) string { return meses[m-1] }
+
 // EnPalabras es el instante en palabras y en hora de Colombia (D-090): «18 de noviembre de 2026, a las 9:30 a. m.».
 // Es la forma de `fechaEnPalabras` de la app móvil sin el «el» del comienzo, para que la frase lo ponga («la borramos el
 // …»). La una va con «a la» («a la 1:05 p. m.»). Se ignoran los segundos.

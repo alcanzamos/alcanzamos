@@ -52,6 +52,7 @@ var rutasEsperadas = []servidor.Ruta{
 	{Patron: "PUT /api/v1/presupuestos/{id}", Nivel: seguridad.RequiereAutorizacion},
 	{Patron: "DELETE /api/v1/presupuestos/{id}", Nivel: seguridad.RequiereAutorizacion},
 	{Patron: "POST /api/v1/presupuestos/en-cero", Nivel: seguridad.RequiereAutorizacion},
+	{Patron: "POST /api/v1/chat/mensajes", Nivel: seguridad.RequiereAutorizacion},
 	// SC-E21-25, criterio 3: la cuenta sin una aceptación nueva descarga sus datos y borra su cuenta desde la hoja de «No autorizo».
 	{Patron: "GET /api/v1/cuenta/borrado", Nivel: seguridad.SinAutorizacion},
 	{Patron: "POST /api/v1/cuenta/borrado", Nivel: seguridad.SinAutorizacion},

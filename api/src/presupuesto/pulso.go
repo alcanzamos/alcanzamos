@@ -27,6 +27,7 @@ type Pulso struct {
 	Quedan         *big.Int `json:"quedan_centavos"`
 	Estado         string   `json:"estado"`
 	ConPresupuesto bool     `json:"con_presupuesto"`
+	Adulta         bool     `json:"-"` // la cuenta es de una persona adulta; no va al JSON: el chat elige con ella el detalle de la cifra
 }
 
 // Pulso calcula el pulso del mes en curso de la persona con la fórmula de `pulsoDelMes` (E14-PPN 4.1.2.2): ingresos
@@ -59,7 +60,7 @@ func (s *Servicio) Pulso(ctx context.Context, persona string) (Pulso, error) {
 	}
 	balance := new(big.Int).Sub(new(big.Int).Sub(ingresos, gastado), porGastar)
 	p := Pulso{Periodo: mes.Format(registro.FormatoDePeriodo), Ingresos: ingresos, Gastado: gastado, PorGastar: porGastar,
-		Faltan: new(big.Int), Quedan: new(big.Int), Estado: PulsoQuedan, ConPresupuesto: len(presupuestos) > 0}
+		Faltan: new(big.Int), Quedan: new(big.Int), Estado: PulsoQuedan, ConPresupuesto: len(presupuestos) > 0, Adulta: d.Adulta}
 	if balance.Sign() < 0 {
 		p.Estado, p.Faltan = PulsoFaltan, balance.Neg(balance)
 	} else {
