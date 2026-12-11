@@ -56,14 +56,12 @@ describe("PN-60 · Iniciar sesión", () => {
     expect(window.location.search).toBe("?desde=%2Fentrar");
   });
 
-  it("una cuenta activa manda el correo como identificador y va a la seguridad de la cuenta", async () => {
+  it("una cuenta activa manda el correo como identificador y va a Inicio", async () => {
     const pedidos = simularApi(() => json(200, { estado: "activa" }));
     render(<Entrar />);
     llenar();
     entrar();
-    await waitFor(() =>
-      expect(window.location.pathname).toBe("/cuenta/seguridad"),
-    );
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
     expect(pedidos).toEqual([
       {
         metodo: "POST",
@@ -239,8 +237,6 @@ describe("PN-60 · Iniciar sesión", () => {
     entrar();
     expect(pedidos).toHaveLength(1);
     soltar(json(200, { estado: "activa" }));
-    await waitFor(() =>
-      expect(window.location.pathname).toBe("/cuenta/seguridad"),
-    );
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
   });
 });

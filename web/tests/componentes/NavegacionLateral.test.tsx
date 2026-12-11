@@ -36,14 +36,19 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
     );
   });
 
-  it("solo lleva los destinos que ya existen, en el orden de 5.9: Movimientos y Presupuesto, sin Inicio ni Metas", () => {
+  it("solo lleva los destinos que ya existen, en el orden de 5.9: Inicio, Movimientos y Presupuesto, sin Metas", () => {
     render(<NavegacionLateral />);
     expect(enlaces().map((e) => e.textContent)).toEqual([
       "Registrar",
+      "Inicio",
       "Movimientos",
       "Presupuesto",
       "Perfil",
     ]);
+    expect(barra().getByRole("link", { name: "Inicio" })).toHaveAttribute(
+      "href",
+      "/inicio",
+    );
     expect(barra().getByRole("link", { name: "Movimientos" })).toHaveAttribute(
       "href",
       "/movimientos",
@@ -52,8 +57,33 @@ describe("NavegacionLateral (E14-SDD 5.13, bug 233)", () => {
       "href",
       "/presupuesto",
     );
-    for (const destino of ["Inicio", "Metas"])
-      expect(barra().queryByText(destino)).not.toBeInTheDocument();
+    expect(barra().queryByText("Metas")).not.toBeInTheDocument();
+  });
+
+  // «Ícono / Inicio» de Penpot (E14-SDD 5.1): caja de 24, trazo de 2 redondeado, una casa.
+  it("«Inicio» lleva el ícono Inicio de Penpot, que no se lee", () => {
+    render(<NavegacionLateral />);
+    const icono = barra()
+      .getByRole("link", { name: "Inicio" })
+      .querySelector("svg");
+    expect(icono).toHaveAttribute("aria-hidden", "true");
+    expect(icono).toHaveAttribute("viewBox", "0 0 24 24");
+    expect(icono).toHaveAttribute("stroke-width", "2");
+    expect(icono).toHaveAttribute("stroke-linecap", "round");
+    expect(icono).toHaveAttribute("stroke-linejoin", "round");
+    expect(icono?.querySelector("path")).toHaveAttribute(
+      "d",
+      "M3.5 11 12 3.8 20.5 11M6 9v11h12V9",
+    );
+  });
+
+  it("«Activo = Inicio» marca solo a Inicio", () => {
+    render(<NavegacionLateral activo="inicio" />);
+    expect(
+      [...document.querySelectorAll("[aria-current]")].map(
+        (e) => e.textContent,
+      ),
+    ).toEqual(["Inicio"]);
   });
 
   // «Ícono/Presupuesto» de Penpot (E14-SDD v2.5, 5.1): caja de 24, trazo de 2 redondeado, un gráfico de torta.
@@ -168,17 +198,21 @@ describe("Perfil (E14-GDA v0.4, 5)", () => {
 });
 
 describe("NavegacionInferior (E14-SDD 5.9 y 5.14)", () => {
-  it("lleva «Registrar» fijo encima de Movimientos y Presupuesto", () => {
+  it("lleva «Registrar» fijo encima de Inicio, Movimientos y Presupuesto", () => {
     const { container } = render(<NavegacionInferior activo="movimientos" />);
     const nav = screen.getByRole("navigation");
     expect(
       within(nav)
         .getAllByRole("link")
         .map((e) => e.textContent),
-    ).toEqual(["Registrar", "Movimientos", "Presupuesto"]);
+    ).toEqual(["Registrar", "Inicio", "Movimientos", "Presupuesto"]);
     expect(
       within(nav).getByRole("link", { name: "Movimientos" }),
     ).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Inicio" })).toHaveAttribute(
+      "href",
+      "/inicio",
+    );
     const registrar = screen.getByRole("link", { name: "Registrar" });
     expect(registrar).toHaveAttribute("href", "/registrar");
     expect(registrar).toHaveClass("boton--primario");
@@ -223,7 +257,7 @@ describe("Pagina: orden del foco y barra inferior", () => {
 
   // E14-SDD 5.11 y 5.14: la barra inferior, el «Registrar» fijo y el ícono Perfil son de PN-01 y PN-06, que lo piden con
   // `barraInferior`; tener Movimientos o Presupuesto activo no basta (PN-02, «Confirmar todos» y PN-07 no los llevan).
-  it.each(["movimientos", "presupuesto"] as const)(
+  it.each(["inicio", "movimientos", "presupuesto"] as const)(
     "con `barraInferior` y %s activo lleva barra inferior, «Registrar» fijo y el ícono Perfil",
     (activo) => {
       const { container } = render(
@@ -243,6 +277,7 @@ describe("Pagina: orden del foco y barra inferior", () => {
   );
 
   it.each([
+    { activo: "inicio" },
     { activo: "movimientos" },
     { activo: "presupuesto" },
     { activo: "perfil" },

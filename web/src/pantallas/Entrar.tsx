@@ -23,8 +23,9 @@ const orden = [
   ["contrasena", "contrasena"],
 ] as const;
 
-// Pantalla de inicio de la persona con sesión: hasta que haya un Inicio, la seguridad de la cuenta (PN-71).
-const DESTINO_ACTIVA = "/cuenta/seguridad";
+// Pantalla de inicio de la persona con sesión: Inicio, el resumen del mes (E14-PPN 4.1). Si la cuenta no ha autorizado,
+// Inicio lo descubre al pedir el pulso y sigue a PN-63 o PN-64.
+const DESTINO_ACTIVA = "/inicio";
 
 // PN-60 · Iniciar sesión, variante web (E14-PCP 4.3): solo con correo, sin la entrada del menor (D-137).
 export function Entrar() {

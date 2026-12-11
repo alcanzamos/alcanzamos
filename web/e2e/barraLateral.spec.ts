@@ -83,12 +83,18 @@ test.describe("Corte de 1200 px", () => {
     expect(bloque.y + bloque.height).toBeGreaterThan(caja.height - 40);
     await expect(
       barra(page).getByRole("link").filter({ visible: true }),
-    ).toHaveText(["Registrar", "Movimientos", "Presupuesto", /Lucía Gómez/]);
+    ).toHaveText([
+      "Registrar",
+      "Inicio",
+      "Movimientos",
+      "Presupuesto",
+      /Lucía Gómez/,
+    ]);
     await page.keyboard.press("Tab");
     await expect(
       barra(page).getByRole("link", { name: "Registrar" }),
     ).toBeFocused();
-    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
     await expect(filaDeCuenta(page)).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(

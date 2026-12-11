@@ -1305,6 +1305,42 @@ export const textos = {
     // E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino
     pedirOtro: "Pedir otro enlace",
   },
+  inicio: {
+    // E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9
+    destino: "Inicio",
+    pulso: {
+      // E14-PPN 4.1.2.10 (inicio.pulso.titulo); aprobado en 4.1, fila 3
+      titulo: "Tu plata este mes",
+      // E14-PPN 4.1.2.10 (inicio.pulso.faltan); aprobado en 4.1, fila 3
+      faltan: "Te faltan {monto}",
+      // E14-PPN 4.1.2.10 (inicio.pulso.quedan); aprobado por el dueño
+      quedan: "Te quedan {monto}",
+      // E14-PPN 4.1.2.10 (inicio.pulso.detalle_con_presupuesto); aprobado el 2026-12-10 (SC-E21-29); {mes} en minúscula
+      detalle_con_presupuesto: "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
+      // E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula
+      detalle_sin_presupuesto: "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
+    },
+    gastado: {
+      // E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4
+      titulo: "Lo que has gastado este mes",
+    },
+    chat: {
+      desglose: {
+        // E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10
+        sin_gastos: "Este mes todavía no registras gastos.",
+      },
+    },
+    vacio: {
+      // E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado
+      registraElPrimero: "Registra el primero y aquí verás cómo va el mes.",
+    },
+    errorAlCargar: {
+      // E14-PPN 4.1, estado «Error de carga»
+      titulo: "No pudimos cargar el resumen.",
+      // E14-PPN 4.1, estado «Error de carga»
+      mensaje: "Tus datos están a salvo. Intenta de nuevo.",
+    },
+  },
 } as const;
 
 // Ayudas de los textos con datos y de los plurales (US-59, D-160). Esta es la única copia: el generador

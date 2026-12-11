@@ -266,7 +266,7 @@ describe("PN-06 · Presupuesto del periodo por categorías (E14-PPA 4.1)", () =>
         .getAllByRole("link")
         .filter(sinFilaDeCuenta)
         .map((e) => e.textContent),
-    ).toEqual(["Registrar", "Movimientos", "Presupuesto", "Perfil"]);
+    ).toEqual(["Registrar", "Inicio", "Movimientos", "Presupuesto", "Perfil"]);
     expect(barra.getByRole("link", { name: "Registrar" })).toHaveClass(
       "boton--primario",
     );
@@ -274,7 +274,7 @@ describe("PN-06 · Presupuesto del periodo por categorías (E14-PPA 4.1)", () =>
       "aria-current",
       "page",
     );
-    for (const nombre of ["Registrar", "Movimientos"])
+    for (const nombre of ["Registrar", "Inicio", "Movimientos"])
       expect(barra.getByRole("link", { name: nombre })).not.toHaveAttribute(
         "aria-current",
       );
@@ -544,7 +544,7 @@ describe("PN-07 · Presupuesto con ingreso bajo o nulo (E14-PPA 4.2)", () => {
         within(inferior as HTMLElement)
           .getAllByRole("link")
           .map((e) => e.textContent),
-      ).toEqual(["Registrar", "Movimientos", "Presupuesto"]);
+      ).toEqual(["Registrar", "Inicio", "Movimientos", "Presupuesto"]);
       expect(document.querySelector(".perfil-superior a")).toHaveAttribute(
         "aria-label",
         "Perfil",

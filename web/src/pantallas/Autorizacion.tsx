@@ -92,7 +92,7 @@ function leerCatalogo(
 // van en una tarjeta y una casilla; la aceptación de la transmisión a los encargados, en su tarjeta y su casilla; cada
 // accesoria, en la suya, y la de avisos con la frase de los servicios de notificaciones debajo. «Autorizar y continuar»
 // sin las casillas necesarias no pide nada: muestra el error de cada una que falta. «Leer la política completa» abre
-// PN-68 (D-195). «Autorizar y continuar» lleva a Inicio, que no existe todavía: va a PN-71, como al entrar.
+// PN-68 (D-195). «Autorizar y continuar» lleva a Inicio, como al entrar.
 // «No autorizo» borra la cuenta recién creada y va a PN-60. En el modo `falta_una_aceptacion` (la cuenta de antes del
 // cambio) solo está la tarjeta que falta y «No autorizo» no llama a ese borrado: abre la hoja de PN-54, donde la persona
 // descarga sus datos, borra la cuenta con la contraseña o vuelve y decide (sección 5, paso 3). Lo mismo si el API
@@ -177,7 +177,7 @@ export function Autorizacion() {
     );
     setEnviando(false);
     if (respuesta.ok) {
-      navegar("/cuenta/seguridad", true);
+      navegar("/inicio", true);
       return;
     }
     if (seguirPorAccesoNegado(respuesta)) return;
@@ -207,7 +207,7 @@ export function Autorizacion() {
     if (seguirPorAccesoNegado(respuesta)) return;
     // Ya autorizó (otra pestaña): no hay nada que borrar, la cuenta sigue.
     if (respuesta.codigo === "ya_autorizada") {
-      navegar("/cuenta/seguridad", true);
+      navegar("/inicio", true);
       return;
     }
     // Autorizó algo antes: el borrado se decide en la hoja, con la contraseña (sección 5, paso 3).

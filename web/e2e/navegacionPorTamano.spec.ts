@@ -35,6 +35,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     await expect(riel(page)).toHaveCSS("display", "none");
     await expect(inferior(page).getByRole("link")).toHaveText([
       "Registrar",
+      "Inicio",
       "Movimientos",
       "Presupuesto",
     ]);
@@ -61,6 +62,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     const enlaces = riel(page).getByRole("link");
     await expect(enlaces).toHaveText([
       "Registrar",
+      "Inicio",
       "Movimientos",
       "Presupuesto",
       "Perfil",
@@ -150,6 +152,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     await abrir(page, pn06, 599);
     await expect(inferior(page).getByRole("link")).toHaveText([
       "Registrar",
+      "Inicio",
       "Movimientos",
       "Presupuesto",
     ]);
@@ -160,8 +163,9 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
   });
 
   // Las pantallas que no son principales no llevan ninguna de las tres bajo 600 px; desde 600 siguen con el riel.
-  // Son principales PN-01, PN-06 y PN-07; PN-02 y «Confirmar todos» quedan sin ellas.
+  // Son principales Inicio, PN-01, PN-06 y PN-07; PN-02 y «Confirmar todos» quedan sin ellas.
   const principales = [
+    ...pantallas.filter((p) => p.nombre.startsWith("Inicio")),
     pn01,
     pn06,
     pantalla("PN-06 /presupuesto con la hoja"),
@@ -212,6 +216,18 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
     await expect(page).toHaveURL(/\/movimientos$/);
   });
 
+  test("PN-71 abierta desde Inicio: Atrás a 599 px vuelve a Inicio", async ({
+    page,
+  }) => {
+    await abrir(page, pantalla("Inicio /inicio"), 599);
+    await perfilDelCelular(page).click();
+    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
+    const atras = page.getByRole("link", { name: "Atrás" });
+    await expect(atras).toHaveAttribute("href", "/inicio");
+    await atras.click();
+    await expect(page).toHaveURL(/\/inicio$/);
+  });
+
   test("PN-71 abierta desde PN-06: Atrás a 599 px vuelve a PN-06", async ({
     page,
   }) => {
@@ -241,6 +257,7 @@ test.describe("Barra inferior (celular) y riel (tablet)", () => {
       await abrir(page, principal, 599);
       await expect(inferior(page).getByRole("link")).toHaveText([
         "Registrar",
+        "Inicio",
         "Movimientos",
         "Presupuesto",
       ]);

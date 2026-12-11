@@ -2357,6 +2357,64 @@
         "texto": "Pedir otro enlace",
         "e14": "E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino"
       }
+    },
+    "inicio": {
+      "destino": {
+        "texto": "Inicio",
+        "e14": "E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9"
+      },
+      "pulso": {
+        "titulo": {
+          "texto": "Tu plata este mes",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.titulo); aprobado en 4.1, fila 3"
+        },
+        "faltan": {
+          "texto": "Te faltan {monto}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.faltan); aprobado en 4.1, fila 3"
+        },
+        "quedan": {
+          "texto": "Te quedan {monto}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.quedan); aprobado por el dueño"
+        },
+        "detalle_con_presupuesto": {
+          "texto": "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_con_presupuesto); aprobado el 2026-12-10 (SC-E21-29); {mes} en minúscula"
+        },
+        "detalle_sin_presupuesto": {
+          "texto": "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula"
+        }
+      },
+      "gastado": {
+        "titulo": {
+          "texto": "Lo que has gastado este mes",
+          "e14": "E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4"
+        }
+      },
+      "chat": {
+        "desglose": {
+          "sin_gastos": {
+            "texto": "Este mes todavía no registras gastos.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10"
+          }
+        }
+      },
+      "vacio": {
+        "registraElPrimero": {
+          "texto": "Registra el primero y aquí verás cómo va el mes.",
+          "e14": "E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado"
+        }
+      },
+      "errorAlCargar": {
+        "titulo": {
+          "texto": "No pudimos cargar el resumen.",
+          "e14": "E14-PPN 4.1, estado «Error de carga»"
+        },
+        "mensaje": {
+          "texto": "Tus datos están a salvo. Intenta de nuevo.",
+          "e14": "E14-PPN 4.1, estado «Error de carga»"
+        }
+      }
     }
   },
   "solo_android": {

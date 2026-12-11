@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { seguirPorAccesoNegado } from "../accesoNegado";
+import { leerPulso, type Pulso } from "../api/pulso";
+import { listarPendientes, type Pendientes } from "../api/repeticiones";
+import { Aviso } from "../componentes/Aviso";
+import { Boton } from "../componentes/Boton";
+import { GastoPorCategoria } from "../componentes/GastoPorCategoria";
+import { Pagina } from "../componentes/Pagina";
+import { TarjetaDelPulso } from "../componentes/TarjetaDelPulso";
+import { useFocoPendiente } from "../enfoque";
+import { hoyEnColombia, mesEnPalabras } from "../fechas";
+import { avisoDeFallo, type DatosDeAviso } from "../textos";
+import { textos } from "../textos/es.generated";
+import { PorConfirmar } from "./PorConfirmar";
+
+type Estado =
+  | { fase: "cargando" }
+  | { fase: "error"; aviso: DatosDeAviso }
+  | { fase: "listo"; pulso: Pulso; pendientes: Pendientes };
+
+const errorAlCargar: DatosDeAviso = {
+  tipo: "informacion",
+  titulo: textos.inicio.errorAlCargar.titulo,
+  mensaje: textos.inicio.errorAlCargar.mensaje,
+};
+
+// «Por confirmar» abre «Confirmar todos» en Movimientos (E14-PRR 4.8), como desde PN-01.
+const CONFIRMAR_TODOS = "/movimientos?confirmar=todos";
+
+// Inicio, el «Resumen del mes» (E14-PPN 4.1 y 4.1.2): el título es el mes de hoy en Colombia; de arriba abajo, el pulso
+// «Tu plata este mes», «Por confirmar» si hay fechas que ya llegaron y «Lo que has gastado este mes». El chat, el cuadro
+// de texto y «Ver detalle» llegan con el chat: «Registrar» sigue abriendo el formulario. Qué cuenta el pulso y cómo se
+// parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra.
+export function Inicio() {
+  const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
+  const [intento, setIntento] = useState(0);
+  const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
+  const pedirFoco = useFocoPendiente();
+
+  useEffect(() => {
+    let vigente = true;
+    void Promise.all([leerPulso(), listarPendientes()]).then(
+      ([pulso, pendientes]) => {
+        if (!vigente) return;
+        if (pulso.ok && pendientes.ok) {
+          // Sin un mes que decir no se inventa uno: el API siempre manda AAAA-MM.
+          setEstado(
+            mesEnPalabras(pulso.cuerpo.periodo) === null
+              ? { fase: "error", aviso: errorAlCargar }
+              : {
+                  fase: "listo",
+                  pulso: pulso.cuerpo,
+                  pendientes: pendientes.cuerpo,
+                },
+          );
+          return;
+        }
+        const fallo = pulso.ok ? pendientes : pulso;
+        if (!fallo.ok && !seguirPorAccesoNegado(fallo))
+          setEstado({
+            fase: "error",
+            aviso: avisoDeFallo(fallo, errorAlCargar),
+          });
+      },
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [intento]);
+
+  const recargar = () => {
+    setEstado({ fase: "cargando" });
+    setIntento(intento + 1);
+  };
+  // Después de confirmar se vuelve a pedir el pulso y lo pendiente, sin vaciar la pantalla: la cifra cambia.
+  const alTerminarPorConfirmar = (nuevo: DatosDeAviso) => {
+    setAviso(nuevo);
+    setIntento(intento + 1);
+    pedirFoco("titulo-de-pagina");
+  };
+
+  const listo = estado.fase === "listo" ? estado : null;
+  const periodo = listo?.pulso.periodo ?? hoyEnColombia().slice(0, 7);
+  return (
+    <Pagina
+      titulo={mesEnPalabras(periodo) ?? ""}
+      estado={aviso}
+      ancha
+      lateral={{ activo: "inicio", barraInferior: true }}
+    >
+      <div className="inicio">
+        {estado.fase === "error" && (
+          <>
+            <Aviso {...estado.aviso} />
+            <Boton variante="secundario" alTocar={recargar}>
+              {textos.acciones.intentarDeNuevo}
+            </Boton>
+          </>
+        )}
+        {listo?.pulso.con_movimientos && (
+          <TarjetaDelPulso pulso={listo.pulso} />
+        )}
+        {listo && listo.pendientes.pendientes.length > 0 && (
+          <PorConfirmar
+            datos={listo.pendientes}
+            hrefDeTodos={CONFIRMAR_TODOS}
+            alEmpezar={() => setAviso(null)}
+            alTerminar={alTerminarPorConfirmar}
+            refrescar={() => setIntento(intento + 1)}
+          />
+        )}
+        {listo?.pulso.con_movimientos && (
+          <GastoPorCategoria categorias={listo.pulso.categorias} />
+        )}
+        {listo && !listo.pulso.con_movimientos && (
+          <section className="tarjeta">
+            <h2 className="titulo-3">
+              {textos.movimientos.vacio.sinMovimientos}
+            </h2>
+            <p>{textos.inicio.vacio.registraElPrimero}</p>
+          </section>
+        )}
+      </div>
+    </Pagina>
+  );
+}

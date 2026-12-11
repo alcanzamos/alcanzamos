@@ -6,7 +6,9 @@ export const tokens = {
     "monte": {
       "base": "#1F5C55",
       "oscuro": "#174641",
-      "claro": "#DCEDE9"
+      "claro": "#DCEDE9",
+      "grafico-2": "#3E8277",
+      "grafico-3": "#5C9A90"
     },
     "teja": {
       "base": "#C4643B",
@@ -222,7 +224,12 @@ export const tokens = {
       "progreso-cumplido": "#2E6B45",
       "pista": "#D9D2C7",
       "llegada": "#C4643B",
-      "punto-sobre-marca": "#EFA27C"
+      "punto-sobre-marca": "#EFA27C",
+      "franja-1": "#1F5C55",
+      "franja-2": "#3E8277",
+      "franja-3": "#5C9A90",
+      "franja-otras": "#857F75",
+      "separador": "#FFFFFF"
     },
     "navegacion": {
       "activo": "#1F5C55",
