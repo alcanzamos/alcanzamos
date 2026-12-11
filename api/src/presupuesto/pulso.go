@@ -21,15 +21,25 @@ const (
 // o el de sin presupuesto, «Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.», que es también el de la
 // cuenta de un menor (E14-PPN 4.1.2.2).
 type Pulso struct {
-	Periodo        string   `json:"periodo"` // el mes de hoy en Colombia, AAAA-MM
-	Ingresos       *big.Int `json:"ingresos_centavos"`
-	Gastado        *big.Int `json:"gastado_centavos"`
-	PorGastar      *big.Int `json:"por_gastar_centavos"`
-	Faltan         *big.Int `json:"faltan_centavos"`
-	Quedan         *big.Int `json:"quedan_centavos"`
-	Estado         string   `json:"estado"`
-	ConPresupuesto bool     `json:"con_presupuesto"`
-	Adulta         bool     `json:"-"` // la cuenta es de una persona adulta; no va al JSON: el chat elige con ella el detalle de la cifra
+	Periodo        string              `json:"periodo"` // el mes de hoy en Colombia, AAAA-MM
+	Ingresos       *big.Int            `json:"ingresos_centavos"`
+	Gastado        *big.Int            `json:"gastado_centavos"`
+	PorGastar      *big.Int            `json:"por_gastar_centavos"`
+	Faltan         *big.Int            `json:"faltan_centavos"`
+	Quedan         *big.Int            `json:"quedan_centavos"`
+	Estado         string              `json:"estado"`
+	ConPresupuesto bool                `json:"con_presupuesto"`
+	ConMovimientos bool                `json:"con_movimientos"` // el mes tiene al menos un ingreso o un gasto; con false la app muestra el estado vacío
+	Categorias     []CategoriaDelPulso `json:"categorias"`      // hasta cuatro, de mayor a menor gasto; vacía (no nula) si no hay gasto
+	Adulta         bool                `json:"-"`               // la cuenta es de una persona adulta; no va al JSON: el chat elige con ella el detalle de la cifra
+}
+
+// CategoriaDelPulso es una fila de la barra «Lo que has gastado» del pulso: una categoría con lo gastado en ella, o «Otras»
+// (`Otras`), que suma las demás. Es la misma selección del desglose del chat (`DelMes.Desglose`).
+type CategoriaDelPulso struct {
+	Nombre  string   `json:"nombre"`
+	Gastado *big.Int `json:"gastado_centavos"`
+	Otras   bool     `json:"otras"`
 }
 
 // Pulso calcula el pulso del mes en curso de la persona con la fórmula de `pulsoDelMes` (E14-PPN 4.1.2.2): ingresos
@@ -37,7 +47,14 @@ type Pulso struct {
 // que suma, de cada categoría con presupuesto, el máximo entre 0 y presupuestado − gastado: una categoría pasada de su
 // presupuesto no resta de otra. Lee con la misma lectura de PN-06, así que es solo de lo propio. La cuenta de una persona
 // menor no tiene presupuesto: es lo que le entró menos lo que gastó.
+//
+// `Categorias` es el desglose del gasto del mes con la misma selección del chat (`DelMes.Desglose`) y, en la cuenta de un menor, con
+// las mismas categorías visibles (`DelMes.SoloVisibles`, con el catálogo de `ConCatalogo`: RN-011). `ConMovimientos` dice si el mes
+// tiene algún ingreso o gasto. Sin `ConCatalogo` responde ErrSinCatalogo antes de leer nada.
 func (s *Servicio) Pulso(ctx context.Context, persona string) (Pulso, error) {
+	if s.catalogo == nil {
+		return Pulso{}, ErrSinCatalogo
+	}
 	mes := fechas.HoyEnColombia(s.reloj.Ahora())
 	mes = mes.AddDate(0, 0, 1-mes.Day())
 	d, err := s.repo.Presupuesto(ctx, persona, mes)
@@ -61,8 +78,22 @@ func (s *Servicio) Pulso(ctx context.Context, persona string) (Pulso, error) {
 		}
 	}
 	balance := new(big.Int).Sub(new(big.Int).Sub(ingresos, gastado), porGastar)
+	mesDeLaPersona := delMesDe(d, mes)
+	if !d.Adulta {
+		visibles, err := s.catalogo.Categorias(ctx, persona)
+		if err != nil {
+			return Pulso{}, err
+		}
+		mesDeLaPersona = mesDeLaPersona.SoloVisibles(visibles)
+	}
+	desglose := mesDeLaPersona.Desglose()
+	categorias := make([]CategoriaDelPulso, len(desglose.Filas))
+	for i, f := range desglose.Filas {
+		categorias[i] = CategoriaDelPulso(f)
+	}
 	p := Pulso{Periodo: mes.Format(registro.FormatoDePeriodo), Ingresos: ingresos, Gastado: gastado, PorGastar: porGastar,
-		Faltan: new(big.Int), Quedan: new(big.Int), Estado: PulsoQuedan, ConPresupuesto: len(presupuestos) > 0, Adulta: d.Adulta}
+		Faltan: new(big.Int), Quedan: new(big.Int), Estado: PulsoQuedan, ConPresupuesto: len(presupuestos) > 0,
+		ConMovimientos: len(d.Ingresos) > 0 || len(d.Gastado) > 0, Categorias: categorias, Adulta: d.Adulta}
 	if balance.Sign() < 0 {
 		p.Estado, p.Faltan = PulsoFaltan, balance.Neg(balance)
 	} else {

@@ -49,8 +49,9 @@ func nuevoServidor(t *testing.T) *servidorDePrueba {
 	log := slog.New(slog.NewJSONHandler(registroDelLog, nil))
 	reloj := &relojtest.Fijo{T: time.Date(2026, 11, 2, 15, 0, 0, 0, time.UTC)}
 	enr := servidor.NuevoEnrutador(sesion.NuevoResolutor(pg.NuevoSesiones(pool), reloj), seguridad.NuevoRegistro(log), log).ConURLPublica(urlPublica)
-	registro.NuevoHandler(registro.NuevoServicio(pg.NuevoMovimientos(pool), reloj), log).Registrar(enr)
-	presupuesto.NuevoHandler(presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), reloj), log).Registrar(enr)
+	registros := registro.NuevoServicio(pg.NuevoMovimientos(pool), reloj)
+	registro.NuevoHandler(registros, log).Registrar(enr)
+	presupuesto.NuevoHandler(presupuesto.NuevoServicio(pg.NuevoPresupuestos(pool), reloj).ConCatalogo(registros), log).Registrar(enr)
 	api, err := enr.Construir()
 	if err != nil {
 		t.Fatal(err)

@@ -58,7 +58,7 @@ func TestPulsoDelMesFormula(t *testing.T) {
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {
 			repo := &repoFalso{presupuesto: c.d}
-			s := presupuesto.NuevoServicio(repo, relojDelDos())
+			s, _ := servicioDePulso(repo, todasLasVisibles())
 			p, err := s.Pulso(context.Background(), persona)
 			if err != nil {
 				t.Fatal(err)
@@ -83,7 +83,7 @@ func TestPulsoDelMesFormula(t *testing.T) {
 // Una cuenta de menor no tiene presupuesto: aunque la lectura traiga presupuestos, no restan ni cuentan.
 func TestPulsoDeUnMenorIgnoraLosPresupuestos(t *testing.T) {
 	d := datosDelPulso(false, []int64{5000000}, map[int]int64{alimentacion: 1500000}, map[int]int64{alimentacion: 4000000, transporte: 900000})
-	p, err := presupuesto.NuevoServicio(&repoFalso{presupuesto: d}, relojDelDos()).Pulso(context.Background(), persona)
+	p, err := pulsoCon(&repoFalso{presupuesto: d}).Pulso(context.Background(), persona)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestPulsoDeUnMenorIgnoraLosPresupuestos(t *testing.T) {
 func TestPulsoNoCuentaLoEsperadoNiLoPorConfirmar(t *testing.T) {
 	d := datosDelPulso(true, []int64{120000000}, map[int]int64{alimentacion: 85000000}, nil)
 	d.Recurrentes = []registro.Recurrente{salarioQuincenal()}
-	p, err := presupuesto.NuevoServicio(&repoFalso{presupuesto: d}, relojDelDos()).Pulso(context.Background(), persona)
+	p, err := pulsoCon(&repoFalso{presupuesto: d}).Pulso(context.Background(), persona)
 	if err != nil || p.Ingresos.Int64() != 120000000 || p.Quedan.Int64() != 35000000 {
 		t.Errorf("%+v, %v", p, err)
 	}
@@ -106,22 +106,29 @@ func TestPulsoNoCuentaLoEsperadoNiLoPorConfirmar(t *testing.T) {
 func TestPulsoSumasExactas(t *testing.T) {
 	d := datosDelPulso(true, nil, nil, nil)
 	d.Gastado = map[int]*big.Int{transporte: grande("18446744073709551614")}
-	p, err := presupuesto.NuevoServicio(&repoFalso{presupuesto: d}, relojDelDos()).Pulso(context.Background(), persona)
+	p, err := pulsoCon(&repoFalso{presupuesto: d}).Pulso(context.Background(), persona)
 	if err != nil || p.Faltan.String() != "18446744073709551614" {
 		t.Errorf("%+v, %v", p, err)
 	}
 }
 
 func TestPulsoPropagaElErrorDelRepositorio(t *testing.T) {
-	if _, err := presupuesto.NuevoServicio(&repoFalso{error: registro.ErrSinCuenta}, relojDelDos()).Pulso(context.Background(), persona); err != registro.ErrSinCuenta {
+	if _, err := pulsoCon(&repoFalso{error: registro.ErrSinCuenta}).Pulso(context.Background(), persona); err != registro.ErrSinCuenta {
 		t.Errorf("%v", err)
 	}
+}
+
+// pulsoCon es el servicio de producción del pulso: con el catálogo de visibles.
+func pulsoCon(repo presupuesto.Repositorio) *presupuesto.Servicio {
+	s, _ := servicioDePulso(repo, todasLasVisibles())
+	return s
 }
 
 func TestPulsoPorHTTP(t *testing.T) {
 	h := api(t, &repoFalso{presupuesto: datosDelPulso(true, []int64{120000000}, map[int]int64{arriendo: 85000000}, nil)}, dosDeNoviembre)
 	codigo, cuerpo, cabeceras := llamar(h, "GET", "/api/v1/pulso", "")
-	const quiero = `{"periodo":"2026-11","ingresos_centavos":120000000,"gastado_centavos":85000000,"por_gastar_centavos":0,"faltan_centavos":0,"quedan_centavos":35000000,"estado":"quedan","con_presupuesto":false}`
+	const quiero = `{"periodo":"2026-11","ingresos_centavos":120000000,"gastado_centavos":85000000,"por_gastar_centavos":0,"faltan_centavos":0,"quedan_centavos":35000000,"estado":"quedan","con_presupuesto":false,` +
+		`"con_movimientos":true,"categorias":[{"nombre":"Arriendo o cuota de vivienda","gastado_centavos":85000000,"otras":false}]}`
 	if codigo != 200 || cuerpo != quiero || cabeceras.Get("Cache-Control") != "no-store" {
 		t.Errorf("%d %s %q", codigo, cuerpo, cabeceras.Get("Cache-Control"))
 	}
