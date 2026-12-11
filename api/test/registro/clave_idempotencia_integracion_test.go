@@ -459,3 +459,141 @@ func TestPedidosALaVezConLaMismaClaveYOtroContenidoDejanUnSoloObjeto(t *testing.
 		}
 	}
 }
+
+// con pone la clave al final de un cuerpo JSON (que puede traer una repetición, con su propio objeto al final).
+func con(cuerpo, clave string) string { return cuerpo[:len(cuerpo)-1] + conClave(clave) + "}" }
+
+// Tabla de lo que es «el mismo contenido», contra la base y por HTTP: cada fila guarda `primero` con una clave y repite `repetido`
+// con la misma clave. Con otro contenido, `409` y ni una fila nueva ni un cambio en lo guardado; con el mismo, `201` y el mismo
+// cuerpo que la primera respuesta, también sin una fila nueva.
+func TestLaTablaDeContenidoIgualYContenidoDistintoPorHTTP(t *testing.T) {
+	s := nuevoServidor(t)
+	c, _ := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	base := func(extra string) string { return cuerpoDe("gasto", "1000", "2026-10-26", "4", extra) }
+	pasada := cuerpoDe("gasto", "65000000", "2026-08-15", "4", arriendo)
+	futura := cuerpoDe("gasto", "65000000", "2026-11-01", "4", arriendo)
+	casos := []struct {
+		nombre, primero, repetido string
+		igual                     bool
+	}{
+		{"idéntico", base(""), base(""), true},
+		{"descripción omitida y null", base(""), base(`,"descripcion":null`), true},
+		{"descripción omitida y vacía", base(""), base(`,"descripcion":""`), true},
+		{"descripción omitida y con blancos", base(""), base(`,"descripcion":"   "`), true},
+		{"descripción con blancos alrededor", base(`,"descripcion":" x "`), base(`,"descripcion":"x"`), true},
+		{"repetición pasada idéntica", pasada, pasada, true},
+		{"repetición futura idéntica", futura, futura, true},
+		{"la descripción de una repetición futura no se guarda", futura, strings.Replace(futura, "Arriendo", "Otro", 1), true},
+		{"descripción x y X", base(`,"descripcion":"x"`), base(`,"descripcion":"X"`), false},
+		{"descripción x y omitida", base(`,"descripcion":"x"`), base(""), false},
+		{"sin repetición y con repetición", base(""), base(arriendo), false},
+		{"periodicidad distinta en una repetición pasada", pasada, strings.Replace(pasada, "mensual", "anual", 1), false},
+		{"monto distinto en una repetición pasada", pasada, cuerpoDe("gasto", "65000001", "2026-08-15", "4", arriendo), false},
+		{"descripción distinta en una repetición pasada", pasada, strings.Replace(pasada, "Arriendo", "Otro", 1), false},
+		{"repetición pasada y movimiento solo", pasada, cuerpoDe("gasto", "65000000", "2026-08-15", "4", `,"descripcion":"Arriendo"`), false},
+		{"monto distinto en una repetición futura", futura, cuerpoDe("gasto", "1", "2026-11-01", "4", arriendo), false},
+		{"periodicidad distinta en una repetición futura", futura, strings.Replace(futura, "mensual", "anual", 1), false},
+		{"monto distinto", base(""), cuerpoDe("gasto", "99900", "2026-10-26", "4", ""), false},
+		{"fecha distinta", base(""), cuerpoDe("gasto", "1000", "2026-10-20", "4", ""), false},
+		{"categoría distinta", base(""), cuerpoDe("gasto", "1000", "2026-10-26", "3", ""), false},
+		{"medio distinto", base(""), strings.Replace(base(""), "transferencia", "efectivo", 1), false},
+	}
+	for i, caso := range casos {
+		t.Run(caso.nombre, func(t *testing.T) {
+			clave := fmt.Sprintf("0192f3c4-9999-4000-8000-%012d", i+1)
+			primera := c.llamar("POST", rutaMovimientos, con(caso.primero, clave))
+			if primera.Codigo != 201 {
+				t.Fatalf("primer guardado: %d %s", primera.Codigo, primera.Cuerpo)
+			}
+			guardado, movimientos, repeticiones := s.foto(), s.contar(`SELECT count(*) FROM movimiento`), s.contar(`SELECT count(*) FROM movimiento_recurrente`)
+			repetida := c.llamar("POST", rutaMovimientos, con(caso.repetido, clave))
+			if caso.igual && (repetida.Codigo != 201 || repetida.Cuerpo != primera.Cuerpo) {
+				t.Errorf("el mismo contenido: %d %s; se esperaba %s", repetida.Codigo, repetida.Cuerpo, primera.Cuerpo)
+			}
+			if !caso.igual && (repetida.Codigo != 409 || repetida.Cuerpo != reutilizada) {
+				t.Errorf("otro contenido: %d %s; se esperaba 409 %s", repetida.Codigo, repetida.Cuerpo, reutilizada)
+			}
+			if m, r := s.contar(`SELECT count(*) FROM movimiento`), s.contar(`SELECT count(*) FROM movimiento_recurrente`); m != movimientos || r != repeticiones {
+				t.Errorf("el pedido repetido dejó %d movimientos y %d repeticiones nuevos", m-movimientos, r-repeticiones)
+			}
+			if s.foto() != guardado {
+				t.Error("el pedido repetido cambió lo guardado")
+			}
+		})
+	}
+}
+
+// Dos pedidos a la vez con la misma clave, uno sin repetición y otro con repetición de fecha futura (tablas distintas, sin
+// restricción que los junte): en cada ronda queda un solo objeto con la clave, un pedido recibe `201` y el otro `409`.
+func TestLaCarreraEntreElMovimientoYLaRepeticionFuturaDejaUnObjetoUn201YUn409(t *testing.T) {
+	const rondas = 20
+	s := nuevoServidor(t)
+	c, persona := s.nuevaCuenta("laura@ejemplo.test", false, true)
+	for ronda := range rondas {
+		clave := fmt.Sprintf("0192f3c4-ffff-4000-8000-%012d", ronda)
+		cuerpos := []string{
+			cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(clave)),
+			cuerpoDe("gasto", "65000000", "2026-11-01", "4", arriendo+conClave(clave)),
+		}
+		var listos, salida sync.WaitGroup
+		listos.Add(1)
+		respuestas := make([]respuesta, 2)
+		for i := range 2 {
+			salida.Add(1)
+			go func() {
+				defer salida.Done()
+				listos.Wait()
+				respuestas[i] = s.enviarSinContar(c, 5000+ronda*2+i, cuerpos[i])
+			}()
+		}
+		listos.Done()
+		salida.Wait()
+		objetos := s.cuantosConClave(persona, clave) + s.repeticionesConClave(persona, clave)
+		if objetos != 1 {
+			t.Errorf("ronda %d: %d objetos con la clave, se esperaba 1", ronda, objetos)
+		}
+		codigos := []int{respuestas[0].Codigo, respuestas[1].Codigo}
+		if (codigos[0] != 201 || codigos[1] != 409) && (codigos[0] != 409 || codigos[1] != 201) {
+			t.Errorf("ronda %d: respuestas %v, se esperaban un 201 y un 409", ronda, codigos)
+		}
+		for _, r := range respuestas {
+			if r.Codigo == 409 && r.Cuerpo != reutilizada {
+				t.Errorf("ronda %d: el 409 dijo %s", ronda, r.Cuerpo)
+			}
+		}
+	}
+}
+
+// Corregir con PUT el movimiento guardado cambia su contenido: repetir el borrador con la misma clave es otro contenido, `409`,
+// y queda una sola fila con el monto que dejó el PUT (el borrador se corrige guardando con una clave nueva).
+func TestRepetirElBorradorDespuesDeUnPUTEs409YDejaElMontoDelPUT(t *testing.T) {
+	formas(t, func(t *testing.T, android bool) {
+		s := nuevoServidor(t)
+		c, persona := s.nuevaCuenta("laura@ejemplo.test", android, true)
+		borrador := cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(claveA))
+		creado := s.crear(c, borrador)
+		put := c.llamar("PUT", rutaMovimientos+"/"+*creado.MovimientoID, `{"tipo":"gasto","monto_centavos":2000,"fecha":"2026-10-26","categoria_id":4,"medio":"transferencia"}`)
+		if put.Codigo != 200 {
+			t.Fatalf("PUT: %d %s", put.Codigo, put.Cuerpo)
+		}
+		repetido := c.llamar("POST", rutaMovimientos, borrador)
+		if repetido.Codigo != 409 || repetido.Cuerpo != reutilizada {
+			t.Errorf("repetir el borrador tras el PUT: %d %s", repetido.Codigo, repetido.Cuerpo)
+		}
+		if n := s.cuantosConClave(persona, claveA); n != 1 || s.contar(`SELECT count(*) FROM movimiento`) != 1 {
+			t.Errorf("filas tras repetir el borrador: %d con la clave y %d en total, se esperaba 1", n, s.contar(`SELECT count(*) FROM movimiento`))
+		}
+		if m := s.detalle(c, *creado.MovimientoID); m.MontoCentavos != 2000 {
+			t.Errorf("el monto debe ser el del PUT: %d", m.MontoCentavos)
+		}
+		// Un PUT que deja el mismo contenido no cambia nada: repetir el borrador sigue siendo el mismo guardado.
+		const otra = "0192f3c4-bbbb-4000-8000-0000000000d2"
+		segundo := s.crear(c, cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(otra)))
+		if r := c.llamar("PUT", rutaMovimientos+"/"+*segundo.MovimientoID, `{"tipo":"gasto","monto_centavos":1000,"fecha":"2026-10-26","categoria_id":4,"medio":"transferencia"}`); r.Codigo != 200 {
+			t.Fatalf("PUT sin cambios: %d %s", r.Codigo, r.Cuerpo)
+		}
+		if r := c.llamar("POST", rutaMovimientos, cuerpoDe("gasto", "1000", "2026-10-26", "4", conClave(otra))); r.Codigo != 201 {
+			t.Errorf("tras un PUT sin cambios: %d %s", r.Codigo, r.Cuerpo)
+		}
+	})
+}

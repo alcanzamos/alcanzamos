@@ -185,6 +185,8 @@ func comprobarEscribeYNoAdministra(t *testing.T, pool *pgxpool.Pool, rol string)
 		"UPDATE persona SET etapa = etapa WHERE false",
 		"INSERT INTO sesion SELECT * FROM sesion WHERE false",
 		// La clave de idempotencia del guardado (sin tabla nueva): la aplicación la lee y la escribe en las dos tablas.
+		// El guardado con clave toma un candado consultivo de la transacción (no es de ninguna tabla: lo puede cualquier rol).
+		"SELECT pg_advisory_xact_lock(hashtextextended(gen_random_uuid()::text || '|' || gen_random_uuid()::text, 0))",
 		"SELECT clave_idempotencia FROM movimiento",
 		"SELECT clave_idempotencia FROM movimiento_recurrente",
 		"INSERT INTO movimiento (persona_id, tipo, monto, fecha, medio, categoria_id, clave_idempotencia) SELECT persona_id, 'gasto', 1, '2026-12-11', 'efectivo', 1, gen_random_uuid() FROM perfil_adulto WHERE false",
