@@ -8,7 +8,7 @@ import { Conversacion, CUADRO_DEL_CHAT } from "../componentes/Conversacion";
 import { GastoPorCategoria } from "../componentes/GastoPorCategoria";
 import { Pagina } from "../componentes/Pagina";
 import { TarjetaDelPulso } from "../componentes/TarjetaDelPulso";
-import { enviar } from "../chat";
+import { enviar, volverAInicio } from "../chat";
 import { enfocar, useFocoPendiente } from "../enfoque";
 import { navegar, useUbicacion } from "../enrutador";
 import { hoyEnColombia, mesEnPalabras } from "../fechas";
@@ -40,6 +40,8 @@ export function Inicio() {
   const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
   const pedirFoco = useFocoPendiente();
   const escribir = useUbicacion().parametros.has("escribir");
+  // En Inicio la conversación está en la página: la burbuja y el panel de otras pantallas se quitan.
+  useEffect(() => volverAInicio(), []);
   useEffect(() => {
     if (!escribir) return;
     enfocar(CUADRO_DEL_CHAT);

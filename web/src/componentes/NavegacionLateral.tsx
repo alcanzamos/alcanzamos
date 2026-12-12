@@ -16,7 +16,11 @@ export type Lugar = "inicio" | "movimientos" | "presupuesto" | "perfil";
 /** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
 export const RUTA_DE_PERFIL = "/cuenta/seguridad";
 
-const PANTALLAS_PRINCIPALES = ["/inicio", "/movimientos", "/presupuesto"];
+export const PANTALLAS_PRINCIPALES = [
+  "/inicio",
+  "/movimientos",
+  "/presupuesto",
+];
 
 /** «Registrar» abre el chat de Inicio con el cuadro de texto listo (E14-PPN 4.1.2.9); Inicio lee y quita el `?escribir`. */
 export const RUTA_DE_REGISTRAR = "/inicio?escribir";

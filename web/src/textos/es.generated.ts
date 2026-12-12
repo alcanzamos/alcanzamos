@@ -1361,6 +1361,16 @@ export const textos = {
         // E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10
         reintentar: "Intentar de nuevo",
       },
+      burbuja: {
+        // E14-PPN 4.1.2.10 (inicio.chat.burbuja.abrir); aprobado el 2026-12-10
+        abrir: "Abrir la conversación",
+        // E14-PPN 4.1.2.10 (inicio.chat.burbuja.nueva); aprobado el 2026-12-10
+        nueva: "Abrir la conversación. Hay una respuesta nueva.",
+      },
+      panel: {
+        // E14-PPN 4.1.2.10 (inicio.chat.panel.minimizar); aprobado el 2026-12-10
+        minimizar: "Minimizar",
+      },
     },
     vacio: {
       // E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado

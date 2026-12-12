@@ -5,7 +5,7 @@
 # publicado. Cómo se comprobó cada fecha: en el README de esta carpeta, «Imagen de ca-web».
 
 # Etapa 1: compila web/ (necesita diseno/: los tokens y las fuentes se importan desde ../diseno, y el logo desde
-# ../marca; de marca/ entran solo los dos logos que importa la web, color e inverso, D-152).
+# ../marca; de marca/ entran solo los dos logos y el símbolo inverso que importa la web, siempre por D-152).
 # Etiqueta node:24.22.1-alpine3.24 (la misma versión de Node que .azure-pipelines/web.yml),
 # digest del índice multiarquitectura; publicado en Docker Hub el 2026-10-22 (resuelto el 2026-10-22).
 FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS web
@@ -27,6 +27,7 @@ RUN npm ci
 COPY diseno /fuente/diseno
 COPY marca/logo-horizontal-color.svg /fuente/marca/logo-horizontal-color.svg
 COPY marca/logo-horizontal-inverso.svg /fuente/marca/logo-horizontal-inverso.svg
+COPY marca/simbolo-inverso.svg /fuente/marca/simbolo-inverso.svg
 COPY web ./
 RUN npm run build
 

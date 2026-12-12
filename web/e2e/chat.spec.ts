@@ -3,9 +3,11 @@ import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
 import { pulsoConSaldo } from "./datosDeInicio";
 import { hoyEs14DeDiciembre } from "./pantallas";
 
-// El chat de Inicio (E14-PPN 4.1.2): el cuadro de texto y las respuestas de formato fijo en cada corte de E14-GDA 12 y 13.
+// El chat de Inicio (E14-PPN 4.1.2): el cuadro de texto, las respuestas de formato fijo, la burbuja y la conversación
+// reabierta en cada corte de E14-GDA 12 y 13: hoja a pantalla completa hasta 599 px y panel de 420 px desde 600.
 const CORTES = [599, 600, 1023, 1024, 1199, 1200, 1679, 1680];
 const ALTO = 900;
+const PANEL = 420;
 
 const origen = "Con tus movimientos al 14 de diciembre";
 const respuestas: Record<string, unknown> = {
@@ -122,6 +124,8 @@ async function abrir(page: Page, ancho: number, ruta = "/inicio") {
 
 const cuadro = (page: Page) =>
   page.getByRole("textbox", { name: "Registra o pregunta algo" });
+const burbuja = (page: Page) =>
+  page.getByRole("button", { name: "Abrir la conversación" });
 const inferior = (page: Page) => page.locator("nav.navegacion-inferior");
 
 async function preguntar(page: Page, texto: string) {
@@ -131,7 +135,7 @@ async function preguntar(page: Page, texto: string) {
 
 test.describe("Chat de Inicio en cada corte", () => {
   for (const ancho of CORTES) {
-    test(`${ancho} px: el cuadro, la respuesta y su acción, sin desplazamiento y sin violaciones de axe`, async ({
+    test(`${ancho} px: el cuadro, la respuesta, la burbuja y la conversación reabierta (${ancho < 600 ? "hoja a pantalla completa" : "panel de 420 px"}), con foco y sin violaciones de axe`, async ({
       page,
     }) => {
       const mensajes = await abrir(page, ancho);
@@ -171,10 +175,65 @@ test.describe("Chat de Inicio en cada corte", () => {
         expect(caja.y + caja.height).toBeLessThanOrEqual(nav.y);
       }
 
-      // «Ver en Movimientos» lleva a Movimientos del mes de la respuesta.
+      // «Ver en Movimientos» lleva a Movimientos y el chat queda en la burbuja.
       await page.getByRole("link", { name: "Ver en Movimientos" }).click();
       await expect(page).toHaveURL(/\/movimientos\?periodo=2026-12$/);
+      await expect(burbuja(page)).toBeVisible();
+      // El símbolo de la marca se carga (la política de contenido deja pasar la imagen).
+      expect(
+        await burbuja(page)
+          .locator("img")
+          .evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0),
+      ).toBe(true);
+      const caja = (await burbuja(page).boundingBox())!;
+      expect(caja.width).toBe(64);
+      expect(caja.height).toBe(64);
+      if (ancho < 600) {
+        // 16 px del borde y 16 px sobre la navegación inferior.
+        expect(ancho - (caja.x + caja.width)).toBe(16);
+        const nav = (await inferior(page).boundingBox())!;
+        expect(nav.y - (caja.y + caja.height)).toBe(16);
+      } else {
+        expect(ancho - (caja.x + caja.width)).toBe(24);
+        expect(ALTO - (caja.y + caja.height)).toBe(24);
+      }
       await sinViolaciones(page);
+
+      // La conversación reabierta, en el último mensaje: hoja hasta 599 px y panel de 420 px desde 600.
+      await burbuja(page).click();
+      const panel = page.locator(".chat-panel");
+      await expect(panel).toBeVisible();
+      const medidas = (await panel.boundingBox())!;
+      if (ancho < 600) {
+        expect(medidas).toMatchObject({
+          x: 0,
+          y: 0,
+          width: ancho,
+          height: ALTO,
+        });
+      } else {
+        expect(medidas).toMatchObject({
+          x: ancho - PANEL,
+          y: 0,
+          width: PANEL,
+          height: ALTO,
+        });
+      }
+      await expect(panel.locator(".chat__respuesta")).toContainText(
+        "Lo que más pesa es Arriendo",
+      );
+      await expect(cuadro(page)).toBeFocused();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await sinViolaciones(page);
+
+      // Escape la cierra y el foco vuelve a la burbuja.
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(burbuja(page)).toBeFocused();
     });
   }
 });
@@ -325,6 +384,28 @@ test.describe("Chat de Inicio: teclado, foco y formatos", () => {
     await expect(
       inferior(page).getByRole("link", { name: "Registrar" }),
     ).toBeVisible();
+  });
+
+  test("el foco queda dentro del panel: Tab desde el último elemento vuelve a «Minimizar»", async ({
+    page,
+  }) => {
+    await abrir(page, 1280);
+    await preguntar(page, "¿En qué se me fue la plata?");
+    await page.getByRole("link", { name: "Ver en Movimientos" }).click();
+    await burbuja(page).click();
+    const panel = page.locator(".chat-panel");
+    await panel.getByRole("link", { name: "Usar el formulario" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(
+      panel.getByRole("button", { name: "Minimizar" }),
+    ).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(
+      panel.getByRole("link", { name: "Usar el formulario" }),
+    ).toBeFocused();
+    await panel.getByRole("button", { name: "Minimizar" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(burbuja(page)).toBeFocused();
   });
 });
 
@@ -506,4 +587,40 @@ test.describe("Chat de Inicio: el cuadro y el formulario", () => {
     await expect(registrar).toHaveAttribute("href", "/inicio?escribir");
     await expect(registrar).not.toHaveAttribute("aria-current", /.*/);
   });
+});
+
+test.describe("Chat de Inicio: la conversación reabierta", () => {
+  for (const [ancho, alto] of [
+    [360, 800],
+    [1440, 900],
+  ] as const)
+    test(`${ancho} × ${alto}: en la hoja o el panel, la respuesta nueva termina encima del cuadro y el foco sigue en él`, async ({
+      page,
+    }) => {
+      await abrir(page, ancho);
+      await page.setViewportSize({ width: ancho, height: alto });
+      await preguntar(page, "¿En qué se me fue la plata?");
+      await page.getByRole("link", { name: "Ver en Movimientos" }).click();
+      await burbuja(page).click();
+      const panel = page.locator(".chat-panel");
+      for (const pregunta of [
+        "¿Cuánto me queda este mes?",
+        "almuerzo 22 mil hoy",
+        "¿En qué se me fue la plata?",
+      ]) {
+        await preguntar(page, pregunta);
+        await expect
+          .poll(async () => {
+            const ultima = (await panel
+              .locator(".chat__respuesta")
+              .last()
+              .boundingBox())!;
+            const pie = (await panel.locator(".chat__pie").boundingBox())!;
+            return Math.round(ultima.y + ultima.height - pie.y);
+          })
+          .toBeLessThanOrEqual(1);
+        await expect(cuadro(page)).toBeFocused();
+      }
+      await sinViolaciones(page);
+    });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { enviar, escribir, useChat } from "../chat";
+import { enviar, escribir, llevarALaBurbuja, useChat } from "../chat";
 import { enfocar } from "../enfoque";
 import { textos } from "../textos/es.generated";
 import { Boton, BotonEnlace } from "./Boton";
@@ -15,7 +15,7 @@ const c = textos.inicio.chat;
 const PREGUNTAS = [c.sugerencia.queda, c.sugerencia.gasto];
 
 // La conversación de Inicio (E14-PPN 4.1.2.7): las respuestas, el cuadro de texto con «Enviar» y, debajo, el enlace
-// «Usar el formulario». Vive en la página de Inicio.
+// «Usar el formulario». Es la misma en la página de Inicio y en el panel que se reabre desde la burbuja.
 export function Conversacion() {
   const chat = useChat();
   const [vacio, setVacio] = useState(false);
@@ -27,7 +27,9 @@ export function Conversacion() {
     const tapado =
       fin.current.getBoundingClientRect().bottom -
       pie.current.getBoundingClientRect().top;
-    if (tapado > 0) window.scrollBy(0, tapado);
+    // En la página sube la ventana; en la hoja o el panel de la burbuja, el panel.
+    if (tapado > 0)
+      (fin.current.closest(".chat-panel") ?? window).scrollBy(0, tapado);
   }, [chat.mensajes, chat.pendiente]);
 
   // El botón que se toca desaparece al enviar («Enviar», las sugerencias del inicio, «Intentar de nuevo»): el foco
@@ -59,6 +61,7 @@ export function Conversacion() {
               key={m.id}
               respuesta={m.respuesta}
               alSugerir={(pregunta) => mandar(pregunta)}
+              alSeguir={llevarALaBurbuja}
               alReintentar={() => m.reintento && mandar(m.reintento, m.id)}
             />
           ),

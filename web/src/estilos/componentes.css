@@ -1741,11 +1741,9 @@
   }
 }
 
-/* En celular el cuadro queda encima de la navegación inferior de Inicio, que no lleva «Registrar» fijo: 8 de margen, 64 de
-   barra y 1 de su borde. */
 .chat__pie {
   position: sticky;
-  bottom: var(--espacio-0);
+  bottom: var(--alto-navegacion-inferior, var(--espacio-0));
   display: grid;
   gap: var(--espacio-1);
   padding-top: var(--espacio-2);
@@ -1766,10 +1764,77 @@
   padding-block: var(--espacio-2);
 }
 
-@media (max-width: 599.98px) {
-  .chat__pie {
-    bottom: calc(
-      var(--espacio-2) + var(--espacio-16) + var(--ancho-borde-fino)
-    );
+/* La burbuja del chat minimizado (E14-PPN 4.1.2.7): 64 px, en el color del botón primario, a 16 px de los bordes y sobre
+   la navegación inferior (su alto lo mide NavegacionInferior); con riel o barra lateral, a 24 px. */
+.chat-burbuja {
+  position: fixed;
+  right: var(--espacio-4);
+  bottom: calc(
+    var(--alto-navegacion-inferior, var(--espacio-0)) + var(--espacio-4)
+  );
+  display: grid;
+  place-items: center;
+  width: var(--espacio-16);
+  height: var(--espacio-16);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-total);
+  background: var(--color-accion-primaria-fondo);
+  cursor: pointer;
+}
+
+.chat-burbuja:active {
+  background: var(--color-accion-primaria-fondo-presionado);
+}
+
+.chat-burbuja img {
+  width: var(--espacio-8);
+  height: var(--espacio-8);
+}
+
+.chat-burbuja__punto {
+  position: absolute;
+  top: var(--espacio-2);
+  right: var(--espacio-2);
+  width: var(--espacio-3);
+  height: var(--espacio-3);
+  border: var(--ancho-borde-grueso) solid var(--color-fondo-superficie);
+  border-radius: var(--radio-total);
+  background: var(--color-estado-atencion-icono);
+}
+
+/* La conversación reabierta: hoja a pantalla completa hasta 599 px y panel de 420 px (3/4 de la columna de 560) a la
+   derecha desde 600, sobre el contenido. */
+.chat-panel {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  padding: var(--espacio-4);
+  overflow-y: auto;
+  background: var(--color-fondo-pagina);
+}
+
+.chat-panel .chat {
+  flex: 1;
+  align-content: space-between;
+}
+
+.chat-panel .chat__pie {
+  bottom: var(--espacio-0);
+}
+
+@media (min-width: 600px) {
+  .chat-burbuja {
+    right: var(--espacio-6);
+    bottom: var(--espacio-6);
+  }
+
+  .chat-panel {
+    inset: 0 0 0 auto;
+    width: calc(var(--tamano-columna-contenido) * 3 / 4);
+    border-left: var(--ancho-borde-fino) solid var(--color-borde-decorativo);
   }
 }
