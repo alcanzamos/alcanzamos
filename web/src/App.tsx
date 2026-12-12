@@ -9,6 +9,7 @@ import { Entrar } from "./pantallas/Entrar";
 import { Ingresos } from "./pantallas/Ingresos";
 import { Inicio } from "./pantallas/Inicio";
 import { Movimientos } from "./pantallas/Movimientos";
+import { PaginaNoEncontrada } from "./pantallas/PaginaNoEncontrada";
 import { Politica } from "./pantallas/Politica";
 import { Presupuesto } from "./pantallas/Presupuesto";
 import { Privacidad } from "./pantallas/Privacidad";
@@ -51,7 +52,9 @@ const pantallas: Record<string, () => ReactElement> = {
   "/ingresos": Ingresos,
 };
 
-// Rutas de la app. `/` y toda ruta que no existe llevan a `/entrar`: no hay una pantalla de «no encontrada» en E14.
+// Rutas de la app. `/` lleva a `/entrar`. Una ruta que no existe muestra la página que no existe (E14-PCP 4.17) y se
+// queda en la dirección escrita, con sesión o sin ella; una ruta que existe y pide sesión sigue mandando a `/entrar`
+// con el 401 de su pantalla.
 export function App() {
   const { ruta } = useUbicacion();
   const Pantalla = pantallas[ruta];
@@ -59,5 +62,6 @@ export function App() {
   useEffect(() => {
     if (!conBorrador) reiniciarBorrador();
   }, [conBorrador]);
-  return Pantalla ? <Pantalla /> : <Redirigir a="/entrar" />;
+  if (Pantalla) return <Pantalla />;
+  return ruta === "/" ? <Redirigir a="/entrar" /> : <PaginaNoEncontrada />;
 }

@@ -2358,6 +2358,20 @@
         "e14": "E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino"
       }
     },
+    "paginaNoEncontrada": {
+      "titulo": {
+        "texto": "Esa página no está.",
+        "e14": "E14-PCP 4.17 (página que no existe), fila 1; aprobado por el dueño el 2026-12-11"
+      },
+      "mensaje": {
+        "texto": "Revisa la dirección o vuelve al inicio.",
+        "e14": "E14-PCP 4.17 (página que no existe), fila 2; aprobado por el dueño el 2026-12-11"
+      },
+      "irAlInicio": {
+        "texto": "Ir al inicio",
+        "e14": "E14-PCP 4.17 (página que no existe), fila 3; aprobado por el dueño el 2026-12-11"
+      }
+    },
     "inicio": {
       "destino": {
         "texto": "Inicio",

@@ -587,16 +587,13 @@ test.describe("PN-74 · Elige tu contraseña (/verificar?t=)", () => {
 });
 
 test.describe("rutas", () => {
-  test("/ y las rutas desconocidas llevan a /entrar que no tiene violaciones", async ({
-    page,
-  }) => {
+  // Las rutas que no existen tienen su pantalla: rutaDesconocida.spec.ts.
+  test("/ lleva a /entrar, que no tiene violaciones", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/entrar$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Inicia sesión" }),
     ).toBeVisible();
     await sinViolaciones(page);
-    await page.goto("/ruta-que-no-existe");
-    await expect(page).toHaveURL(/\/entrar$/);
   });
 });
