@@ -74,9 +74,10 @@ const guardados = (pedidos: { metodo: string; cuerpo: unknown }[]) =>
 
 test.describe("PN-01 · Formulario de registro (US-51)", () => {
   // Control del número de pasos del registro (RNF-001, D-165): el tiempo no se cronometra aquí. Lo que se fija es
-  // cuántas interacciones cuesta el camino del formulario: son cinco desde Inicio, con «Hoy», empezando por «Usar el
-  // formulario»; la categoría cuenta porque todavía no existe el motor de reglas que la sugiere (D-165).
-  test("un gasto en efectivo: desde Inicio, cinco interacciones por el formulario, y vuelve a PN-01 con «Listo, registramos tu gasto de $45.000.»", async ({
+  // cuántas interacciones cuesta cada camino (E14-PPN 4.1.2.9: el chat y el formulario). Por el formulario son cinco
+  // desde Inicio, con «Hoy», empezando por «Usar el formulario»; la categoría cuenta porque el formulario a mano no la
+  // sugiere (D-165). Por el chat son tres: escribir, enviar y «Guardar». Los dos vuelven a Inicio con el aviso de 3.1.
+  test("un gasto en efectivo: desde Inicio, cinco interacciones por el formulario, y vuelve a Inicio con «Listo, registramos tu gasto de $45.000.»", async ({
     page,
   }) => {
     await hoyEs26DeOctubre(page);
@@ -112,7 +113,7 @@ test.describe("PN-01 · Formulario de registro (US-51)", () => {
     await page.getByRole("button", { name: "Guardar" }).click();
     interacciones++; // 5. guardar
 
-    await expect(page).toHaveURL(/\/movimientos$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     await expect(
       page.getByRole("status").filter({
         hasText: "Listo, registramos tu gasto de $45.000.",
@@ -127,6 +128,63 @@ test.describe("PN-01 · Formulario de registro (US-51)", () => {
         fecha: "2026-10-26",
         categoria_id: 16,
         medio: "efectivo",
+      },
+    ]);
+  });
+
+  test("un gasto por el chat: desde Inicio, tres interacciones (escribir, enviar y «Guardar») y el aviso de 3.1 en la tarjeta", async ({
+    page,
+  }) => {
+    await hoyEs26DeOctubre(page);
+    const pedidos = await api(page);
+    await page.route("**/api/v1/chat/mensajes", (ruta) =>
+      ruta.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          texto: "¿Guardamos este gasto?",
+          bloque: {
+            tipo: "confirmacion",
+            id_borrador: "0192f3c4-aaaa-4000-8000-000000000045",
+            borrador: {
+              tipo: "gasto",
+              monto_centavos: 4500000,
+              categoria: { id: 16, nombre: "Otros gastos", sugerida: true },
+              fecha: "2026-10-26",
+              medio: "efectivo",
+              descripcion: null,
+            },
+          },
+          origen: null,
+        }),
+      }),
+    );
+    await page.goto("/inicio");
+    const cuadro = page.getByRole("textbox", {
+      name: "Registra o pregunta algo",
+    });
+    let interacciones = 0;
+    await cuadro.fill("45 mil otros gastos");
+    interacciones++; // 1. escribir
+    await page.getByRole("button", { name: "Enviar" }).click();
+    interacciones++; // 2. enviar
+    await page.getByRole("button", { name: "Guardar" }).click();
+    interacciones++; // 3. guardar
+
+    await expect(
+      page.locator(".chat__borrador").getByRole("status"),
+    ).toHaveText("Listo, registramos tu gasto de $45.000.");
+    await expect(page).toHaveURL(/\/inicio$/);
+    await sinViolaciones(page);
+    expect(interacciones).toBe(3);
+    expect(guardados(pedidos)).toEqual([
+      {
+        monto_centavos: 4500000,
+        tipo: "gasto",
+        fecha: "2026-10-26",
+        categoria_id: 16,
+        medio: "efectivo",
+        clave_idempotencia: "0192f3c4-aaaa-4000-8000-000000000045",
       },
     ]);
   });
@@ -310,7 +368,7 @@ test.describe("PN-03 · Se repite (US-51)", () => {
     ).toBeChecked();
 
     await page.getByRole("button", { name: "Guardar" }).click();
-    await expect(page).toHaveURL(/\/movimientos$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     await expect(
       page.getByRole("status").filter({
         hasText: "Listo, registramos tu gasto de $650.000.",
@@ -437,9 +495,10 @@ test.describe("Borrador del registro (E14-PPN v1.16, 3.1)", () => {
     await page.getByRole("link", { name: "Usar el formulario" }).click();
     await page.getByLabel("Monto").fill("45.000");
     await page.getByRole("radio", { name: "Otros gastos" }).check();
+    // Atrás vuelve a donde se vino: Inicio, que abrió el formulario con «Usar el formulario».
     await page.getByRole("link", { name: "Atrás" }).click();
-    await expect(page).toHaveURL(/\/movimientos$/);
-    // De PN-01 a PN-71 por el historial: el borrador ya se vació al salir del formulario.
+    await expect(page).toHaveURL(/\/inicio$/);
+    // De Inicio a PN-71 por el historial: el borrador ya se vació al salir del formulario.
     for (let i = 0; i < 4; i++) await page.goBack();
     await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
 

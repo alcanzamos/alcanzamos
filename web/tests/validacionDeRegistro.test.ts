@@ -13,6 +13,9 @@ const lleno: Borrador = {
   texto: "",
   delCuadro: false,
   variosMovimientos: false,
+  clave: null,
+  delChat: null,
+  origen: null,
 };
 const hoy = "2026-10-26";
 const errores = (

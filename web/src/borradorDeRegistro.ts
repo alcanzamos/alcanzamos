@@ -26,6 +26,12 @@ export type Borrador = {
   delCuadro: boolean;
   /** El texto traía más de un movimiento y solo se propuso el primero (D-077). */
   variosMovimientos: boolean;
+  /** La clave de idempotencia del guardado: la crea «Corregir» del chat al abrir el formulario, una sola vez. */
+  clave: string | null;
+  /** El `id_borrador` del chat que «Corregir» abrió: al guardar, esa tarjeta queda guardada. */
+  delChat: string | null;
+  /** A donde vuelve el Atrás del formulario; `null` hasta que el formulario lo toma al abrirse. */
+  origen: string | null;
 };
 
 const vacio: Borrador = {
@@ -39,6 +45,9 @@ const vacio: Borrador = {
   texto: "",
   delCuadro: false,
   variosMovimientos: false,
+  clave: null,
+  delChat: null,
+  origen: null,
 };
 
 /** Los campos de «Corregir» de PN-02, llenos con lo que ya tiene el movimiento (E14-PRR 4.2). */
@@ -53,6 +62,9 @@ export const borradorDeMovimiento = (m: Movimiento): Borrador => ({
   texto: "",
   delCuadro: false,
   variosMovimientos: false,
+  clave: null,
+  delChat: null,
+  origen: null,
 });
 
 let actual = vacio;

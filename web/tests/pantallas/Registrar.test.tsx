@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cambiarBorrador } from "../../src/borradorDeRegistro";
+import { navegar } from "../../src/enrutador";
 import { avisoDeLlegada } from "../../src/llegada";
 import { Registrar } from "../../src/pantallas/Registrar";
 import { json, porTexto, simularApi, type Pedido } from "../ayudas";
@@ -69,9 +70,10 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Registrar" }),
     ).toBeInTheDocument();
+    // Abierto por un enlace directo, Atrás lleva a Inicio.
     expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
       "href",
-      "/movimientos",
+      "/inicio",
     );
     const etiquetas = [
       ...document.querySelectorAll("legend, label.campo__etiqueta"),
@@ -309,17 +311,33 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
     });
   });
 
+  describe("Atrás vuelve a donde se vino", () => {
+    it("desde Ingresos, Atrás lleva a Ingresos con su dirección; al guardar se vuelve a Inicio", async () => {
+      api();
+      navegar("/ingresos?periodo=2026-10");
+      navegar("/registrar");
+      await abrir();
+      expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
+        "href",
+        "/ingresos?periodo=2026-10",
+      );
+      escribirMonto("45.000");
+      elegir("Otros gastos");
+      elegir("Efectivo");
+      guardar();
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    });
+  });
+
   describe("guardar", () => {
-    it("un gasto en efectivo: manda centavos enteros y vuelve a PN-01 con «Listo, registramos tu gasto de $45.000.»", async () => {
+    it("un gasto en efectivo: manda centavos enteros y vuelve a Inicio con «Listo, registramos tu gasto de $45.000.»", async () => {
       const pedidos = api();
       await abrir();
       escribirMonto("45.000");
       elegir("Otros gastos");
       elegir("Efectivo");
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(guardados(pedidos)).toEqual([
         {
           metodo: "POST",
@@ -349,9 +367,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
         target: { value: "Mercado" },
       });
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(guardados(pedidos)[0]?.cuerpo).toMatchObject({
         monto_centavos: 12345678,
         medio: "transferencia",
@@ -371,9 +387,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       elegir("Transferencia");
       elegir("Salario");
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(guardados(pedidos)[0]?.cuerpo).toMatchObject({
         tipo: "ingreso",
         categoria_id: 17,
@@ -395,9 +409,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       elegir("Otros gastos");
       elegir("Efectivo");
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(guardados(pedidos)[0]?.cuerpo).toMatchObject({
         fecha: "2026-12-20",
       });
@@ -414,9 +426,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       elegir("Otros gastos");
       elegir("Efectivo");
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       document.body.innerHTML = "";
       render(<Registrar />);
       await screen.findByRole("radio", { name: "Alimentación" });
@@ -440,9 +450,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       guardar();
       expect(guardados(pedidos)).toHaveLength(1);
       salir(json(201, creado));
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
     });
   });
 
@@ -460,9 +468,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       expect(screen.getByText("Se repite: Cada mes")).toBeInTheDocument();
       expect(screen.queryByText("No se repite")).not.toBeInTheDocument();
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(guardados(pedidos)[0]?.cuerpo).toMatchObject({
         fecha: "2026-08-15",
         repeticion: { periodicidad: "mensual" },
@@ -491,9 +497,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       });
       await abrir();
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(avisoDeLlegada()?.titulo).toBe(
         "Listo. Tu ingreso de $1.200.000 queda por confirmar el 20 de diciembre de 2026.",
       );
@@ -510,9 +514,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
       });
       await abrir();
       guardar();
-      await waitFor(() =>
-        expect(window.location.pathname).toBe("/movimientos"),
-      );
+      await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
       expect(avisoDeLlegada()?.titulo).toBe(
         "Listo. Tu gasto de $90.000 queda por confirmar el 1 de noviembre de 2026.",
       );

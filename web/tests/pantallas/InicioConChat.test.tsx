@@ -248,15 +248,15 @@ describe("Inicio con chat: errores", () => {
 });
 
 describe("Inicio con chat: formatos y enlaces", () => {
-  it("la confirmación se ve sin «Guardar»; «Usar el formulario» sigue ahí como único camino al formulario", async () => {
+  it("la confirmación trae «Guardar» y «Corregir»; «Usar el formulario» sigue ahí", async () => {
     api();
     alChatear = () => json(200, d.borrador);
     await abrir();
     escribir("almuerzo 22 mil hoy");
     enviar();
     expect(await screen.findByText("¿Guardamos este gasto?")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Corregir" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Corregir" })).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Usar el formulario" }),
     ).toBeVisible();

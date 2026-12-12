@@ -446,10 +446,10 @@ describe("El paso «Revisa y confirma» (RF-004, RN-001, D-084)", () => {
     expect(screen.getByRole("radio", { name: "Gasto" })).toHaveFocus();
     expect(window.location.pathname).toBe("/registrar");
     expect(guardados(pedidos)).toHaveLength(0);
-    // Fuera del paso, «Atrás» vuelve a ser el enlace a PN-01.
+    // Fuera del paso, «Atrás» vuelve a ser el enlace a donde se vino (con un enlace directo, Inicio).
     expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
       "href",
-      "/movimientos",
+      "/inicio",
     );
     expect(
       screen.queryByRole("button", { name: "Atrás" }),

@@ -48,7 +48,11 @@ export const obtenerProximas = (periodicidad: Periodicidad, inicio: string) =>
 export const obtenerCategorias = () =>
   pedir<CatalogoDeCategorias>("GET", "/api/v1/categorias");
 
-export function guardarMovimiento(s: Solicitud) {
+/**
+ * `clave`: la clave de idempotencia (api/README.md, «Guardar un movimiento»). Con la misma clave, dos toques o un
+ * reintento dejan un solo movimiento; el borrador del chat usa su `id_borrador` y «Corregir», una clave propia.
+ */
+export function guardarMovimiento(s: Solicitud, clave?: string) {
   const resto = JSON.stringify({
     tipo: s.tipo,
     fecha: s.fecha,
@@ -56,6 +60,7 @@ export function guardarMovimiento(s: Solicitud) {
     medio: s.medio,
     ...(s.descripcion.trim() ? { descripcion: s.descripcion.trim() } : {}),
     ...(s.periodicidad ? { repeticion: { periodicidad: s.periodicidad } } : {}),
+    ...(clave ? { clave_idempotencia: clave } : {}),
   });
   // `JSON.stringify` no escribe un `bigint`: los centavos se pegan como dígitos, sin pasar por un `number`.
   return pedir<ResultadoDelRegistro>(

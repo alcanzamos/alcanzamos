@@ -1628,6 +1628,47 @@
   overflow-wrap: anywhere;
 }
 
+/* Lo que dice Alcanzamos lleva su avatar a la izquierda (E14-PPN 4.1.2.3): el símbolo de 16 px en un círculo de 32 en el
+   color del botón primario, como la burbuja. */
+.chat__alcanzamos {
+  display: grid;
+  grid-template-columns: var(--espacio-8) minmax(0, 1fr);
+  gap: var(--espacio-2);
+  align-items: start;
+}
+
+.chat__avatar {
+  display: grid;
+  place-items: center;
+  width: var(--espacio-8);
+  height: var(--espacio-8);
+  border-radius: var(--radio-total);
+  background: var(--color-accion-primaria-fondo);
+}
+
+.chat__avatar img {
+  width: var(--espacio-4);
+  height: var(--espacio-4);
+}
+
+.chat__saludo p,
+.chat__alcanzamos .chat__puntos {
+  align-self: center;
+  margin: 0;
+}
+
+.chat__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.chat__contador {
+  justify-self: end;
+  margin: 0;
+}
+
 .chat__respuesta {
   justify-self: start;
   max-width: 100%;

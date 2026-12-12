@@ -5,6 +5,8 @@ import { useSyncExternalStore, type MouseEvent } from "react";
 const EVENTO = "alcanzamos:navegacion";
 
 let huboNavegacion = false;
+/** La dirección desde la que se llegó a la actual con la última navegación que sumó una entrada al historial. */
+let desde: string | null = null;
 
 function suscribir(avisar: () => void) {
   window.addEventListener("popstate", avisar);
@@ -31,10 +33,14 @@ export function navegar(
   estado: unknown = null,
 ) {
   huboNavegacion = true;
+  if (!reemplazar) desde = instantanea();
   if (reemplazar) window.history.replaceState(estado, "", destino);
   else window.history.pushState(estado, "", destino);
   window.dispatchEvent(new Event(EVENTO));
 }
+
+/** A dónde vuelve un Atrás que lleva «a donde vino»: `null` si la pantalla se abrió con un enlace directo. */
+export const rutaAnterior = () => desde;
 
 /** Verdadero cuando la pantalla apareció por una navegación (no en la carga inicial): ahí se mueve el foco al título. */
 export const llegoNavegando = () => huboNavegacion;

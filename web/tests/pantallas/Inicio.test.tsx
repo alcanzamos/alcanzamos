@@ -84,7 +84,7 @@ async function abrir() {
 }
 
 describe("Inicio (E14-PPN 4.1 y 4.1.2)", () => {
-  it("es la ruta /inicio: el título es el mes de hoy en Colombia y pide el pulso y lo por confirmar", async () => {
+  it("es la ruta /inicio: el título es el mes de hoy en Colombia y pide la cuenta (para el saludo), el pulso y lo por confirmar", async () => {
     const pedidos = api();
     await abrir();
     expect(
@@ -92,6 +92,7 @@ describe("Inicio (E14-PPN 4.1 y 4.1.2)", () => {
     ).toBeInTheDocument();
     expect(document.title).toBe("Diciembre · Alcanzamos");
     expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`).sort()).toEqual([
+      "GET /api/v1/cuenta",
       "GET /api/v1/pulso",
       "GET /api/v1/repeticiones/pendientes",
     ]);

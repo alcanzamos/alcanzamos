@@ -25,12 +25,19 @@ import {
   borradorDeMovimiento,
   cambiarBorrador,
   reiniciarBorrador,
+  RUTAS_DEL_BORRADOR,
   useBorrador,
   type Borrador,
 } from "../borradorDeRegistro";
+import { marcarGuardado, yaSeGuardo } from "../chat";
 import { formatearPesos, leerMonto } from "../dinero";
 import { useFocoPendiente } from "../enfoque";
-import { alTocarEnlace, navegar, useUbicacion } from "../enrutador";
+import {
+  alTocarEnlace,
+  navegar,
+  rutaAnterior,
+  useUbicacion,
+} from "../enrutador";
 import { diaEnPalabras, hoyEnColombia } from "../fechas";
 import { irConMensaje } from "../llegada";
 import {
@@ -206,23 +213,41 @@ export function FormularioDeMovimiento({
     const { solicitud } = revisado;
     const respuesta = original
       ? await corregirMovimiento(solicitud, original)
-      : await guardarMovimiento(solicitud);
+      : await guardarMovimiento(solicitud, borrador.clave ?? undefined);
     setEnviando(false);
     if (respuesta.ok && corregir) {
       corregir.alTerminar(avisos.cambiosGuardados);
       return;
     }
-    if (respuesta.ok) {
-      reiniciarBorrador();
-      irConMensaje(
-        "/movimientos",
-        avisoDeRegistro(
-          solicitud.tipo,
-          solicitud.fecha,
-          respuesta.cuerpo.movimiento_id !== null,
-          solicitud.montoCentavos,
-        ),
+    // Con la clave de «Corregir» del chat, un 409 de clave reutilizada es que un intento anterior sí se guardó.
+    if (respuesta.ok || yaSeGuardo(respuesta)) {
+      const aviso = avisoDeRegistro(
+        solicitud.tipo,
+        solicitud.fecha,
+        respuesta.ok
+          ? respuesta.cuerpo.movimiento_id !== null
+          : !solicitud.periodicidad || solicitud.fecha <= hoy,
+        solicitud.montoCentavos,
       );
+      if (borrador.delChat)
+        marcarGuardado(
+          borrador.delChat,
+          {
+            tipo: solicitud.tipo,
+            monto_centavos: String(solicitud.montoCentavos),
+            categoria: {
+              id: solicitud.categoriaId,
+              nombre: nombresDeCategoria[`c${solicitud.categoriaId}`] ?? "",
+              sugerida: false,
+            },
+            fecha: solicitud.fecha,
+            medio: solicitud.medio,
+            descripcion: solicitud.descripcion.trim() || null,
+          },
+          aviso,
+        );
+      reiniciarBorrador();
+      irConMensaje("/inicio", aviso);
       return;
     }
     if (seguirPorAccesoNegado(respuesta)) return;
@@ -679,13 +704,20 @@ export function FormularioDeMovimiento({
   );
 }
 
-// El formulario de registro: se llega desde «Registrar» de PN-01 y vuelve a PN-01 al guardar (D-164). Atrás también
-// vuelve a PN-01, salvo con «Revisa y confirma» abierto: ahí es «Volver al formulario», como en Android. «Registrar un
+// El formulario de registro: se llega desde «Usar el formulario» o «Corregir» del chat de Inicio y al guardar se vuelve a
+// Inicio con el aviso (E14-PPN 3.1 y 4.1.2.9). Atrás vuelve a donde se vino (con un enlace directo, a Inicio), salvo con
+// «Revisa y confirma» abierto: ahí es «Volver al formulario», como en Android. «Registrar un
 // ingreso» de PN-07 y PN-08 (E14-PPA 4.2 y 4.3) llega con `?tipo=ingreso`: el Tipo queda en «Ingreso» y el parámetro
 // sale de la dirección, para que volver de PN-03 no deshaga lo que la persona cambió.
 export function Registrar() {
   const [volver, setVolver] = useState<(() => void) | null>(null);
   const { parametros } = useUbicacion();
+  // Se toma al abrir y vive en el borrador, para que el viaje a PN-03 y de vuelta no lo cambie.
+  const guardado = useBorrador().origen;
+  const [origen] = useState(() => guardado ?? origenDelFormulario());
+  useEffect(() => {
+    if (guardado === null) cambiarBorrador({ origen });
+  }, [guardado, origen]);
   const conIngreso = parametros.get("tipo") === "ingreso";
   useEffect(() => {
     if (!conIngreso) return;
@@ -695,7 +727,7 @@ export function Registrar() {
   return (
     <Pagina
       titulo={r.titulo}
-      atras={volver ?? "/movimientos"}
+      atras={volver ?? origen}
       registro
       lateral={{ registrarSecundario: true }}
     >
@@ -704,4 +736,13 @@ export function Registrar() {
       />
     </Pagina>
   );
+}
+
+/** La pantalla desde la que se abrió el formulario; con un enlace directo, Inicio. */
+function origenDelFormulario() {
+  const anterior = rutaAnterior();
+  const ruta = anterior?.split("?")[0];
+  return anterior && ruta && !RUTAS_DEL_BORRADOR.includes(ruta)
+    ? anterior
+    : "/inicio";
 }

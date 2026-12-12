@@ -173,7 +173,9 @@ for (const ancho of anchos) {
       await page.getByRole("radio", { name: "Efectivo" }).check();
       await escribirLaDescripcion(page);
       await page.getByRole("button", { name: "Guardar" }).click();
-      await expect(page).toHaveURL(/\/movimientos$/);
+      // Al guardar se vuelve a Inicio (E14-PPN 3.1); la descripción se mira en Movimientos.
+      await expect(page).toHaveURL(/\/inicio$/);
+      await page.goto("/movimientos");
 
       await enLaListaYEnElDetalle(page);
     });

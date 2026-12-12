@@ -90,16 +90,35 @@ describe("RespuestaDelChat: los formatos fijos de E14-PPN 4.1.2.4", () => {
     ]);
   });
 
-  it("confirmación: muestra el borrador sin «Guardar» ni «Corregir» (llegan con la entrega del borrador)", () => {
+  it("confirmación: el borrador con la categoría «(sugerida)», «Guardar» y «Corregir»", () => {
     mostrar(d.borrador);
     expect(screen.getByText("¿Guardamos este gasto?")).toBeVisible();
     const borrador = document.querySelector(".chat__borrador")!;
     expect(borrador).toHaveTextContent("$22.000");
-    expect(borrador).toHaveTextContent("Alimentación");
+    expect(borrador).toHaveTextContent("Alimentación (sugerida)");
     expect(borrador).toHaveTextContent(
       "Gasto · Efectivo · 14 de diciembre de 2026",
     );
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Guardar",
+      "Corregir",
+    ]);
+  });
+
+  it("confirmación con una categoría que no es sugerida: sin «(sugerida)»", () => {
+    mostrar({
+      ...d.borrador,
+      bloque: {
+        ...d.borrador.bloque,
+        borrador: {
+          ...d.borrador.bloque.borrador,
+          categoria: { id: 1, nombre: "Alimentación", sugerida: false },
+        },
+      },
+    });
+    expect(document.querySelector(".chat__borrador")).not.toHaveTextContent(
+      "(sugerida)",
+    );
   });
 
   it("no-sabemos y no-entendimos: el texto del API y las sugerencias como chips que envían esa pregunta", () => {

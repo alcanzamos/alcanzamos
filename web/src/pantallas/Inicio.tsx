@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { seguirPorAccesoNegado } from "../accesoNegado";
+import { miCuenta } from "../api/acceso";
 import { leerPulso, type Pulso } from "../api/pulso";
 import { listarPendientes, type Pendientes } from "../api/repeticiones";
 import { Aviso } from "../componentes/Aviso";
@@ -12,6 +13,7 @@ import { enviar, volverAInicio } from "../chat";
 import { enfocar, useFocoPendiente } from "../enfoque";
 import { navegar, useUbicacion } from "../enrutador";
 import { hoyEnColombia, mesEnPalabras } from "../fechas";
+import { avisoDeLlegada } from "../llegada";
 import { avisoDeFallo, type DatosDeAviso } from "../textos";
 import { textos } from "../textos/es.generated";
 import { PorConfirmar } from "./PorConfirmar";
@@ -33,11 +35,13 @@ const CONFIRMAR_TODOS = "/movimientos?confirmar=todos";
 // Inicio, el «Resumen del mes» (E14-PPN 4.1 y 4.1.2): el título es el mes de hoy en Colombia; de arriba abajo, el pulso
 // «Tu plata este mes», «Por confirmar» si hay fechas que ya llegaron, «Lo que has gastado este mes» (con «Ver detalle» en
 // celular) y el chat con su cuadro de texto. «Registrar» llega con `?escribir`: deja el foco en el cuadro. Qué cuenta el
-// pulso y cómo se parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra.
+// pulso y cómo se parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra. Al guardar el formulario se
+// vuelve aquí con el aviso de 3.1 («Listo, registramos tu gasto de $45.000.»), y el saludo lleva el nombre de la cuenta.
 export function Inicio() {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
-  const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
+  const [aviso, setAviso] = useState(avisoDeLlegada);
+  const [nombre, setNombre] = useState<string | null>(null);
   const pedirFoco = useFocoPendiente();
   const escribir = useUbicacion().parametros.has("escribir");
   // En Inicio la conversación está en la página: la burbuja y el panel de otras pantallas se quitan.
@@ -47,6 +51,18 @@ export function Inicio() {
     enfocar(CUADRO_DEL_CHAT);
     navegar("/inicio", true);
   }, [escribir]);
+
+  // Sin el nombre no hay saludo, y nada más cambia: un 401 lo atiende el pedido del pulso.
+  useEffect(() => {
+    let vigente = true;
+    void miCuenta().then((cuenta) => {
+      if (vigente && cuenta.ok && typeof cuenta.cuerpo.nombre === "string")
+        setNombre(cuenta.cuerpo.nombre);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -136,7 +152,7 @@ export function Inicio() {
             <p>{textos.inicio.vacio.registraElPrimero}</p>
           </section>
         )}
-        <Conversacion />
+        <Conversacion nombre={nombre} />
       </div>
     </Pagina>
   );

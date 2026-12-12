@@ -2410,6 +2410,10 @@
         }
       },
       "chat": {
+        "saludo": {
+          "texto": "Hola, {nombre}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»"
+        },
         "desglose": {
           "sin_gastos": {
             "texto": "Este mes todavía no registras gastos.",
@@ -2428,6 +2432,14 @@
           "formulario": {
             "texto": "Usar el formulario",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.formulario); aprobado: texto del dueño"
+          },
+          "contador": {
+            "texto": "{usados}/280",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.contador) y 4.1.2.7; aprobado por el dueño el 2026-12-11; se ve desde 240 caracteres"
+          },
+          "contador_a11y": {
+            "texto": "Te quedan {restantes} caracteres.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y) y 4.1.2.7; aprobado por el dueño el 2026-12-11; para el lector de pantalla"
           }
         },
         "sugerencia": {
@@ -2443,6 +2455,24 @@
             "texto": "almuerzo 22 mil hoy",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.sugerencia.registrar); del dueño, 2026-12-10: solo llena el cuadro, no arma el borrador"
           }
+        },
+        "confirmacion": {
+          "guardar": {
+            "texto": "Guardar",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.confirmacion.guardar); literal, aprobado el 2026-12-10"
+          },
+          "corregir": {
+            "texto": "Corregir",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.confirmacion.corregir); literal, aprobado el 2026-12-10"
+          },
+          "sugerida": {
+            "texto": "(sugerida)",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.confirmacion.sugerida) y 4.1.2.4; aprobado por el dueño el 2026-12-12; va detrás del nombre de la categoría cuando el API la manda como sugerida"
+          }
+        },
+        "ver_movimientos": {
+          "texto": "Ver en Movimientos",
+          "e14": "E14-PPN 4.1.2.10 (inicio.chat.ver_movimientos); literal, aprobado el 2026-12-10; 4.1.2.4, fila confirmacion: el borrador guardado lo conserva"
         },
         "error": {
           "mensaje": {

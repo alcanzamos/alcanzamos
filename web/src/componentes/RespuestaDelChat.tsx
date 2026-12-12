@@ -1,13 +1,11 @@
-import type { MouseEvent } from "react";
 import type { Bloque, Destino, RespuestaDelChat as Datos } from "../api/chat";
 import { formatearPesos } from "../dinero";
-import { alTocarEnlace } from "../enrutador";
-import { diaEnPalabras } from "../fechas";
-import { mediosEnPalabras } from "../textosDeMovimientos";
-import { formatear, textos } from "../textos/es.generated";
+import { textos } from "../textos/es.generated";
+import { BorradorDelChat } from "./BorradorDelChat";
 import { Boton } from "./Boton";
 import { cifras } from "./Cifras";
 import { IconoAtencion } from "./Iconos";
+import { Avatar, EnlaceQueSigue } from "./PiezasDelChat";
 
 /**
  * La ruta de la web a la que lleva el destino de una acción (el API manda la pantalla, no la ruta); `null` si la web no
@@ -34,7 +32,13 @@ const Barra = ({ parte, todo }: { parte: string; todo: string }) => (
   </div>
 );
 
-function Contenido({ bloque }: { bloque: Bloque }) {
+function Contenido({
+  bloque,
+  alSeguir,
+}: {
+  bloque: Bloque;
+  alSeguir: () => void;
+}) {
   switch (bloque.tipo) {
     case "cifra":
       return (
@@ -82,29 +86,14 @@ function Contenido({ bloque }: { bloque: Bloque }) {
           ))}
         </ul>
       );
-    case "confirmacion": {
-      // Guardar y Corregir llegan con la entrega del borrador: aquí solo se ve lo que se entendió.
-      const b = bloque.borrador;
-      const apoyo = formatear(textos.porConfirmar.apoyoConMedio, {
-        tipo:
-          b.tipo === "gasto"
-            ? textos.registro.tipo.gasto
-            : textos.registro.tipo.ingreso,
-        medio: mediosEnPalabras[b.medio],
-        fecha: diaEnPalabras(b.fecha) ?? b.fecha,
-      });
+    case "confirmacion":
       return (
-        <div className="chat__borrador">
-          {b.monto_centavos !== "0" && (
-            <p className="chat__monto monto-grande">
-              <span>{cifras(dinero(b.monto_centavos))}</span>
-            </p>
-          )}
-          {b.categoria && <p>{b.categoria.nombre}</p>}
-          <p className="ayuda">{cifras(apoyo)}</p>
-        </div>
+        <BorradorDelChat
+          id={bloque.id_borrador}
+          borrador={bloque.borrador}
+          alSeguir={alSeguir}
+        />
       );
-    }
     default:
       return null;
   }
@@ -128,34 +117,35 @@ export function RespuestaDelChat({
 }) {
   const { accion, bloque } = respuesta;
   const ruta = accion ? rutaDelDestino(accion.destino) : null;
-  const seguir = (href: string) => (evento: MouseEvent) => {
-    alTocarEnlace(href)(evento);
-    if (evento.defaultPrevented) alSeguir();
-  };
   return (
-    <article className="tarjeta chat__respuesta">
-      <p>{cifras(respuesta.texto)}</p>
-      <Contenido bloque={bloque} />
-      {respuesta.origen && <p className="ayuda">{cifras(respuesta.origen)}</p>}
-      {accion && ruta && (
-        <a className="boton boton--primario" href={ruta} onClick={seguir(ruta)}>
-          {accion.texto}
-        </a>
-      )}
-      {bloque.tipo === "error" && (
-        <Boton variante="secundario" alTocar={alReintentar}>
-          {textos.inicio.chat.error.reintentar}
-        </Boton>
-      )}
-      {respuesta.sugerencias && (
-        <div className="chat__sugerencias">
-          {respuesta.sugerencias.map((s) => (
-            <Boton key={s} variante="secundario" alTocar={() => alSugerir(s)}>
-              {s}
-            </Boton>
-          ))}
-        </div>
-      )}
-    </article>
+    <div className="chat__alcanzamos">
+      <Avatar />
+      <article className="tarjeta chat__respuesta">
+        <p>{cifras(respuesta.texto)}</p>
+        <Contenido bloque={bloque} alSeguir={alSeguir} />
+        {respuesta.origen && (
+          <p className="ayuda">{cifras(respuesta.origen)}</p>
+        )}
+        {accion && ruta && (
+          <EnlaceQueSigue href={ruta} alSeguir={alSeguir}>
+            {accion.texto}
+          </EnlaceQueSigue>
+        )}
+        {bloque.tipo === "error" && (
+          <Boton variante="secundario" alTocar={alReintentar}>
+            {textos.inicio.chat.error.reintentar}
+          </Boton>
+        )}
+        {respuesta.sugerencias && (
+          <div className="chat__sugerencias">
+            {respuesta.sugerencias.map((s) => (
+              <Boton key={s} variante="secundario" alTocar={() => alSugerir(s)}>
+                {s}
+              </Boton>
+            ))}
+          </div>
+        )}
+      </article>
+    </div>
   );
 }

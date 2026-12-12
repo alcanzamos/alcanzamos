@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from "react";
 import { enviar, escribir, llevarALaBurbuja, useChat } from "../chat";
 import { enfocar } from "../enfoque";
-import { textos } from "../textos/es.generated";
+import { formatear, textos } from "../textos/es.generated";
 import { Boton, BotonEnlace } from "./Boton";
 import { cifras } from "./Cifras";
 import { IconoAtencion } from "./Iconos";
+import { Avatar } from "./PiezasDelChat";
 import { RespuestaDelChat } from "./RespuestaDelChat";
 
 /** El id del cuadro de texto del chat: «Registrar» y las sugerencias lo buscan para dejar el foco ahí. */
 export const CUADRO_DEL_CHAT = "chat-cuadro";
 const LARGO_DEL_CUADRO = 280;
+/** Desde cuántos caracteres se ve el contador (E14-PPN 4.1.2.7). */
+const DESDE_EL_CONTADOR = 240;
 const c = textos.inicio.chat;
 // La pregunta que sí responde el chat, y el ejemplo que solo llena el cuadro (E14-PPN 4.1.2.10).
 const PREGUNTAS = [c.sugerencia.queda, c.sugerencia.gasto];
 
-// La conversación de Inicio (E14-PPN 4.1.2.7): las respuestas, el cuadro de texto con «Enviar» y, debajo, el enlace
-// «Usar el formulario». Es la misma en la página de Inicio y en el panel que se reabre desde la burbuja.
-export function Conversacion() {
+// La conversación de Inicio (E14-PPN 4.1.2.7): el saludo con la conversación vacía, las respuestas, el cuadro de texto
+// con «Enviar» y su contador desde 240 caracteres y, debajo, el enlace «Usar el formulario». Es la misma en la página
+// de Inicio y en el panel que se reabre desde la burbuja. `nombre` es el de la cuenta; sin él no hay saludo.
+export function Conversacion({ nombre = null }: { nombre?: string | null }) {
   const chat = useChat();
   const [vacio, setVacio] = useState(false);
+  const usados = chat.escrito.length;
+  const conContador = usados >= DESDE_EL_CONTADOR;
+  const descritoPor = [
+    vacio && `${CUADRO_DEL_CHAT}-error`,
+    conContador && `${CUADRO_DEL_CHAT}-contador`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const fin = useRef<HTMLDivElement>(null);
   const pie = useRef<HTMLDivElement>(null);
   // Lo último que llegó termina encima del cuadro fijo: si queda tapado, la página sube lo que falta.
@@ -67,14 +79,23 @@ export function Conversacion() {
           ),
         )}
         {chat.pendiente && (
-          <p className="chat__puntos" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </p>
+          <div className="chat__alcanzamos" aria-hidden="true">
+            <Avatar />
+            <p className="chat__puntos">
+              <span />
+              <span />
+              <span />
+            </p>
+          </div>
         )}
         <div ref={fin} />
       </div>
+      {chat.mensajes.length === 0 && nombre && (
+        <div className="chat__alcanzamos chat__saludo">
+          <Avatar />
+          <p>{formatear(c.saludo, { nombre })}</p>
+        </div>
+      )}
       {chat.mensajes.length === 0 && (
         <div className="chat__sugerencias">
           {PREGUNTAS.map((pregunta) => (
@@ -108,7 +129,7 @@ export function Conversacion() {
             placeholder={c.entrada.indicacion}
             aria-label={c.entrada.indicacion}
             aria-invalid={vacio || undefined}
-            aria-describedby={vacio ? `${CUADRO_DEL_CHAT}-error` : undefined}
+            aria-describedby={descritoPor || undefined}
             autoComplete="off"
             onChange={(evento) => {
               setVacio(false);
@@ -119,6 +140,20 @@ export function Conversacion() {
             <Boton tipo="submit">{c.entrada.enviar}</Boton>
           )}
         </form>
+        {conContador && (
+          <>
+            <p className="ayuda chat__contador" aria-hidden="true">
+              {cifras(
+                formatear(c.entrada.contador, { usados: String(usados) }),
+              )}
+            </p>
+            <span id={`${CUADRO_DEL_CHAT}-contador`} hidden>
+              {formatear(c.entrada.contador_a11y, {
+                restantes: String(LARGO_DEL_CUADRO - usados),
+              })}
+            </span>
+          </>
+        )}
         {vacio && (
           <p id={`${CUADRO_DEL_CHAT}-error`} className="campo__error">
             <IconoAtencion />

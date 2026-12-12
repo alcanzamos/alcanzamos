@@ -1335,6 +1335,8 @@ export const textos = {
       titulo: "Lo que has gastado este mes",
     },
     chat: {
+      // E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»
+      saludo: "Hola, {nombre}",
       desglose: {
         // E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10
         sin_gastos: "Este mes todavía no registras gastos.",
@@ -1346,6 +1348,10 @@ export const textos = {
         enviar: "Enviar",
         // E14-PPN 4.1.2.10 (inicio.chat.entrada.formulario); aprobado: texto del dueño
         formulario: "Usar el formulario",
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.contador) y 4.1.2.7; aprobado por el dueño el 2026-12-11; se ve desde 240 caracteres
+        contador: "{usados}/280",
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y) y 4.1.2.7; aprobado por el dueño el 2026-12-11; para el lector de pantalla
+        contador_a11y: "Te quedan {restantes} caracteres.",
       },
       sugerencia: {
         // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.queda); literal, aprobado el 2026-12-10
@@ -1355,6 +1361,16 @@ export const textos = {
         // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.registrar); del dueño, 2026-12-10: solo llena el cuadro, no arma el borrador
         registrar: "almuerzo 22 mil hoy",
       },
+      confirmacion: {
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.guardar); literal, aprobado el 2026-12-10
+        guardar: "Guardar",
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.corregir); literal, aprobado el 2026-12-10
+        corregir: "Corregir",
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.sugerida) y 4.1.2.4; aprobado por el dueño el 2026-12-12; va detrás del nombre de la categoría cuando el API la manda como sugerida
+        sugerida: "(sugerida)",
+      },
+      // E14-PPN 4.1.2.10 (inicio.chat.ver_movimientos); literal, aprobado el 2026-12-10; 4.1.2.4, fila confirmacion: el borrador guardado lo conserva
+      ver_movimientos: "Ver en Movimientos",
       error: {
         // E14-PPN 4.1.2.10 (inicio.chat.error.texto: «texto» es palabra reservada de es.json); literal, aprobado el 2026-12-10
         mensaje: "No pudimos responder ahora. Lo que escribiste sigue ahí.",
