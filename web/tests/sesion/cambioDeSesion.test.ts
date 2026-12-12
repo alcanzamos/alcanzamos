@@ -168,5 +168,42 @@ describe("aviso de sesión entre pestañas", () => {
       expect(pestana.recibidos).toEqual([]);
       dejar();
     });
+
+    it("una respuesta buena que llega tarde, cuando la pestaña ya recibió un aviso y se está recargando, no hace que el 401 siguiente avise", async () => {
+      await conSesion();
+      const recargar = vi.fn();
+      const dejar = escucharOtrasPestanas(recargar);
+      pestana = otraPestana();
+      pestana.enviar({ cambio: "salio" });
+      await vi.waitFor(() => expect(recargar).toHaveBeenCalledTimes(1));
+      // Un pedido hecho antes del cierre responde bien después del aviso; otro ya recibe el 401.
+      await conSesion();
+      sesionPerdida();
+      await dejarPasarLosAvisos();
+      expect(pestana.recibidos).toEqual([]);
+      dejar();
+    });
+
+    it("una respuesta buena que llega tarde, después de cerrar la sesión en esta pestaña, no hace que el 401 siguiente avise", async () => {
+      await conSesion();
+      sesionTerminada();
+      pestana = otraPestana();
+      await conSesion();
+      sesionPerdida();
+      await dejarPasarLosAvisos();
+      expect(pestana.recibidos).toEqual([]);
+    });
+
+    it("después de soltarla, solo entrar en esta pestaña la confirma otra vez: el 401 siguiente sí avisa", async () => {
+      await conSesion();
+      sesionTerminada();
+      await conSesion();
+      sesionEmpezada();
+      pestana = otraPestana();
+      sesionPerdida();
+      await vi.waitFor(() =>
+        expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+      );
+    });
   });
 });
