@@ -34,16 +34,51 @@ export function Conversacion({ nombre = null }: { nombre?: string | null }) {
   const fin = useRef<HTMLDivElement>(null);
   const pie = useRef<HTMLDivElement>(null);
   // Lo último que llegó termina encima del cuadro fijo: si queda tapado, la página sube lo que falta.
-  useEffect(() => {
+  // `alFinal`: la última respuesta estaba a la vista la última vez que se miró; si es así, también se la sigue cuando
+  // lo de arriba cambia de tamaño (el pulso que llega tras el primer guardado). Quien lee mensajes viejos no salta.
+  const alFinal = useRef(true);
+  const seguir = () => {
     if (chat.mensajes.length === 0 || !fin.current || !pie.current) return;
     const tapado =
       fin.current.getBoundingClientRect().bottom -
       pie.current.getBoundingClientRect().top;
     // En la página sube la ventana; en la hoja o el panel de la burbuja, el panel.
-    if (tapado > 0)
-      (fin.current.closest(".chat-panel") ?? window).scrollBy(0, tapado);
-    // También cuando una tarjeta crece al guardar («Ver en Movimientos»).
-  }, [chat.mensajes, chat.pendiente, chat.borradores]);
+    const desplazable = fin.current.closest(".chat-panel") ?? window;
+    if (tapado > 0) desplazable.scrollBy(0, tapado);
+    alFinal.current = true;
+  };
+  // También cuando una tarjeta crece al guardar («Ver en Movimientos»).
+  useEffect(seguir, [chat.mensajes, chat.pendiente, chat.borradores]);
+  useEffect(() => {
+    // Solo un gesto de la persona decide si sigue al final: el ajuste de la propia página al cambiar el diseño no cuenta.
+    const alDesplazar = () =>
+      setTimeout(() => {
+        if (!fin.current || !pie.current) return;
+        alFinal.current =
+          fin.current.getBoundingClientRect().bottom <=
+          pie.current.getBoundingClientRect().top + 1;
+      }, 100);
+    const gestos = ["wheel", "touchend", "keydown"] as const;
+    const escuchar = (alta: boolean) =>
+      gestos.forEach((g) =>
+        alta
+          ? window.addEventListener(g, alDesplazar, { passive: true })
+          : window.removeEventListener(g, alDesplazar),
+      );
+    escuchar(true);
+    const raiz = fin.current?.closest(".chat-panel") ?? document.body;
+    if (typeof ResizeObserver === "undefined") return () => escuchar(false);
+    const medida = new ResizeObserver(() => {
+      if (alFinal.current) seguir();
+    });
+    medida.observe(raiz);
+    return () => {
+      escuchar(false);
+      medida.disconnect();
+    };
+    // `seguir` lee el estado vivo por refs y el chat al momento: se rearma con los mensajes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.mensajes.length]);
 
   // El botón que se toca desaparece al enviar («Enviar», las sugerencias del inicio, «Intentar de nuevo»): el foco
   // queda en el cuadro de texto y no cae al cuerpo de la página.

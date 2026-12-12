@@ -530,6 +530,8 @@ test.describe("El borrador del chat: ni duplicado ni perdido al cambiar de camin
       await cuadro.press("Enter");
       await expect(page.getByText(texto)).toBeVisible();
     }
+    // Las tres tarjetas ya llegaron: «Guardar» del último borrador es el de la última.
+    await expect(tarjeta(page)).toHaveCount(3);
     await guardar(page).last().click();
     const enlace = tarjeta(page)
       .last()
@@ -616,4 +618,36 @@ test.describe("El borrador del chat: ni duplicado ni perdido al cambiar de camin
     await page.waitForTimeout(300);
     expect(pedidos).toBe(antes);
   });
+});
+test.describe("El borrador del chat: el primer guardado de una cuenta nueva", () => {
+  for (const [ancho, alto] of [
+    [360, 800],
+    [390, 844],
+    [412, 915],
+  ] as const) {
+    test(`${ancho} × ${alto}: el pulso aparece arriba tras «Guardar» y el aviso y «Ver en Movimientos» siguen a la vista, encima del cuadro fijo`, async ({
+      page,
+    }) => {
+      await abrir(page, ancho, sugerida, pulsoSinMovimientos);
+      await page.setViewportSize({ width: ancho, height: alto });
+      await guardar(page).click();
+      const enlace = tarjeta(page).getByRole("link", {
+        name: "Ver en Movimientos",
+      });
+      await expect(enlace).toBeVisible();
+      // El pulso y la barra llegan arriba y empujan la tarjeta hacia abajo: la página la sigue.
+      await expect(page.getByText("Tu plata este mes")).toBeVisible();
+      await expect
+        .poll(async () => {
+          const abajo = await enlace.evaluate(
+            (e) => e.getBoundingClientRect().bottom,
+          );
+          const pie = await page
+            .locator(".chat__pie")
+            .evaluate((e) => e.getBoundingClientRect().top);
+          return abajo - pie;
+        })
+        .toBeLessThanOrEqual(0);
+    });
+  }
 });
