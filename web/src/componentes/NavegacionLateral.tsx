@@ -11,13 +11,28 @@ import {
 } from "./Iconos";
 
 /** El lugar de la barra donde está la persona; sin él, la pantalla no es un destino (E14-PTU 4.0). */
-export type Lugar =
-  "inicio" | "registrar" | "movimientos" | "presupuesto" | "perfil";
+export type Lugar = "inicio" | "movimientos" | "presupuesto" | "perfil";
 
 /** Perfil y ajustes (PN-66) todavía no existe: mientras tanto, el acceso a Perfil abre PN-71 (E14-GDA v0.4, 5). */
 export const RUTA_DE_PERFIL = "/cuenta/seguridad";
 
 const PANTALLAS_PRINCIPALES = ["/inicio", "/movimientos", "/presupuesto"];
+
+/** «Registrar» abre el chat de Inicio con el cuadro de texto listo (E14-PPN 4.1.2.9); Inicio lee y quita el `?escribir`. */
+export const RUTA_DE_REGISTRAR = "/inicio?escribir";
+
+/** Para «Registrar»: va al chat; si ya está en Inicio reemplaza la entrada del historial en vez de sumar otra. */
+export function alTocarRegistrar(evento: MouseEvent) {
+  if (
+    evento.button !== 0 ||
+    evento.metaKey ||
+    evento.ctrlKey ||
+    evento.shiftKey
+  )
+    return;
+  evento.preventDefault();
+  navegar(RUTA_DE_REGISTRAR, window.location.pathname === "/inicio");
+}
 
 /** Para el enlace a Perfil: navega dejando en el historial la pantalla principal de donde salió la persona. */
 export function alTocarPerfil(evento: MouseEvent) {
@@ -88,10 +103,9 @@ export function NavegacionLateral({
   return (
     <nav className="navegacion-lateral">
       <a
-        href="/registrar"
+        href={RUTA_DE_REGISTRAR}
         className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
-        aria-current={actual("registrar")}
-        onClick={alTocarEnlace("/registrar")}
+        onClick={alTocarRegistrar}
       >
         <IconoAgregar />
         {textos.movimientos.registrar}

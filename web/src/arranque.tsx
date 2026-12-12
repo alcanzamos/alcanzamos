@@ -4,6 +4,7 @@ import { App } from "./App";
 import { Boton } from "./componentes/Boton";
 import { Pagina } from "./componentes/Pagina";
 import { cargarConfiguracion } from "./configuracion";
+import { escucharOtrasPestanas } from "./sesion/cambioDeSesion";
 import { avisos } from "./textos";
 import { textos } from "./textos/es.generated";
 
@@ -24,6 +25,8 @@ function ErrorDeConfiguracion({ alReintentar }: { alReintentar: () => void }) {
 
 /** Lee la configuración y, solo entonces, monta la app en `raiz`. */
 export async function arrancar(raiz: HTMLElement): Promise<void> {
+  // Si otra pestaña cierra la sesión o entra con otra cuenta, esta se recarga.
+  escucharOtrasPestanas();
   const arbol = createRoot(raiz);
   const intentar = async (): Promise<void> => {
     try {

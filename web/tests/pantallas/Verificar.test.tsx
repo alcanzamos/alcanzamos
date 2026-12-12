@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { avisoDeLlegada } from "../../src/llegada";
 import { Verificar } from "../../src/pantallas/Verificar";
 import { avisos } from "../../src/textos";
-import { json, porTexto, simularApi } from "../ayudas";
+import { json, otraPestana, porTexto, simularApi } from "../ayudas";
 
 function abrir(busqueda: string) {
   window.history.replaceState(null, "", `/verificar${busqueda}`);
@@ -99,6 +99,19 @@ describe("PN-74 · Elige tu contraseña (/verificar?t=)", () => {
     soltar(ACTIVA());
     await waitFor(() => expect(window.location.pathname).toBe("/privacidad"));
     expect(pedidos).toHaveLength(1);
+  });
+
+  it("la cuenta nueva empieza su sesión: avisa «entro» a las otras pestañas, que se recargan", async () => {
+    const pestana = otraPestana();
+    simularApi(() => ACTIVA());
+    abrir("?t=abc");
+    llenar();
+    guardar();
+    await waitFor(() => expect(window.location.pathname).toBe("/privacidad"));
+    await waitFor(() =>
+      expect(pestana.recibidos).toEqual([{ cambio: "entro" }]),
+    );
+    pestana.cerrar();
   });
 
   // E14-PCP 4.2 ter «Guardada» y 4.16 T11 (D-153): sin espera; el mensaje de estado lo muestra PN-63.

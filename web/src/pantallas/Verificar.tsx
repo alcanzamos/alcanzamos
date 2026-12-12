@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { completarCuenta } from "../api/cuentas";
+import { sesionEmpezada } from "../sesion/cambioDeSesion";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { CampoDeContrasena } from "../componentes/CampoDeContrasena";
@@ -57,7 +58,11 @@ export function Verificar() {
     setEnviando(true);
     const respuesta = await completarCuenta({ token, contrasena, nombre });
     setEnviando(false);
-    if (respuesta.ok) return irConAviso("/privacidad", "correo_confirmado");
+    if (respuesta.ok) {
+      // Entra una cuenta: se borra el chat de esta pestaña y las otras se recargan con ella.
+      sesionEmpezada();
+      return irConAviso("/privacidad", "correo_confirmado");
+    }
     if (respuesta.codigo === "enlace_invalido") {
       setVencido(true);
       return mostrar({}, avisos.enlaceVencido);

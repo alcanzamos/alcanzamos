@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { borrarLaCuenta, resumenDeBorrado } from "../api/cuentas";
 import type { ResumenDeBorrado } from "../api/cuentas";
+import { sesionTerminada } from "../sesion/cambioDeSesion";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton } from "../componentes/Boton";
@@ -78,7 +79,11 @@ export function HojaNoAutorizo({ alCerrar }: { alCerrar: () => void }) {
       menores: menores.map((m) => m.id),
     });
     setEnviando(false);
-    if (respuesta.ok) return irConAviso("/entrar", "tu_cuenta_borrada");
+    if (respuesta.ok) {
+      // Salir: se borra el chat de esta pestaña y las otras se recargan.
+      sesionTerminada();
+      return irConAviso("/entrar", "tu_cuenta_borrada");
+    }
     if (seguirPorAccesoNegado(respuesta)) return;
     if (respuesta.codigo === "menores_cambiaron") {
       // Los menores ya no son los que se mostraron: no se borró nada. Se vuelve a leer y la casilla se pide de nuevo.

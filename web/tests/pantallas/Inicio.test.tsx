@@ -214,7 +214,7 @@ describe("Inicio (E14-PPN 4.1 y 4.1.2)", () => {
     );
   });
 
-  it("la navegación lleva «Inicio» activo y «Registrar», que sigue abriendo el formulario", async () => {
+  it("la navegación lleva «Inicio» activo y «Registrar», que abre el chat con el cuadro listo", async () => {
     api();
     await abrir();
     const nav = within(screen.getAllByRole("navigation")[0]!);
@@ -224,7 +224,7 @@ describe("Inicio (E14-PPN 4.1 y 4.1.2)", () => {
     );
     expect(nav.getByRole("link", { name: "Registrar" })).toHaveAttribute(
       "href",
-      "/registrar",
+      "/inicio?escribir",
     );
   });
 

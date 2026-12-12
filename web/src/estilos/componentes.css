@@ -1589,3 +1589,187 @@
 .gasto__nombre {
   overflow-wrap: anywhere;
 }
+
+/* «Ver detalle» (E14-PPN 4.1.2.1): bajo la barra, solo en celular; desde 600 px la leyenda ya dice el detalle. */
+@media (min-width: 600px) {
+  .boton--bajo-600 {
+    display: none;
+  }
+}
+
+/* Inicio no lleva «Registrar» fijo en celular (E14-PPN 4.1.2.9): solo la navegación inferior de 64 px y el margen. */
+@media (max-width: 599.98px) {
+  .con-navegacion--sin-registrar {
+    padding-bottom: calc(var(--espacio-16) + var(--espacio-4));
+  }
+}
+
+/* Chat de Inicio (E14-PPN 4.1.2.3 a 4.1.2.7): las respuestas del API con su formato fijo, y el cuadro de texto de 56 px
+   (48 de caja y espacio.1 de margen interno) con «Usar el formulario» debajo. El cuadro queda fijo abajo, encima de la
+   navegación inferior en celular. */
+.chat {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.chat__mensajes {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.chat__persona {
+  box-sizing: border-box;
+  max-width: 85%;
+  justify-self: end;
+  margin: 0;
+  padding: var(--espacio-2) var(--espacio-4);
+  border-radius: var(--radio-medio);
+  background: var(--color-fondo-marca-suave);
+  overflow-wrap: anywhere;
+}
+
+.chat__respuesta {
+  justify-self: start;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chat__respuesta p {
+  margin: 0;
+}
+
+.chat__respuesta .boton {
+  justify-self: start;
+}
+
+.chat__cifra,
+.chat__borrador {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.chat__titulo {
+  font-weight: var(--tipografia-etiqueta-font-weight);
+}
+
+.chat__monto {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.chat__monto--atencion,
+.chat__monto--atencion .icono {
+  color: var(--color-estado-atencion-texto);
+}
+
+.chat__monto--logro {
+  color: var(--color-estado-logro-texto);
+}
+
+.chat__filas {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat__filas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--espacio-1) var(--espacio-3);
+}
+
+.chat__filas--lista li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.chat__filas .chat__barra {
+  grid-column: 1 / -1;
+}
+
+.chat__barra {
+  height: var(--espacio-2);
+  overflow: hidden;
+  border-radius: var(--radio-pequeno);
+  background: var(--color-grafico-pista);
+}
+
+.chat__barra span {
+  display: block;
+  height: 100%;
+  background: var(--color-grafico-progreso);
+}
+
+.chat__sugerencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.chat__puntos {
+  display: flex;
+  gap: var(--espacio-1);
+  margin: 0;
+}
+
+.chat__puntos span {
+  width: var(--espacio-2);
+  height: var(--espacio-2);
+  border-radius: var(--radio-total);
+  background: var(--color-texto-secundario);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat__puntos span {
+    animation: chat-punto 1s ease-in-out infinite;
+  }
+
+  .chat__puntos span:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .chat__puntos span:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+}
+
+@keyframes chat-punto {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* En celular el cuadro queda encima de la navegación inferior de Inicio, que no lleva «Registrar» fijo: 8 de margen, 64 de
+   barra y 1 de su borde. */
+.chat__pie {
+  position: sticky;
+  bottom: var(--espacio-0);
+  display: grid;
+  gap: var(--espacio-1);
+  padding-top: var(--espacio-2);
+  background: var(--color-fondo-pagina);
+}
+
+.chat__entrada {
+  box-sizing: border-box;
+  gap: var(--espacio-1);
+  min-height: calc(var(--tamano-tactil-minimo) + var(--espacio-2));
+  padding: var(--espacio-1);
+}
+
+/* «Enviar» conserva su área de 48 px sin agrandar el cuadro de 56: se come el borde fino arriba y abajo. */
+.chat__entrada .boton {
+  flex: none;
+  margin-block: calc(var(--ancho-borde-fino) * -1);
+  padding-block: var(--espacio-2);
+}
+
+@media (max-width: 599.98px) {
+  .chat__pie {
+    bottom: calc(
+      var(--espacio-2) + var(--espacio-16) + var(--ancho-borde-fino)
+    );
+  }
+}

@@ -1,4 +1,5 @@
 import { urlDelApi } from "../configuracion";
+import { respuestaBuena } from "../sesion/sesionDeEstaPestana";
 
 // Único lugar que llama al API (D-129): rutas bajo el origen del API que dice `/config.json` (`configuracion.ts`) y la
 // cookie de sesión, que va también a ese otro origen (`credentials: "include"`; el API responde con CORS y credenciales).
@@ -74,8 +75,10 @@ export async function pedir<T = Cuerpo>(
     return { ok: false, estado: 0, codigo: SIN_CONEXION, campos: {} };
   }
   const datos = await leerJson(respuesta);
-  if (respuesta.ok)
+  if (respuesta.ok) {
+    respuestaBuena(ruta);
     return { ok: true, estado: respuesta.status, cuerpo: datos as T };
+  }
   return {
     ok: false,
     estado: respuesta.status,

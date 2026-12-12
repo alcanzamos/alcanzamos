@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from "react";
+import { enviar, escribir, useChat } from "../chat";
+import { enfocar } from "../enfoque";
+import { textos } from "../textos/es.generated";
+import { Boton, BotonEnlace } from "./Boton";
+import { cifras } from "./Cifras";
+import { IconoAtencion } from "./Iconos";
+import { RespuestaDelChat } from "./RespuestaDelChat";
+
+/** El id del cuadro de texto del chat: «Registrar» y las sugerencias lo buscan para dejar el foco ahí. */
+export const CUADRO_DEL_CHAT = "chat-cuadro";
+const LARGO_DEL_CUADRO = 280;
+const c = textos.inicio.chat;
+// La pregunta que sí responde el chat, y el ejemplo que solo llena el cuadro (E14-PPN 4.1.2.10).
+const PREGUNTAS = [c.sugerencia.queda, c.sugerencia.gasto];
+
+// La conversación de Inicio (E14-PPN 4.1.2.7): las respuestas, el cuadro de texto con «Enviar» y, debajo, el enlace
+// «Usar el formulario». Vive en la página de Inicio.
+export function Conversacion() {
+  const chat = useChat();
+  const [vacio, setVacio] = useState(false);
+  const fin = useRef<HTMLDivElement>(null);
+  const pie = useRef<HTMLDivElement>(null);
+  // Lo último que llegó termina encima del cuadro fijo: si queda tapado, la página sube lo que falta.
+  useEffect(() => {
+    if (chat.mensajes.length === 0 || !fin.current || !pie.current) return;
+    const tapado =
+      fin.current.getBoundingClientRect().bottom -
+      pie.current.getBoundingClientRect().top;
+    if (tapado > 0) window.scrollBy(0, tapado);
+  }, [chat.mensajes, chat.pendiente]);
+
+  // El botón que se toca desaparece al enviar («Enviar», las sugerencias del inicio, «Intentar de nuevo»): el foco
+  // queda en el cuadro de texto y no cae al cuerpo de la página.
+  const mandar = (texto: string, fallido?: number) => {
+    void enviar(texto, fallido);
+    enfocar(CUADRO_DEL_CHAT);
+  };
+
+  const llenarCuadro = (texto: string) => {
+    escribir(texto);
+    enfocar(CUADRO_DEL_CHAT);
+  };
+  const alEnviar = (evento: { preventDefault: () => void }) => {
+    evento.preventDefault();
+    setVacio(chat.escrito.trim() === "");
+    mandar(chat.escrito);
+  };
+  return (
+    <section className="chat">
+      <div className="chat__mensajes" aria-live="polite">
+        {chat.mensajes.map((m) =>
+          m.de === "persona" ? (
+            <p key={m.id} className="chat__persona">
+              {cifras(m.texto)}
+            </p>
+          ) : (
+            <RespuestaDelChat
+              key={m.id}
+              respuesta={m.respuesta}
+              alSugerir={(pregunta) => mandar(pregunta)}
+              alReintentar={() => m.reintento && mandar(m.reintento, m.id)}
+            />
+          ),
+        )}
+        {chat.pendiente && (
+          <p className="chat__puntos" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </p>
+        )}
+        <div ref={fin} />
+      </div>
+      {chat.mensajes.length === 0 && (
+        <div className="chat__sugerencias">
+          {PREGUNTAS.map((pregunta) => (
+            <Boton
+              key={pregunta}
+              variante="secundario"
+              alTocar={() => mandar(pregunta)}
+            >
+              {pregunta}
+            </Boton>
+          ))}
+          <Boton
+            variante="secundario"
+            alTocar={() => llenarCuadro(c.sugerencia.registrar)}
+          >
+            {c.sugerencia.registrar}
+          </Boton>
+        </div>
+      )}
+      <div ref={pie} className="chat__pie">
+        <form
+          className="campo__caja chat__entrada"
+          onSubmit={alEnviar}
+          noValidate
+        >
+          <input
+            id={CUADRO_DEL_CHAT}
+            type="text"
+            value={chat.escrito}
+            maxLength={LARGO_DEL_CUADRO}
+            placeholder={c.entrada.indicacion}
+            aria-label={c.entrada.indicacion}
+            aria-invalid={vacio || undefined}
+            aria-describedby={vacio ? `${CUADRO_DEL_CHAT}-error` : undefined}
+            autoComplete="off"
+            onChange={(evento) => {
+              setVacio(false);
+              escribir(evento.target.value);
+            }}
+          />
+          {chat.escrito.trim() !== "" && (
+            <Boton tipo="submit">{c.entrada.enviar}</Boton>
+          )}
+        </form>
+        {vacio && (
+          <p id={`${CUADRO_DEL_CHAT}-error`} className="campo__error">
+            <IconoAtencion />
+            <span>{textos.registro.cuadro.textoRequerido}</span>
+          </p>
+        )}
+        <BotonEnlace href="/registrar" variante="texto">
+          {c.entrada.formulario}
+        </BotonEnlace>
+      </div>
+    </section>
+  );
+}

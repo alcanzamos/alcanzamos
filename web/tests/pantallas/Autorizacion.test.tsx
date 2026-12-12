@@ -1,13 +1,22 @@
 import {
+  act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { escribir, useChat } from "../../src/chat";
 import { Autorizacion } from "../../src/pantallas/Autorizacion";
-import { json, porTexto, simularApi, type Pedido } from "../ayudas";
+import {
+  json,
+  otraPestana,
+  porTexto,
+  simularApi,
+  type Pedido,
+} from "../ayudas";
 
 const finalidad = (codigo: string, tipo: string) => ({
   codigo,
@@ -621,6 +630,21 @@ describe("PN-64 · Autorización de datos", () => {
       expect(window.history.state).toEqual({ llegada: "cuenta_borrada" });
     });
 
+    it("borrar así la cuenta también borra la conversación del chat y lo escrito en su cuadro, y avisa «salio» a las otras pestañas", async () => {
+      api(() => new Response(null, { status: 204 }));
+      const pestana = otraPestana();
+      const chat = renderHook(useChat).result;
+      act(() => escribir("nota sin enviar"));
+      await cargada();
+      tocar("No autorizo");
+      await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+      expect(chat.current.escrito).toBe("");
+      await waitFor(() =>
+        expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+      );
+      pestana.cerrar();
+    });
+
     it("no pide una confirmación extra ni exige marcar nada", async () => {
       const pedidos = api(() => new Response(null, { status: 204 }));
       await cargada();
@@ -1175,6 +1199,23 @@ describe("PN-64 · Autorización de datos", () => {
           menores: [],
         },
       });
+    });
+
+    it("borrar la cuenta desde la hoja también borra la conversación del chat y lo escrito en su cuadro, y avisa «salio» a las otras pestañas", async () => {
+      const pestana = otraPestana();
+      const chat = renderHook(useChat).result;
+      act(() => escribir("nota sin enviar"));
+      await abrirLaHoja();
+      fireEvent.change(contrasena(), {
+        target: { value: "lluvia café tren azul" },
+      });
+      fireEvent.click(borrar());
+      await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+      expect(chat.current.escrito).toBe("");
+      await waitFor(() =>
+        expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+      );
+      pestana.cerrar();
     });
 
     it("sin la contraseña dice «Falta tu contraseña para borrar la cuenta.» junto al campo, con el foco ahí, y no pide nada", async () => {

@@ -9,7 +9,9 @@ import {
 } from "./Iconos";
 import {
   RUTA_DE_PERFIL,
+  RUTA_DE_REGISTRAR,
   alTocarPerfil,
+  alTocarRegistrar,
   type Lateral,
 } from "./NavegacionLateral";
 
@@ -51,22 +53,24 @@ export function PerfilSuperior({ activo }: Pick<Lateral, "activo">) {
 }
 
 // Navegación inferior (E14-SDD 5.9) con el Botón Registrar fijo encima (5.14), solo en celular: hasta 599 px. Va después
-// del contenido, para que el foco siga lo que se ve; de 600 px en adelante va con `display: none`.
+// del contenido, para que el foco siga lo que se ve; de 600 px en adelante va con `display: none`. En Inicio no hay
+// «Registrar» fijo: el cuadro de texto ya es esa acción y solo abriría el mismo chat (E14-PPN 4.1.2.9).
 export function NavegacionInferior({
   activo,
   registrarSecundario = false,
 }: Lateral) {
   return (
     <nav className="navegacion-inferior">
-      <a
-        href="/registrar"
-        className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
-        aria-current={activo === "registrar" ? "page" : undefined}
-        onClick={alTocarEnlace("/registrar")}
-      >
-        <IconoAgregar />
-        {textos.movimientos.registrar}
-      </a>
+      {activo !== "inicio" && (
+        <a
+          href={RUTA_DE_REGISTRAR}
+          className={`boton boton--${registrarSecundario ? "secundario" : "primario"}`}
+          onClick={alTocarRegistrar}
+        >
+          <IconoAgregar />
+          {textos.movimientos.registrar}
+        </a>
+      )}
       <ul className="navegacion-inferior__destinos">
         {destinos.map(({ lugar, href, nombre, Icono }) => (
           <li key={lugar}>

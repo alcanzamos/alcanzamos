@@ -3,6 +3,7 @@ import { SIN_CONEXION } from "../api/cliente";
 import { cerrarSesion } from "../api/cuentas";
 import { useFocoPendiente } from "../enfoque";
 import { navegar } from "../enrutador";
+import { sesionTerminada } from "./cambioDeSesion";
 
 /**
  * Cerrar la sesión, igual en la barra lateral y en PN-71 para que no se separen. Un 401 es que la sesión ya no existía:
@@ -18,7 +19,11 @@ export function useCerrarSesion(idDelAviso: string) {
     if (!respuesta.ok && respuesta.codigo === SIN_CONEXION) {
       setSinConexion(true);
       pedirFoco(idDelAviso);
-    } else navegar("/entrar");
+    } else {
+      // Salir: se borra el chat de esta pestaña y las otras se recargan.
+      sesionTerminada();
+      navegar("/entrar");
+    }
   }
 
   return { sinConexion, salir };

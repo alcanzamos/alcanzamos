@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { responder, simularApi, sinViolaciones } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 import { hoyEs14DeDiciembre, pantallas, type Pantalla } from "./pantallas";
 
 // Bug 233 (USA-008): las pantallas web con sesión llevan la Navegación lateral web de E14-SDD 5.13, con
@@ -57,7 +58,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
       ]);
       await expect(enlace(page, "Registrar")).toHaveAttribute(
         "href",
-        "/registrar",
+        "/inicio?escribir",
       );
       await expect(enlace(page, "Registrar")).toHaveClass(
         new RegExp(`\\bboton--${registrar}\\b`),
@@ -192,7 +193,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
     expect(await enlace(page, "Registrar").boundingBox()).toEqual(antes);
   });
 
-  test("con el teclado, «Movimientos» lleva de PN-71 a PN-01 y «Registrar» de PN-01 al formulario", async ({
+  test("con el teclado, «Movimientos» lleva de PN-71 a PN-01, «Registrar» de PN-01 al chat de Inicio y «Usar el formulario» al formulario", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -213,6 +214,7 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
         movimientos: [],
       }),
       "GET /api/v1/categorias": responder(200, { gasto: [], ingreso: [] }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
     });
     await page.goto("/cuenta/seguridad");
     await expect(
@@ -227,13 +229,20 @@ test.describe("Navegación lateral web en las pantallas con sesión (bug 233, E1
     );
     await enlace(page, "Registrar").focus();
     await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(
+      page.getByRole("textbox", { name: "Registra o pregunta algo" }),
+    ).toBeFocused();
+    await page.getByRole("link", { name: "Usar el formulario" }).focus();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/registrar$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Registrar" }),
     ).toBeFocused();
-    await expect(enlace(page, "Registrar")).toHaveAttribute(
+    // «Registrar» apunta al chat, no a esta página: no lleva aria-current.
+    await expect(enlace(page, "Registrar")).not.toHaveAttribute(
       "aria-current",
-      "page",
+      /.*/,
     );
   });
 });
