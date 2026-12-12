@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { borrarLaCuenta, resumenDeBorrado } from "../api/cuentas";
 import type { ResumenDeBorrado } from "../api/cuentas";
+import { reiniciarChat } from "../chat";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
@@ -83,7 +84,11 @@ export function BorrarCuenta() {
       menores: menores.map((m) => m.id),
     });
     setEnviando(false);
-    if (respuesta.ok) return irConAviso("/entrar", "tu_cuenta_borrada");
+    if (respuesta.ok) {
+      // Borrar la cuenta también es salir: la conversación del chat no queda para quien entre después.
+      reiniciarChat();
+      return irConAviso("/entrar", "tu_cuenta_borrada");
+    }
     if (seguirPorAccesoNegado(respuesta)) return;
     if (respuesta.codigo === "menores_cambiaron") {
       // Los menores a cargo ya no son los que se mostraron (RN-006): no se borró nada. Se vuelve a leer el resumen y la

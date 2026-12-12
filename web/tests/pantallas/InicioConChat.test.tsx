@@ -352,6 +352,43 @@ describe("Inicio con chat: la conversación y la sesión", () => {
     conversacionVacia();
     expect(cuadro()).toHaveValue("");
   });
+
+  it("borrar la cuenta la borra: sin entrar y sin conexión, volver a Inicio no muestra la conversación ni lo escrito de la cuenta borrada", async () => {
+    let sinConexion = false;
+    simularApi((p) => {
+      if (sinConexion) throw new Error("sin red");
+      if (p.ruta === "/api/v1/pulso")
+        return json(
+          200,
+          pulso({ categorias: [franja("Arriendo", "65000000")] }),
+        );
+      if (p.ruta === "/api/v1/repeticiones/pendientes")
+        return json(200, {
+          pendientes: [],
+          resumen: { total: 0, ingresos: 0, gastos: 0 },
+        });
+      if (p.ruta === "/api/v1/chat/mensajes") return json(200, d.desglose);
+      if (p.ruta === "/api/v1/cuenta/borrado")
+        return p.metodo === "GET"
+          ? json(200, { hogar: null, menores: [] })
+          : json(204);
+      return json(500, { error: "error_interno" });
+    });
+    await conUnaRespuesta();
+    escribir("nota sin enviar");
+
+    ir("/cuenta/borrar");
+    fireEvent.change(await screen.findByLabelText("Tu contraseña"), {
+      target: { value: "lluvia café tren azul" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Borrar mi cuenta" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+
+    sinConexion = true;
+    await volverAInicio();
+    conversacionVacia();
+    expect(cuadro()).toHaveValue("");
+  });
 });
 
 describe("«Registrar» abre el chat con el cuadro listo", () => {
