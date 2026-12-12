@@ -1,7 +1,7 @@
 import { reiniciarChat } from "../chat";
 import { confirmarSesion, soltarSesion } from "./sesionDeEstaPestana";
 
-// Aviso entre pestañas del mismo navegador (dueño, 2026-12-12): cuando una pestaña cierra la sesión o entra una cuenta,
+// Aviso entre pestañas del mismo navegador (dueño, 2026-12-11): cuando una pestaña cierra la sesión o entra una cuenta,
 // las demás se recargan y arrancan limpias con la sesión que haya, como una pestaña nueva (sin sesión, el 401 de siempre
 // las lleva a /entrar). Un 401 avisa solo si esta pestaña tenía sesión y la pierde; una pestaña que se recarga por un
 // aviso o que arrancó sin sesión nunca avisa, así no se forma un ciclo de recargas. Va por BroadcastChannel y no guarda nada: ni la conversación ni datos de la cuenta, y el mensaje
