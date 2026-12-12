@@ -79,3 +79,22 @@ export function simularAncho(inicial: number) {
     }
   };
 }
+
+/**
+ * Otra pestaña del mismo navegador: oye los avisos de sesión que manda la app (`sesion/cambioDeSesion.ts`) y puede
+ * mandar los suyos. Hay que cerrarla al terminar.
+ */
+export function otraPestana() {
+  const recibidos: unknown[] = [];
+  const canal = new BroadcastChannel("alcanzamos:sesion");
+  canal.onmessage = (evento) => recibidos.push(evento.data);
+  return {
+    recibidos,
+    enviar: (datos: unknown) => canal.postMessage(datos),
+    cerrar: () => canal.close(),
+  };
+}
+
+/** Espera a que lleguen los avisos que ya se mandaron entre pestañas (se entregan en otro turno). */
+export const dejarPasarLosAvisos = () =>
+  new Promise((listo) => setTimeout(listo, 50));

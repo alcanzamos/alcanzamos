@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { autorizar, obtenerCatalogo, rechazar } from "../api/autorizaciones";
 import { SIN_CONEXION } from "../api/cliente";
-import { reiniciarChat } from "../chat";
+import { sesionTerminada } from "../sesion/cambioDeSesion";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
@@ -202,8 +202,8 @@ export function Autorizacion() {
     const respuesta = await rechazar();
     setEnviando(false);
     if (respuesta.ok) {
-      // Borrar la cuenta también es salir: la conversación del chat no queda para quien entre después.
-      reiniciarChat();
+      // Salir: se borra el chat de esta pestaña y las otras se recargan.
+      sesionTerminada();
       irConAviso("/entrar", "cuenta_borrada");
       return;
     }

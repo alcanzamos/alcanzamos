@@ -1,7 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { borrarLaCuenta, resumenDeBorrado } from "../api/cuentas";
 import type { ResumenDeBorrado } from "../api/cuentas";
-import { reiniciarChat } from "../chat";
+import { sesionTerminada } from "../sesion/cambioDeSesion";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { Aviso } from "../componentes/Aviso";
 import { Boton, BotonEnlace } from "../componentes/Boton";
@@ -85,8 +85,8 @@ export function BorrarCuenta() {
     });
     setEnviando(false);
     if (respuesta.ok) {
-      // Borrar la cuenta también es salir: la conversación del chat no queda para quien entre después.
-      reiniciarChat();
+      // Salir: se borra el chat de esta pestaña y las otras se recargan.
+      sesionTerminada();
       return irConAviso("/entrar", "tu_cuenta_borrada");
     }
     if (seguirPorAccesoNegado(respuesta)) return;

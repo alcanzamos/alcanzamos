@@ -6,10 +6,17 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { reiniciarChat } from "../../src/chat";
-import { json, porTexto, simularApi, type Pedido } from "../ayudas";
+import {
+  dejarPasarLosAvisos,
+  json,
+  otraPestana,
+  porTexto,
+  simularApi,
+  type Pedido,
+} from "../ayudas";
 import * as d from "../datosDeChat";
 import { franja, pulso } from "../datosDePulso";
 
@@ -288,6 +295,11 @@ describe("Inicio con chat: formatos y enlaces", () => {
 // La conversación es de quien tiene la sesión: se borra al cerrar la sesión, con un 401 y cuando una cuenta entra, y
 // nunca solo por pasar por /entrar.
 describe("Inicio con chat: la conversación y la sesión", () => {
+  let pestana: ReturnType<typeof otraPestana>;
+  beforeEach(() => {
+    pestana = otraPestana();
+  });
+  afterEach(() => pestana.cerrar());
   const ir = (ruta: string) =>
     act(() => {
       window.history.pushState(null, "", ruta);
@@ -336,21 +348,43 @@ describe("Inicio con chat: la conversación y la sesión", () => {
     expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`)).toContain(
       "DELETE /api/v1/sesiones/actual",
     );
+    // Las otras pestañas se enteran y se recargan; el aviso lleva solo el tipo de cambio.
+    await waitFor(() =>
+      expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+    );
     await volverAInicio();
     conversacionVacia();
     expect(cuadro()).toHaveValue("");
   });
 
-  it("un 401 la borra", async () => {
+  it("un 401 la borra y, como esta pestaña tenía sesión y la pierde, avisa «salio» a las otras", async () => {
     api();
     await conUnaRespuesta();
     alChatear = () => json(401, { error: "sin_sesion" });
     escribir("¿Cuánto me queda este mes?");
     enviar();
     await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
-    await volverAInicio();
-    conversacionVacia();
-    expect(cuadro()).toHaveValue("");
+    await waitFor(() =>
+      expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+    );
+    // Sin sesión, volver a Inicio da otro 401, que ya no avisa: la sesión ya se había perdido.
+    simularApi(() => json(401, { error: "sin_sesion" }));
+    ir("/inicio");
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    await dejarPasarLosAvisos();
+    expect(pestana.recibidos).toEqual([{ cambio: "salio" }]);
+    expect(
+      document.querySelectorAll(".chat__persona, .chat__respuesta"),
+    ).toHaveLength(0);
+  });
+
+  it("una pestaña que arrancó sin sesión: su 401 lleva a /entrar sin avisar a las otras", async () => {
+    simularApi(() => json(401, { error: "sin_sesion" }));
+    window.history.replaceState(null, "", "/inicio");
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
+    await dejarPasarLosAvisos();
+    expect(pestana.recibidos).toEqual([]);
   });
 
   it("borrar la cuenta la borra: sin entrar y sin conexión, volver a Inicio no muestra la conversación ni lo escrito de la cuenta borrada", async () => {
@@ -384,6 +418,9 @@ describe("Inicio con chat: la conversación y la sesión", () => {
     fireEvent.click(screen.getByRole("button", { name: "Borrar mi cuenta" }));
     await waitFor(() => expect(window.location.pathname).toBe("/entrar"));
 
+    await waitFor(() =>
+      expect(pestana.recibidos).toEqual([{ cambio: "salio" }]),
+    );
     sinConexion = true;
     await volverAInicio();
     conversacionVacia();
@@ -476,6 +513,7 @@ describe("Inicio con chat: reenviar tras un error y lo que es de una persona", (
   });
 
   it("si entra otra cuenta en el mismo navegador, no ve la conversación de la anterior: ni una respuesta que venía en camino ni lo escrito sin enviar", async () => {
+    const pestana = otraPestana();
     const pedidos = api();
     let soltar!: (respuesta: Response) => void;
     alChatear = () => new Promise<Response>((listo) => (soltar = listo));
@@ -495,6 +533,10 @@ describe("Inicio con chat: reenviar tras un error y lo que es de una persona", (
     });
     fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    await waitFor(() =>
+      expect(pestana.recibidos).toEqual([{ cambio: "entro" }]),
+    );
+    pestana.cerrar();
     await screen.findByRole("textbox", { name: "Registra o pregunta algo" });
     await act(async () => {
       soltar(json(200, d.queda));

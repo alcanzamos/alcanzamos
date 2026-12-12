@@ -3,8 +3,12 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { reiniciarBorrador } from "../src/borradorDeRegistro";
 import { reiniciarConfiguracion } from "../src/configuracion";
+import { cerrarAvisoEntrePestanas } from "../src/sesion/cambioDeSesion";
+import { soltarSesion } from "../src/sesion/sesionDeEstaPestana";
 
 afterEach(() => {
+  cerrarAvisoEntrePestanas();
+  soltarSesion();
   vi.unstubAllGlobals();
   reiniciarConfiguracion();
   vi.useRealTimers();

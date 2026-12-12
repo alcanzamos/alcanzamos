@@ -2,8 +2,8 @@ import { useState } from "react";
 import { SIN_CONEXION } from "../api/cliente";
 import { cerrarSesion } from "../api/cuentas";
 import { useFocoPendiente } from "../enfoque";
-import { reiniciarChat } from "../chat";
 import { navegar } from "../enrutador";
+import { sesionTerminada } from "./cambioDeSesion";
 
 /**
  * Cerrar la sesión, igual en la barra lateral y en PN-71 para que no se separen. Un 401 es que la sesión ya no existía:
@@ -20,8 +20,8 @@ export function useCerrarSesion(idDelAviso: string) {
       setSinConexion(true);
       pedirFoco(idDelAviso);
     } else {
-      // La conversación del chat es de esta sesión: la siguiente persona no la ve.
-      reiniciarChat();
+      // Salir: se borra el chat de esta pestaña y las otras se recargan.
+      sesionTerminada();
       navegar("/entrar");
     }
   }

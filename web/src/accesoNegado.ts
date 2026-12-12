@@ -1,8 +1,8 @@
 import { obtenerCatalogo } from "./api/autorizaciones";
 import type { Respuesta } from "./api/cliente";
-import { reiniciarChat } from "./chat";
 import { irConAviso } from "./llegada";
 import { navegar } from "./enrutador";
+import { sesionPerdida } from "./sesion/cambioDeSesion";
 
 // SC-E21-25, sección 5, paso 2: a la cuenta de antes del cambio, a la que solo le falta una aceptación, la app la lleva
 // a PN-64 en ese modo; a la persona nueva, a PN-63 (RNF-011). El modo lo dice el catálogo (`GET /autorizaciones`, que
@@ -10,9 +10,10 @@ import { navegar } from "./enrutador";
 // de siempre: PN-63.
 async function irAAutorizar() {
   const respuesta = await obtenerCatalogo();
-  if (!respuesta.ok && respuesta.estado === 401)
+  if (!respuesta.ok && respuesta.estado === 401) {
+    sesionPerdida();
     irConAviso("/entrar", "sesion_cerrada");
-  else
+  } else
     navegar(
       respuesta.ok && respuesta.cuerpo.modo === "falta_una_aceptacion"
         ? "/autorizacion"
@@ -32,8 +33,8 @@ export function seguirPorAccesoNegado(
   respuesta: Extract<Respuesta<unknown>, { ok: false }>,
 ): boolean {
   if (respuesta.estado === 401) {
-    // Sin sesión, la conversación del chat se borra: quien entre después no la ve.
-    reiniciarChat();
+    // Sin sesión, la conversación del chat se borra y, si esta pestaña tenía sesión, las otras se recargan.
+    sesionPerdida();
     irConAviso("/entrar", "sesion_cerrada");
   } else if (
     respuesta.estado === 403 &&
