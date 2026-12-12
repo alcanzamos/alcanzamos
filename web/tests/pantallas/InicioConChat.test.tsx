@@ -290,6 +290,105 @@ describe("Inicio con chat: formatos y enlaces", () => {
     expect(screen.queryByRole("link", { name: "Ver por qué" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Ver en/ })).toBeNull();
   });
+
+  it("«Ver en Movimientos» lleva a Movimientos y el chat queda en la burbuja «Abrir la conversación»", async () => {
+    api();
+    await abrir();
+    expect(
+      screen.queryByRole("button", { name: "Abrir la conversación" }),
+    ).toBeNull();
+    escribir("¿En qué se me fue la plata?");
+    enviar();
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Ver en Movimientos" }),
+    );
+    expect(window.location.pathname + window.location.search).toBe(
+      "/movimientos?periodo=2026-12",
+    );
+    expect(
+      await screen.findByRole("button", { name: "Abrir la conversación" }),
+    ).toBeVisible();
+  });
+
+  it("la burbuja reabre la conversación en el último mensaje; «Minimizar» y Escape la cierran y el foco vuelve a la burbuja", async () => {
+    api();
+    await abrir();
+    escribir("¿En qué se me fue la plata?");
+    enviar();
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Ver en Movimientos" }),
+    );
+    const burbuja = await screen.findByRole("button", {
+      name: "Abrir la conversación",
+    });
+    fireEvent.click(burbuja);
+    const panel = document.querySelector<HTMLElement>(".chat-panel")!;
+    expect(
+      within(panel).getByText(/Lo que más pesa es Arriendo/),
+    ).toBeVisible();
+    expect(
+      within(panel).getByRole("textbox", { name: "Registra o pregunta algo" }),
+    ).toHaveFocus();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Minimizar" }));
+    expect(document.querySelector(".chat-panel")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Abrir la conversación" }),
+    ).toHaveFocus();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Abrir la conversación" }),
+    );
+    fireEvent.keyDown(document.querySelector(".chat-panel")!, {
+      key: "Escape",
+    });
+    expect(document.querySelector(".chat-panel")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Abrir la conversación" }),
+    ).toHaveFocus();
+  });
+
+  it("una respuesta que llega con el chat minimizado pone el punto en la burbuja; al abrirla se quita", async () => {
+    api();
+    await abrir();
+    escribir("¿En qué se me fue la plata?");
+    enviar();
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Ver en Movimientos" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Abrir la conversación" }),
+    );
+    let contestar: (r: Response) => void = () => undefined;
+    alChatear = () => new Promise<Response>((r) => (contestar = r));
+    escribir("¿Cuánto me queda este mes?");
+    enviar();
+    fireEvent.click(screen.getByRole("button", { name: "Minimizar" }));
+    await act(async () => contestar(json(200, d.queda)));
+    const burbuja = screen.getByRole("button", {
+      name: "Abrir la conversación. Hay una respuesta nueva.",
+    });
+    fireEvent.click(burbuja);
+    expect(
+      within(document.querySelector<HTMLElement>(".chat-panel")!).getByText(
+        porTexto("Este mes te quedan $350.000."),
+      ),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Minimizar" }));
+    expect(
+      screen.getByRole("button", { name: "Abrir la conversación" }),
+    ).toBeVisible();
+  });
+
+  it("sin haber seguido un enlace no hay burbuja en Movimientos", async () => {
+    api();
+    window.history.replaceState(null, "", "/movimientos");
+    render(<App />);
+    await screen.findAllByRole("link", { name: "Registrar" });
+    expect(
+      screen.queryByRole("button", { name: /Abrir la conversación/ }),
+    ).toBeNull();
+  });
 });
 
 // La conversación es de quien tiene la sesión: se borra al cerrar la sesión, con un 401 y cuando una cuenta entra, y

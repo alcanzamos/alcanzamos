@@ -3,8 +3,9 @@ import { seguirPorAccesoNegado } from "./accesoNegado";
 import { enviarMensaje, type RespuestaDelChat } from "./api/chat";
 import { textos } from "./textos/es.generated";
 
-// La conversación de Inicio (E14-PPN 4.1.2.7). Vive fuera de las pantallas para que siga igual al salir de Inicio y
-// volver. Es de la sesión: `reiniciarChat` la borra al cerrar la sesión, con un 401 y cuando una cuenta entra.
+// La conversación de Inicio (E14-PPN 4.1.2.7). Vive fuera de las pantallas para que siga igual al pasar de Inicio a
+// otra pantalla y volver a abrirla desde la burbuja. Es de la sesión: `reiniciarChat` la borra al cerrar la sesión, con
+// un 401 y cuando una cuenta entra.
 export type Mensaje =
   | { id: number; de: "persona"; texto: string }
   | {
@@ -20,12 +21,21 @@ type Estado = {
   /** Lo que hay en el cuadro de texto. */
   escrito: string;
   pendiente: boolean;
+  /** El chat está minimizado en la burbuja de otra pantalla. */
+  burbuja: boolean;
+  /** La conversación reabierta sobre otra pantalla (hoja o panel). */
+  abierto: boolean;
+  /** Llegó una respuesta con el chat minimizado. */
+  nueva: boolean;
 };
 
 const inicial: Estado = {
   mensajes: [],
   escrito: "",
   pendiente: false,
+  burbuja: false,
+  abierto: false,
+  nueva: false,
 };
 let estado = inicial;
 let epoca = 0;
@@ -53,6 +63,13 @@ export function reiniciarChat() {
 }
 
 export const escribir = (escrito: string) => poner({ escrito });
+export const abrirConversacion = () => poner({ abierto: true, nueva: false });
+export const minimizar = () => poner({ abierto: false });
+/** Una acción de una respuesta lleva a otra pantalla: el chat pasa a la burbuja. */
+export const llevarALaBurbuja = () => poner({ burbuja: true, abierto: false });
+/** En Inicio la conversación está en la página: no hay burbuja ni panel. */
+export const volverAInicio = () =>
+  poner({ burbuja: false, abierto: false, nueva: false });
 
 /** Quita un turno que falló: la respuesta de error y lo que dijo la persona justo antes. */
 function sinElTurno(mensajes: Mensaje[], id: number): Mensaje[] {
@@ -103,6 +120,7 @@ export async function enviar(texto: string, fallido?: number) {
     pendiente: false,
     // Lo escrito sigue en el cuadro si falló (E14-PPN 4.1.2.7, «Error»), salvo que la persona ya haya escrito otra cosa.
     escrito: fallo && estado.escrito === "" ? dicho : estado.escrito,
+    nueva: estado.burbuja && !estado.abierto,
     mensajes: [
       ...estado.mensajes,
       {

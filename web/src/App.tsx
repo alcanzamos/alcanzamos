@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from "react";
 import { reiniciarBorrador, RUTAS_DEL_BORRADOR } from "./borradorDeRegistro";
+import { ChatFlotante } from "./componentes/ChatFlotante";
 import { navegar, useUbicacion } from "./enrutador";
 import { Autorizacion } from "./pantallas/Autorizacion";
 import { BorrarCuenta } from "./pantallas/BorrarCuenta";
@@ -62,6 +63,12 @@ export function App() {
   useEffect(() => {
     if (!conBorrador) reiniciarBorrador();
   }, [conBorrador]);
-  if (Pantalla) return <Pantalla />;
+  if (Pantalla)
+    return (
+      <>
+        <Pantalla />
+        <ChatFlotante />
+      </>
+    );
   return ruta === "/" ? <Redirigir a="/entrar" /> : <PaginaNoEncontrada />;
 }

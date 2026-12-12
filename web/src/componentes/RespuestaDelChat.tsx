@@ -1,9 +1,11 @@
+import type { MouseEvent } from "react";
 import type { Bloque, Destino, RespuestaDelChat as Datos } from "../api/chat";
 import { formatearPesos } from "../dinero";
+import { alTocarEnlace } from "../enrutador";
 import { diaEnPalabras } from "../fechas";
 import { mediosEnPalabras } from "../textosDeMovimientos";
 import { formatear, textos } from "../textos/es.generated";
-import { Boton, BotonEnlace } from "./Boton";
+import { Boton } from "./Boton";
 import { cifras } from "./Cifras";
 import { IconoAtencion } from "./Iconos";
 
@@ -115,23 +117,30 @@ function Contenido({ bloque }: { bloque: Bloque }) {
 export function RespuestaDelChat({
   respuesta,
   alSugerir,
+  alSeguir,
   alReintentar,
 }: {
   respuesta: Datos;
   alSugerir: (pregunta: string) => void;
+  /** Se llama al seguir la acción, antes de navegar: el chat pasa a la burbuja. */
+  alSeguir: () => void;
   alReintentar: () => void;
 }) {
   const { accion, bloque } = respuesta;
   const ruta = accion ? rutaDelDestino(accion.destino) : null;
+  const seguir = (href: string) => (evento: MouseEvent) => {
+    alTocarEnlace(href)(evento);
+    if (evento.defaultPrevented) alSeguir();
+  };
   return (
     <article className="tarjeta chat__respuesta">
       <p>{cifras(respuesta.texto)}</p>
       <Contenido bloque={bloque} />
       {respuesta.origen && <p className="ayuda">{cifras(respuesta.origen)}</p>}
       {accion && ruta && (
-        <BotonEnlace href={ruta} variante="primario">
+        <a className="boton boton--primario" href={ruta} onClick={seguir(ruta)}>
           {accion.texto}
-        </BotonEnlace>
+        </a>
       )}
       {bloque.tipo === "error" && (
         <Boton variante="secundario" alTocar={alReintentar}>

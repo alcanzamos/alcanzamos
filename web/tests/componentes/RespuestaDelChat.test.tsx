@@ -14,15 +14,16 @@ const comoLlega = (respuesta: object): Datos =>
     ),
   ) as Datos;
 
-function mostrar(respuesta: object, alSugerir = vi.fn()) {
+function mostrar(respuesta: object, alSugerir = vi.fn(), alSeguir = vi.fn()) {
   const { container } = render(
     <RespuestaDelChat
       respuesta={comoLlega(respuesta)}
       alSugerir={alSugerir}
+      alSeguir={alSeguir}
       alReintentar={vi.fn()}
     />,
   );
-  return { container, alSugerir };
+  return { container, alSugerir, alSeguir };
 }
 
 describe("RespuestaDelChat: los formatos fijos de E14-PPN 4.1.2.4", () => {
@@ -116,11 +117,18 @@ describe("RespuestaDelChat: los formatos fijos de E14-PPN 4.1.2.4", () => {
       <RespuestaDelChat
         respuesta={comoLlega(d.conError)}
         alSugerir={vi.fn()}
+        alSeguir={vi.fn()}
         alReintentar={alReintentar}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
     expect(alReintentar).toHaveBeenCalledTimes(1);
+  });
+
+  it("la acción avisa antes de navegar, para que el chat quede en la burbuja", () => {
+    const { alSeguir } = mostrar(d.desglose);
+    fireEvent.click(screen.getByRole("link", { name: "Ver en Movimientos" }));
+    expect(alSeguir).toHaveBeenCalledTimes(1);
   });
 
   it("la acción lleva a su pantalla sin recargar la página", () => {

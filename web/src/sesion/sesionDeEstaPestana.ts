@@ -1,6 +1,6 @@
 // Si esta pestaña tuvo sesión en esta carga: algún pedido a una ruta que pide sesión salió bien, o entró una cuenta
 // aquí. Solo en memoria: una pestaña nueva o recargada empieza sin saberlo. Lo usa el aviso entre pestañas para que un
-// 401 avise solo cuando esta pestaña tenía sesión y la pierde (dueño, 2026-12-12). Una vez soltada en esta carga
+// 401 avise solo cuando esta pestaña tenía sesión y la pierde (dueño, 2026-12-11). Una vez soltada en esta carga
 // (al salir, con un 401 o al recibir un aviso), una respuesta buena que llega tarde ya no la vuelve a confirmar: solo
 // entrar aquí (iniciar sesión o completar una cuenta) lo hace.
 let confirmada = false;

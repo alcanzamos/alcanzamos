@@ -2453,6 +2453,22 @@
             "texto": "Intentar de nuevo",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10"
           }
+        },
+        "burbuja": {
+          "abrir": {
+            "texto": "Abrir la conversación",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.burbuja.abrir); aprobado el 2026-12-10"
+          },
+          "nueva": {
+            "texto": "Abrir la conversación. Hay una respuesta nueva.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.burbuja.nueva); aprobado el 2026-12-10"
+          }
+        },
+        "panel": {
+          "minimizar": {
+            "texto": "Minimizar",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.panel.minimizar); aprobado el 2026-12-10"
+          }
         }
       },
       "vacio": {

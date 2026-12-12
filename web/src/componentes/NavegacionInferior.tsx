@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { alTocarEnlace } from "../enrutador";
 import { textos } from "../textos/es.generated";
 import {
@@ -59,8 +60,26 @@ export function NavegacionInferior({
   activo,
   registrarSecundario = false,
 }: Lateral) {
+  const nav = useRef<HTMLElement>(null);
+  // Lo que mide la barra (con o sin «Registrar» fijo) lo usan lo que va encima: la burbuja y el cuadro de texto del chat.
+  useEffect(() => {
+    const barra = nav.current;
+    if (!barra || typeof ResizeObserver === "undefined") return;
+    const raiz = document.documentElement.style;
+    const observador = new ResizeObserver(() =>
+      raiz.setProperty(
+        "--alto-navegacion-inferior",
+        `${barra.getBoundingClientRect().height}px`,
+      ),
+    );
+    observador.observe(barra);
+    return () => {
+      observador.disconnect();
+      raiz.removeProperty("--alto-navegacion-inferior");
+    };
+  }, []);
   return (
-    <nav className="navegacion-inferior">
+    <nav ref={nav} className="navegacion-inferior">
       {activo !== "inicio" && (
         <a
           href={RUTA_DE_REGISTRAR}
