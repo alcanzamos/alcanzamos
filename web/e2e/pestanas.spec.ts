@@ -171,7 +171,7 @@ test.describe("Dos pestañas del mismo navegador", () => {
     ).toHaveCount(0);
     await expect(cuadro(a)).toHaveValue("");
     await expect(a.getByText("Andrea Ruiz", { exact: true })).toBeVisible();
-    await expect(a.getByText("Hola, Andrea Ruiz")).toBeVisible();
+    await expect(a.getByText("Hola, Andrea", { exact: true })).toBeVisible();
     await expect(a.getByText("Lucía Gómez")).toHaveCount(0);
     await sinViolaciones(a);
   });

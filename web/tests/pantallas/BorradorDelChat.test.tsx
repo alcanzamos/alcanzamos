@@ -65,12 +65,20 @@ function api() {
     if (p.ruta === "/api/v1/chat/mensajes") return json(200, respuestaDelChat);
     if (p.ruta === "/api/v1/categorias") return json(200, catalogo);
     if (p.ruta === "/api/v1/cuenta")
-      return json(200, { nombre: "Lucía", correo: "lucia@ejemplo.co" });
+      return json(200, { nombre: "Lucía Gómez", correo: "lucia@ejemplo.co" });
     if (p.metodo === "POST" && p.ruta === "/api/v1/movimientos")
       return alGuardar(p);
     return json(500, { error: "error_interno" });
   });
 }
+
+/** El cuerpo tal como viajó, en texto: un reintento lo repite carácter por carácter. */
+const cuerpos = (pedidos: Pedido[]) =>
+  pedidos
+    .filter((p) => p.metodo === "POST" && p.ruta === "/api/v1/movimientos")
+    .map((p) => JSON.stringify(p.cuerpo));
+const pedidosDelPulso = (pedidos: Pedido[]) =>
+  pedidos.filter((p) => p.ruta === "/api/v1/pulso").length;
 
 const guardados = (pedidos: Pedido[]) =>
   pedidos
@@ -193,7 +201,7 @@ describe("«Guardar» en el borrador del chat", () => {
       "No pudimos guardar tu gasto.",
     ],
   ])(
-    "%s: el borrador se queda con el aviso y «Intentar de nuevo» repite la misma clave",
+    "%s: no se sabe si se guardó; solo queda «Intentar de nuevo», que manda exactamente el mismo cuerpo",
     async (_caso, falla, titulo) => {
       alGuardar = falla;
       const pedidos = api();
@@ -202,14 +210,15 @@ describe("«Guardar» en el borrador del chat", () => {
       const aviso = await within(tarjeta()).findByRole("status");
       expect(aviso).toHaveTextContent(titulo);
       await waitFor(() => expect(aviso).toHaveFocus());
-      expect(boton("Corregir")).toBeVisible();
+      sinBoton("Corregir");
       sinBoton("Guardar");
 
       alGuardar = () => json(201, creado);
       fireEvent.click(boton("Intentar de nuevo"));
       await guardadoEnLaTarjeta("Listo, registramos tu gasto de $22.000.");
-      const claves = guardados(pedidos).map((c) => c.clave_idempotencia);
-      expect(claves).toEqual([ID, ID]);
+      const [primero, segundo] = cuerpos(pedidos);
+      expect(segundo).toBe(primero);
+      expect(guardados(pedidos)[0]?.clave_idempotencia).toBe(ID);
     },
   );
 
@@ -399,7 +408,7 @@ describe("«Corregir» en el borrador del chat", () => {
 });
 
 describe("Inicio: el saludo, el símbolo y el contador", () => {
-  it("con la conversación vacía saluda «Hola, {nombre}» con el símbolo de Alcanzamos", async () => {
+  it("con la conversación vacía saluda «Hola, {nombre}» solo con el primer nombre y el símbolo de Alcanzamos", async () => {
     api();
     window.history.replaceState(null, "", "/inicio");
     render(<App />);
@@ -435,8 +444,162 @@ describe("Inicio: el saludo, el símbolo y el contador", () => {
     expect(contador).toHaveTextContent("240/280");
     expect(contador).toHaveAttribute("aria-hidden", "true");
     expect(cuadro).toHaveAccessibleDescription("Te quedan 40 caracteres.");
+    fireEvent.change(cuadro, { target: { value: "a".repeat(279) } });
+    expect(cuadro).toHaveAccessibleDescription("Te queda 1 carácter.");
     fireEvent.change(cuadro, { target: { value: "a".repeat(280) } });
     expect(contador).toHaveTextContent("280/280");
     expect(cuadro).toHaveAccessibleDescription("Te quedan 0 caracteres.");
+  });
+});
+
+describe("Mientras no se sabe si se guardó", () => {
+  const guardarFormulario = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+  const sinRed = () => Promise.reject(new Error("se cortó la respuesta"));
+
+  it("un 4xx que prueba que no se guardó devuelve la tarjeta a lo de siempre: «Corregir» vuelve", async () => {
+    alGuardar = sinRed;
+    api();
+    await conElBorrador();
+    fireEvent.click(boton("Guardar"));
+    await within(tarjeta()).findByRole("status");
+    sinBoton("Corregir");
+    alGuardar = () => json(400, { error: "solicitud_invalida" });
+    fireEvent.click(boton("Intentar de nuevo"));
+    expect(
+      await within(tarjeta()).findByText("No pudimos guardar tu gasto."),
+    ).toBeVisible();
+    expect(boton("Corregir")).toBeVisible();
+  });
+
+  it("un reintento después de la medianoche de Bogotá manda la misma fecha y el mismo cuerpo", async () => {
+    vi.setSystemTime(new Date("2026-12-15T04:59:00Z"));
+    alGuardar = sinRed;
+    const pedidos = api();
+    await conElBorrador();
+    fireEvent.click(boton("Corregir"));
+    await screen.findByLabelText("Monto");
+    guardarFormulario();
+    await screen.findByText(/Sin conexión/);
+    vi.setSystemTime(new Date("2026-12-15T05:01:00Z"));
+    alGuardar = () => json(201, creado);
+    fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    const [primero, segundo] = cuerpos(pedidos);
+    expect(segundo).toBe(primero);
+    expect(guardados(pedidos)[1]?.fecha).toBe("2026-12-14");
+  });
+
+  it("en el formulario corregido: los campos quedan bloqueados, sin «Guardar», y solo «Intentar de nuevo» manda lo mismo", async () => {
+    alGuardar = sinRed;
+    const pedidos = api();
+    await conElBorrador();
+    fireEvent.click(boton("Corregir"));
+    await screen.findByLabelText("Monto");
+    fireEvent.change(screen.getByLabelText("Monto"), {
+      target: { value: "25.000" },
+    });
+    guardarFormulario();
+    await screen.findByText(/Sin conexión/);
+    expect(screen.getByLabelText("Monto")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Alimentación" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+    alGuardar = () => json(409, { error: "clave_idempotencia_reutilizada" });
+    fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    expect(
+      await screen.findByText(
+        porTexto("Listo, registramos tu gasto de $25.000."),
+        {
+          selector: "#mensaje-de-estado .aviso__titulo",
+        },
+      ),
+    ).toBeVisible();
+    const [primero, segundo] = cuerpos(pedidos);
+    expect(segundo).toBe(primero);
+  });
+
+  it("si la persona deja el formulario, la tarjeta solo ofrece reabrirlo bloqueado con la misma clave y lo que mandó; queda un movimiento con el monto anunciado", async () => {
+    alGuardar = sinRed;
+    const pedidos = api();
+    await conElBorrador();
+    fireEvent.click(boton("Corregir"));
+    await screen.findByLabelText("Monto");
+    fireEvent.change(screen.getByLabelText("Monto"), {
+      target: { value: "25.000" },
+    });
+    guardarFormulario();
+    await screen.findByText(/Sin conexión/);
+    fireEvent.click(screen.getByRole("link", { name: "Atrás" }));
+    await screen.findByText("¿Guardamos este gasto?");
+    sinBoton("Guardar");
+    sinBoton("Corregir");
+    expect(tarjeta()).toHaveTextContent("$25.000");
+    fireEvent.click(boton("Intentar de nuevo"));
+    await screen.findByLabelText("Monto");
+    expect(window.location.pathname).toBe("/registrar");
+    // Lo escrito tal cual (sin salir del campo, el monto no se reescribe como «$25.000»).
+    expect(screen.getByLabelText("Monto")).toHaveValue("25.000");
+    expect(screen.getByLabelText("Monto")).toBeDisabled();
+    alGuardar = () => json(201, creado);
+    fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/inicio"));
+    await screen.findByText("¿Guardamos este gasto?");
+    expect(
+      within(tarjeta()).getByText(
+        porTexto("Listo, registramos tu gasto de $25.000."),
+      ),
+    ).toBeInTheDocument();
+    const [primero, segundo] = cuerpos(pedidos);
+    expect(segundo).toBe(primero);
+    expect(guardados(pedidos)[0]?.clave_idempotencia).not.toBe(ID);
+  });
+});
+
+describe("El pulso al guardar desde el chat", () => {
+  it("cuando el API confirma el guardado, Inicio vuelve a leer el pulso y lo por confirmar", async () => {
+    const pedidos = api();
+    await conElBorrador();
+    const antes = pedidosDelPulso(pedidos);
+    fireEvent.click(boton("Guardar"));
+    await guardadoEnLaTarjeta("Listo, registramos tu gasto de $22.000.");
+    await waitFor(() => expect(pedidosDelPulso(pedidos)).toBe(antes + 1));
+  });
+
+  it("mientras no se sabe si se guardó, no lo pide", async () => {
+    alGuardar = () => Promise.reject(new Error("sin red"));
+    const pedidos = api();
+    await conElBorrador();
+    const antes = pedidosDelPulso(pedidos);
+    fireEvent.click(boton("Guardar"));
+    await within(tarjeta()).findByRole("status");
+    await act(() => new Promise((listo) => setTimeout(listo, 20)));
+    expect(pedidosDelPulso(pedidos)).toBe(antes);
+  });
+
+  it("si esa lectura falla, se queda el pulso anterior y no hay error encima del aviso", async () => {
+    const pedidos = api();
+    await conElBorrador();
+    await screen.findByText(porTexto("Te quedan $350.000"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (ruta: string, opciones?: RequestInit) => {
+        pedidos.push({
+          metodo: opciones?.method ?? "GET",
+          ruta,
+          cuerpo: undefined,
+        });
+        if (opciones?.method === "POST") return json(201, creado);
+        return json(500, { error: "error_interno" });
+      }),
+    );
+    fireEvent.click(boton("Guardar"));
+    await guardadoEnLaTarjeta("Listo, registramos tu gasto de $22.000.");
+    await waitFor(() =>
+      expect(pedidos.filter((p) => p.ruta === "/api/v1/pulso").length).toBe(2),
+    );
+    await act(() => new Promise((listo) => setTimeout(listo, 20)));
+    expect(screen.getByText(porTexto("Te quedan $350.000"))).toBeVisible();
+    expect(screen.queryByText("No pudimos cargar el resumen.")).toBeNull();
   });
 });

@@ -1335,7 +1335,7 @@ export const textos = {
       titulo: "Lo que has gastado este mes",
     },
     chat: {
-      // E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»
+      // E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»: {nombre} es solo el primer nombre (aprobado el 2026-12-12)
       saludo: "Hola, {nombre}",
       desglose: {
         // E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10
@@ -1352,6 +1352,8 @@ export const textos = {
         contador: "{usados}/280",
         // E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y) y 4.1.2.7; aprobado por el dueño el 2026-12-11; para el lector de pantalla
         contador_a11y: "Te quedan {restantes} caracteres.",
+        // E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y_uno) y 4.1.2.7; aprobado por el dueño el 2026-12-12; el singular, cuando queda un carácter
+        contador_a11y_uno: "Te queda 1 carácter.",
       },
       sugerencia: {
         // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.queda); literal, aprobado el 2026-12-10

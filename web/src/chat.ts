@@ -2,10 +2,16 @@ import { useSyncExternalStore } from "react";
 import { seguirPorAccesoNegado } from "./accesoNegado";
 import { enviarMensaje, type Bloque, type RespuestaDelChat } from "./api/chat";
 import type { Respuesta } from "./api/cliente";
-import { guardarMovimiento, type Tipo } from "./api/registro";
-import { cambiarBorrador } from "./borradorDeRegistro";
+import {
+  cuerpoDelGuardado,
+  enviarGuardado,
+  type Periodicidad,
+  type Tipo,
+} from "./api/registro";
+import { cambiarBorrador, type Borrador } from "./borradorDeRegistro";
 import { formatearPesos } from "./dinero";
 import { navegar } from "./enrutador";
+import { hoyEnColombia } from "./fechas";
 import {
   avisoDeFallo,
   avisoDeRegistro,
@@ -34,10 +40,23 @@ export type DatosDelBorrador = Extract<
   { tipo: "confirmacion" }
 >["borrador"];
 
+/** Un guardado con clave tal como salió: un reintento manda `cuerpo` sin recalcular nada, tampoco la fecha. */
+export type Envio = {
+  cuerpo: string;
+  /** Lo que se mandó: lo que muestra la tarjeta y lo que anuncia el aviso. */
+  valores: DatosDelBorrador;
+  periodicidad: Periodicidad | null;
+  /** Si salió del formulario de «Corregir», sus campos con la clave: el borrador lo reabre así, bloqueado. */
+  formulario: Borrador | null;
+};
+
 /** Qué pasó con «Guardar» de un borrador; sin entrada, todavía no se tocó. */
 export type EstadoDelBorrador =
-  | { fase: "guardando" }
-  | { fase: "error"; aviso: DatosDeAviso; reintentar: boolean }
+  | { fase: "guardando"; envio: Envio }
+  /** No se sabe si se guardó (la respuesta no llegó, el servidor o una carrera): solo se reintenta lo mismo. */
+  | { fase: "dudoso"; envio: Envio; aviso: DatosDeAviso }
+  /** El API lo rechazó: no se guardó nada y queda «Corregir». */
+  | { fase: "error"; aviso: DatosDeAviso }
   /** `borrador` es lo que quedó guardado: lo del chat o lo que la persona cambió en «Corregir». */
   | { fase: "guardado"; borrador: DatosDelBorrador; aviso: DatosDeAviso };
 
@@ -54,6 +73,8 @@ type Estado = {
   nueva: boolean;
   /** Por `id_borrador`. */
   borradores: Record<string, EstadoDelBorrador>;
+  /** Cuántos guardados del chat confirmó el API: Inicio vuelve a leer el pulso cuando cambia. */
+  guardados: number;
 };
 
 const inicial: Estado = {
@@ -64,6 +85,7 @@ const inicial: Estado = {
   abierto: false,
   nueva: false,
   borradores: {},
+  guardados: 0,
 };
 let estado = inicial;
 let epoca = 0;
@@ -174,80 +196,129 @@ function ponerBorrador(id: string, nuevo: EstadoDelBorrador | null) {
 export const sePuedeGuardar = (b: DatosDelBorrador) =>
   b.monto_centavos !== "0" && b.categoria !== null;
 
-/** La tarjeta queda guardada con lo que se guardó: ya no ofrece «Guardar» ni «Corregir», así su clave no se usa más. */
-export const marcarGuardado = (
-  id: string,
-  borrador: DatosDelBorrador,
-  aviso: DatosDeAviso,
-) => ponerBorrador(id, { fase: "guardado", borrador, aviso });
-
 /** La misma clave con otro contenido: ese borrador ya se guardó (y después cambió). Nunca es «no se guardó». */
 export const yaSeGuardo = (respuesta: Respuesta<unknown>) =>
   !respuesta.ok && respuesta.codigo === "clave_idempotencia_reutilizada";
 
-function errorAlGuardar(
-  respuesta: Extract<Respuesta<unknown>, { ok: false }>,
-  tipo: Tipo,
-): EstadoDelBorrador {
-  const generico = avisoErrorAlGuardarMovimiento(tipo);
-  // Sin conexión, el servidor, demasiados intentos o una carrera: se reintenta con la misma clave, sin duplicar.
-  if (
-    respuesta.estado === 0 ||
-    respuesta.estado === 429 ||
-    respuesta.estado >= 500 ||
-    respuesta.codigo === "conflicto_concurrente"
-  )
-    return {
-      fase: "error",
-      aviso: avisoDeFallo(respuesta, generico),
-      reintentar: true,
-    };
-  // Lo que el API rechaza no cambia al repetirlo: queda «Corregir», con el error del campo si E14 lo tiene.
+type Fallo = Extract<Respuesta<unknown>, { ok: false }>;
+
+/** Sin conexión, el servidor, demasiados intentos o una carrera: el guardado pudo hacerse o no. */
+const esDudoso = (r: Fallo) =>
+  r.estado === 0 ||
+  r.estado === 429 ||
+  r.estado >= 500 ||
+  r.codigo === "conflicto_concurrente";
+
+export type Desenlace =
+  | { tipo: "guardado"; aviso: DatosDeAviso }
+  | { tipo: "dudoso"; aviso: DatosDeAviso }
+  | { tipo: "rechazado"; respuesta: Fallo }
+  | { tipo: "nada" };
+
+/**
+ * Manda un guardado con clave (E14-PPN 4.1.2.5 y 4.1.2.9), desde la tarjeta o desde el formulario de «Corregir». Mientras
+ * guarda no manda otro. Guardado (o `409 clave_idempotencia_reutilizada`, que es que un intento anterior con este mismo
+ * cuerpo sí se guardó): la tarjeta queda guardada con lo que se mandó y Inicio vuelve a leer el pulso. Sin saber si se
+ * guardó, el borrador queda dudoso con su envío. Una respuesta que llega cuando ya está guardado, o después de que la
+ * sesión cambió, no cambia nada.
+ */
+export async function mandarGuardado(
+  id: string,
+  envio: Envio,
+  generico: DatosDeAviso,
+): Promise<Desenlace> {
+  const fase = faseDe(id);
+  if (fase === "guardando" || fase === "guardado") return { tipo: "nada" };
+  const mia = epoca;
+  ponerBorrador(id, { fase: "guardando", envio });
+  const respuesta = await enviarGuardado(envio.cuerpo);
+  if (mia !== epoca || faseDe(id) === "guardado") return { tipo: "nada" };
+  const v = envio.valores;
+  if (respuesta.ok || yaSeGuardo(respuesta)) {
+    const seRegistro = respuesta.ok
+      ? respuesta.cuerpo.movimiento_id !== null
+      : !envio.periodicidad || v.fecha <= hoyEnColombia();
+    const aviso = avisoDeRegistro(
+      v.tipo,
+      v.fecha,
+      seRegistro,
+      BigInt(v.monto_centavos),
+    );
+    ponerBorrador(id, { fase: "guardado", borrador: v, aviso });
+    poner({ guardados: estado.guardados + 1 });
+    return { tipo: "guardado", aviso };
+  }
+  if (seguirPorAccesoNegado(respuesta)) {
+    if (mia === epoca) ponerBorrador(id, null);
+    return { tipo: "nada" };
+  }
+  if (esDudoso(respuesta)) {
+    const aviso = avisoDeFallo(respuesta, generico);
+    ponerBorrador(id, { fase: "dudoso", envio, aviso });
+    return { tipo: "dudoso", aviso };
+  }
+  ponerBorrador(id, null);
+  return { tipo: "rechazado", respuesta };
+}
+
+/** El API lo rechazó: queda «Corregir», con el error del campo si E14 lo tiene. */
+function rechazado(respuesta: Fallo, tipo: Tipo): EstadoDelBorrador {
   const delCampo = Object.values(respuesta.campos)
     .map((codigo) => textosDeErrorDeRegistro[codigo])
     .find(Boolean);
   return {
     fase: "error",
-    aviso: { tipo: "informacion", titulo: delCampo ?? generico.titulo },
-    reintentar: false,
+    aviso: {
+      tipo: "informacion",
+      titulo: delCampo ?? avisoErrorAlGuardarMovimiento(tipo).titulo,
+    },
   };
 }
 
-/**
- * «Guardar» (E14-PPN 4.1.2.5): manda el borrador con su `id_borrador` como clave de idempotencia. Mientras guarda no
- * manda otro pedido, y un reintento repite la misma clave: queda un solo movimiento. Una respuesta que llega cuando el
- * borrador ya quedó guardado, o cuando la sesión ya cambió, no cambia nada.
- */
-export async function guardarBorrador(id: string, b: DatosDelBorrador) {
-  const fase = faseDe(id);
-  if (fase === "guardando" || fase === "guardado" || !b.categoria) return;
-  const mia = epoca;
-  ponerBorrador(id, { fase: "guardando" });
-  const centavos = BigInt(b.monto_centavos);
-  const respuesta = await guardarMovimiento(
-    {
-      tipo: b.tipo,
-      montoCentavos: centavos,
-      fecha: b.fecha,
-      categoriaId: b.categoria.id,
-      medio: b.medio,
-      descripcion: b.descripcion ?? "",
-      periodicidad: null,
-    },
+async function mandarDesdeLaTarjeta(id: string, envio: Envio) {
+  const { tipo } = envio.valores;
+  const desenlace = await mandarGuardado(
     id,
+    envio,
+    avisoErrorAlGuardarMovimiento(tipo),
   );
-  if (mia !== epoca || faseDe(id) === "guardado") return;
-  if (respuesta.ok || yaSeGuardo(respuesta))
-    return marcarGuardado(
+  if (desenlace.tipo === "rechazado")
+    ponerBorrador(id, rechazado(desenlace.respuesta, tipo));
+}
+
+/** «Guardar» (E14-PPN 4.1.2.5): el borrador con su `id_borrador` como clave de idempotencia. */
+export function guardarBorrador(id: string, b: DatosDelBorrador) {
+  if (!b.categoria || faseDe(id) === "dudoso") return;
+  void mandarDesdeLaTarjeta(id, {
+    cuerpo: cuerpoDelGuardado(
+      {
+        tipo: b.tipo,
+        montoCentavos: BigInt(b.monto_centavos),
+        fecha: b.fecha,
+        categoriaId: b.categoria.id,
+        medio: b.medio,
+        descripcion: b.descripcion ?? "",
+        periodicidad: null,
+      },
       id,
-      b,
-      avisoDeRegistro(b.tipo, b.fecha, true, centavos),
-    );
-  if (seguirPorAccesoNegado(respuesta)) {
-    if (mia === epoca) ponerBorrador(id, null);
-    return;
-  }
-  ponerBorrador(id, errorAlGuardar(respuesta, b.tipo));
+    ),
+    valores: b,
+    periodicidad: null,
+    formulario: null,
+  });
+}
+
+/**
+ * «Intentar de nuevo» de un borrador dudoso: lo mismo que se mandó. Si salió del formulario, lo reabre con la misma
+ * clave y lo que mandó, con los campos bloqueados; ahí «Intentar de nuevo» manda ese mismo cuerpo.
+ */
+export function reintentarBorrador(id: string) {
+  const actual = estado.borradores[id];
+  if (actual?.fase !== "dudoso") return;
+  if (!actual.envio.formulario)
+    return void mandarDesdeLaTarjeta(id, actual.envio);
+  cambiarBorrador({ ...actual.envio.formulario, origen: null });
+  navegar("/registrar");
 }
 
 /**
@@ -256,7 +327,7 @@ export async function guardarBorrador(id: string, b: DatosDelBorrador) {
  */
 export function corregirBorrador(id: string, b: DatosDelBorrador) {
   const fase = faseDe(id);
-  if (fase === "guardando" || fase === "guardado") return;
+  if (fase === "guardando" || fase === "guardado" || fase === "dudoso") return;
   cambiarBorrador({
     tipo: b.tipo,
     monto:

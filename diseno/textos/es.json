@@ -2412,7 +2412,7 @@
       "chat": {
         "saludo": {
           "texto": "Hola, {nombre}",
-          "e14": "E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»"
+          "e14": "E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»: {nombre} es solo el primer nombre (aprobado el 2026-12-12)"
         },
         "desglose": {
           "sin_gastos": {
@@ -2440,6 +2440,10 @@
           "contador_a11y": {
             "texto": "Te quedan {restantes} caracteres.",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y) y 4.1.2.7; aprobado por el dueño el 2026-12-11; para el lector de pantalla"
+          },
+          "contador_a11y_uno": {
+            "texto": "Te queda 1 carácter.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.entrada.contador_a11y_uno) y 4.1.2.7; aprobado por el dueño el 2026-12-12; el singular, cuando queda un carácter"
           }
         },
         "sugerencia": {

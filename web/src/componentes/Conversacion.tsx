@@ -42,7 +42,8 @@ export function Conversacion({ nombre = null }: { nombre?: string | null }) {
     // En la página sube la ventana; en la hoja o el panel de la burbuja, el panel.
     if (tapado > 0)
       (fin.current.closest(".chat-panel") ?? window).scrollBy(0, tapado);
-  }, [chat.mensajes, chat.pendiente]);
+    // También cuando una tarjeta crece al guardar («Ver en Movimientos»).
+  }, [chat.mensajes, chat.pendiente, chat.borradores]);
 
   // El botón que se toca desaparece al enviar («Enviar», las sugerencias del inicio, «Intentar de nuevo»): el foco
   // queda en el cuadro de texto y no cae al cuerpo de la página.
@@ -148,9 +149,11 @@ export function Conversacion({ nombre = null }: { nombre?: string | null }) {
               )}
             </p>
             <span id={`${CUADRO_DEL_CHAT}-contador`} hidden>
-              {formatear(c.entrada.contador_a11y, {
-                restantes: String(LARGO_DEL_CUADRO - usados),
-              })}
+              {LARGO_DEL_CUADRO - usados === 1
+                ? c.entrada.contador_a11y_uno
+                : formatear(c.entrada.contador_a11y, {
+                    restantes: String(LARGO_DEL_CUADRO - usados),
+                  })}
             </span>
           </>
         )}

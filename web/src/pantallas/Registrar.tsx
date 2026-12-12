@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { SIN_CONEXION } from "../api/cliente";
 import {
@@ -7,11 +7,14 @@ import {
   type Interpretacion,
   type Movimiento,
 } from "../api/movimientos";
+import type { Respuesta } from "../api/cliente";
 import {
+  cuerpoDelGuardado,
   guardarMovimiento,
   obtenerCategorias,
   type CatalogoDeCategorias,
   type Medio,
+  type Solicitud,
 } from "../api/registro";
 import { Aviso } from "../componentes/Aviso";
 import { Boton } from "../componentes/Boton";
@@ -29,7 +32,7 @@ import {
   useBorrador,
   type Borrador,
 } from "../borradorDeRegistro";
-import { marcarGuardado, yaSeGuardo } from "../chat";
+import { mandarGuardado, useChat, type Envio } from "../chat";
 import { formatearPesos, leerMonto } from "../dinero";
 import { useFocoPendiente } from "../enfoque";
 import {
@@ -127,6 +130,21 @@ export function FormularioDeMovimiento({
   );
   const [errorDelCuadro, setErrorDelCuadro] = useState<string>();
   const pedirFoco = useFocoPendiente();
+  // Con la clave de «Corregir» del chat (E14-PPN 4.1.2.9): mientras no se sabe si el guardado se hizo, los campos quedan
+  // bloqueados y solo «Intentar de nuevo» manda exactamente lo que se mandó.
+  const delChat = corregir ? null : borrador.delChat;
+  const delChatAhora = useChat().borradores[delChat ?? ""];
+  const dudoso =
+    delChat && delChatAhora?.fase === "dudoso" ? delChatAhora : null;
+  const bloqueado = dudoso !== null;
+  const avisoVisible = dudoso?.aviso ?? aviso;
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -196,8 +214,9 @@ export function FormularioDeMovimiento({
   async function enviar(evento?: SyntheticEvent, confirmado = false) {
     evento?.preventDefault();
     if (enviando) return;
-    const revisado = validarRegistro(borrador, categoriaId, undefined);
     setAviso(null);
+    if (dudoso) return guardarConClave(dudoso.envio);
+    const revisado = validarRegistro(borrador, categoriaId, undefined);
     if ("errores" in revisado) {
       cambiarPaso(false);
       mostrar(revisado.errores);
@@ -209,47 +228,78 @@ export function FormularioDeMovimiento({
       pedirFoco("paso-revisa");
       return;
     }
-    setEnviando(true);
     const { solicitud } = revisado;
+    if (delChat && borrador.clave)
+      return guardarConClave(envioDelFormulario(solicitud, borrador.clave));
+    setEnviando(true);
     const respuesta = original
       ? await corregirMovimiento(solicitud, original)
-      : await guardarMovimiento(solicitud, borrador.clave ?? undefined);
+      : await guardarMovimiento(solicitud);
     setEnviando(false);
     if (respuesta.ok && corregir) {
       corregir.alTerminar(avisos.cambiosGuardados);
       return;
     }
-    // Con la clave de «Corregir» del chat, un 409 de clave reutilizada es que un intento anterior sí se guardó.
-    if (respuesta.ok || yaSeGuardo(respuesta)) {
-      const aviso = avisoDeRegistro(
-        solicitud.tipo,
-        solicitud.fecha,
-        respuesta.ok
-          ? respuesta.cuerpo.movimiento_id !== null
-          : !solicitud.periodicidad || solicitud.fecha <= hoy,
-        solicitud.montoCentavos,
-      );
-      if (borrador.delChat)
-        marcarGuardado(
-          borrador.delChat,
-          {
-            tipo: solicitud.tipo,
-            monto_centavos: String(solicitud.montoCentavos),
-            categoria: {
-              id: solicitud.categoriaId,
-              nombre: nombresDeCategoria[`c${solicitud.categoriaId}`] ?? "",
-              sugerida: false,
-            },
-            fecha: solicitud.fecha,
-            medio: solicitud.medio,
-            descripcion: solicitud.descripcion.trim() || null,
-          },
-          aviso,
-        );
+    if (respuesta.ok) {
       reiniciarBorrador();
-      irConMensaje("/inicio", aviso);
+      irConMensaje(
+        "/inicio",
+        avisoDeRegistro(
+          solicitud.tipo,
+          solicitud.fecha,
+          respuesta.cuerpo.movimiento_id !== null,
+          solicitud.montoCentavos,
+        ),
+      );
       return;
     }
+    mostrarRechazo(respuesta, solicitud.tipo);
+  }
+
+  /** Lo que el formulario manda con la clave de «Corregir», tal cual: el reintento lo repite sin recalcular nada. */
+  const envioDelFormulario = (solicitud: Solicitud, clave: string): Envio => ({
+    cuerpo: cuerpoDelGuardado(solicitud, clave),
+    valores: {
+      tipo: solicitud.tipo,
+      monto_centavos: String(solicitud.montoCentavos),
+      categoria: {
+        id: solicitud.categoriaId,
+        nombre: nombresDeCategoria[`c${solicitud.categoriaId}`] ?? "",
+        sugerida: false,
+      },
+      fecha: solicitud.fecha,
+      medio: solicitud.medio,
+      descripcion: solicitud.descripcion.trim() || null,
+    },
+    periodicidad: solicitud.periodicidad,
+    formulario: { ...borrador, fecha: solicitud.fecha },
+  });
+
+  async function guardarConClave(envio: Envio) {
+    if (!delChat) return;
+    setEnviando(true);
+    const desenlace = await mandarGuardado(
+      delChat,
+      envio,
+      avisoErrorAlGuardarMovimiento(envio.valores.tipo),
+    );
+    setEnviando(false);
+    // Si la persona ya se fue, la tarjeta del chat dice cómo terminó.
+    if (!montado.current) return;
+    if (desenlace.tipo === "guardado") {
+      reiniciarBorrador();
+      irConMensaje("/inicio", desenlace.aviso);
+    } else if (desenlace.tipo === "dudoso") {
+      cambiarPaso(false);
+      pedirFoco("aviso");
+    } else if (desenlace.tipo === "rechazado")
+      mostrarRechazo(desenlace.respuesta, envio.valores.tipo);
+  }
+
+  function mostrarRechazo(
+    respuesta: Extract<Respuesta<unknown>, { ok: false }>,
+    tipo: Solicitud["tipo"],
+  ) {
     if (seguirPorAccesoNegado(respuesta)) return;
     if (corregir && respuesta.estado === 404) {
       corregir.alTerminar(null);
@@ -276,7 +326,7 @@ export function FormularioDeMovimiento({
         respuesta,
         corregir
           ? avisos.errorAlGuardarCambios
-          : avisoErrorAlGuardarMovimiento(solicitud.tipo),
+          : avisoErrorAlGuardarMovimiento(tipo),
       ),
     );
     pedirFoco("aviso");
@@ -395,173 +445,183 @@ export function FormularioDeMovimiento({
       {!corregir && borrador.delCuadro && (
         <Aviso id="aviso-lleno" {...avisosDelCuadro.lleno} />
       )}
-      {aviso && <Aviso {...aviso} />}
-      {esRecurrente && (
-        <p className="nota">
-          <IconoInformacion />
-          <span>{textos.movimientos.detalle.soloEstaFecha}</span>
-        </p>
-      )}
-      {!esRecurrente && (
-        <ChipsDeEleccion
-          id="tipo"
-          etiqueta={r.tipo.etiqueta}
-          opciones={[
-            { valor: "gasto", etiqueta: r.tipo.gasto },
-            { valor: "ingreso", etiqueta: r.tipo.ingreso },
-          ]}
-          valor={borrador.tipo}
-          alElegir={(tipo) => cambiar({ tipo })}
-          error={errores.tipo}
-        />
-      )}
-      <CampoDeTexto
-        id="monto"
-        etiqueta={r.monto.etiqueta}
-        modo="decimal"
-        cifra
-        autocompletar="off"
-        valor={borrador.monto}
-        alCambiar={(monto) => cambiar({ monto })}
-        alSalir={alSalirDelMonto}
-        error={errores.monto}
-      />
-      {!esRecurrente && (
+      {avisoVisible && <Aviso {...avisoVisible} />}
+      <fieldset className="formulario__campos" disabled={bloqueado}>
+        {esRecurrente && (
+          <p className="nota">
+            <IconoInformacion />
+            <span>{textos.movimientos.detalle.soloEstaFecha}</span>
+          </p>
+        )}
+        {!esRecurrente && (
+          <ChipsDeEleccion
+            id="tipo"
+            etiqueta={r.tipo.etiqueta}
+            opciones={[
+              { valor: "gasto", etiqueta: r.tipo.gasto },
+              { valor: "ingreso", etiqueta: r.tipo.ingreso },
+            ]}
+            valor={borrador.tipo}
+            alElegir={(tipo) => cambiar({ tipo })}
+            error={errores.tipo}
+          />
+        )}
         <CampoDeTexto
-          id="fecha"
-          etiqueta={r.fecha.etiqueta}
-          tipo="date"
-          min="1900-01-01"
+          id="monto"
+          etiqueta={r.monto.etiqueta}
+          modo="decimal"
           cifra
           autocompletar="off"
-          valor={fecha}
-          alCambiar={(valor) => cambiar({ fecha: valor })}
-          ayuda={palabras ?? undefined}
-          error={errores.fecha}
+          valor={borrador.monto}
+          alCambiar={(monto) => cambiar({ monto })}
+          alSalir={alSalirDelMonto}
+          error={errores.monto}
         />
-      )}
-      <div className="grupo">
-        <ChipsDeEleccion
-          id="categoria"
-          etiqueta={r.categoria.etiqueta}
-          enFila
-          opciones={categorias.map((c) => ({
-            valor: c.id,
-            etiqueta: c.nombre,
-            oculta: c.oculta,
-          }))}
-          valor={categoriaId}
-          alElegir={elegirCategoria}
-          error={errores.categoria}
-        />
-        <Boton
-          id="ver-todas"
-          variante="texto"
-          expandido={verTodas}
-          alTocar={() => setVerTodas(!verTodas)}
-        >
-          {r.categoria.verTodas}
-        </Boton>
-        {verTodas && (
-          <ul className="lista-de-categorias">
-            {categorias.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  aria-pressed={c.id === categoriaId}
-                  onClick={() => elegirCategoria(c.id)}
-                >
-                  {c.nombre}
-                  {c.oculta && <MarcaDeOculta />}
-                </button>
-              </li>
-            ))}
-          </ul>
+        {!esRecurrente && (
+          <CampoDeTexto
+            id="fecha"
+            etiqueta={r.fecha.etiqueta}
+            tipo="date"
+            min="1900-01-01"
+            cifra
+            autocompletar="off"
+            valor={fecha}
+            alCambiar={(valor) => cambiar({ fecha: valor })}
+            ayuda={palabras ?? undefined}
+            error={errores.fecha}
+          />
         )}
-      </div>
-      <ChipsDeEleccion
-        id="medio"
-        etiqueta={r.medio.etiqueta}
-        opciones={medios}
-        valor={borrador.medio}
-        alElegir={(medio) => cambiar({ medio })}
-        error={errores.medio}
-      />
-      <ChipsDeEleccion
-        id="quien"
-        etiqueta={r.quien.etiqueta}
-        opciones={[
-          {
-            valor: SOLO_MIO,
-            etiqueta: original?.compartido
-              ? textos.movimientos.fila.compartido
-              : r.quien.soloMio,
-          },
-        ]}
-        valor={SOLO_MIO}
-      />
-      <CampoDeTexto
-        id="descripcion"
-        etiqueta={r.descripcion.etiqueta}
-        ayuda={r.descripcion.ayuda}
-        maxLength={LARGO_DE_LA_DESCRIPCION}
-        autocompletar="off"
-        valor={borrador.descripcion}
-        alCambiar={(descripcion) => cambiar({ descripcion })}
-        error={errores.descripcion}
-      />
-      {!corregir && (
         <div className="grupo">
-          <div className="fila-con-enlace">
-            <div className="fila" id="se-repite-valor">
-              {borrador.periodicidad ? (
-                <p className="fila__nombre">
-                  {formatear(r.seRepite.conPeriodicidad, {
-                    periodicidad:
-                      etiquetasDePeriodicidad[borrador.periodicidad],
-                  })}
-                </p>
-              ) : (
-                <>
-                  <p className="fila__nombre">{r.seRepite.etiqueta}</p>
-                  <p>{etiquetasDePeriodicidad.no_se_repite}</p>
-                </>
-              )}
-            </div>
-            <a
-              id="cambiar-repeticion"
-              href="/registrar/se-repite"
-              aria-describedby="se-repite-valor"
-              onClick={alTocarEnlace("/registrar/se-repite")}
-            >
-              {r.seRepite.cambiar}
-            </a>
-          </div>
-          {errores.repeticion && (
-            <p className="campo__error">
-              <span>{cifras(errores.repeticion)}</span>
-            </p>
+          <ChipsDeEleccion
+            id="categoria"
+            etiqueta={r.categoria.etiqueta}
+            enFila
+            opciones={categorias.map((c) => ({
+              valor: c.id,
+              etiqueta: c.nombre,
+              oculta: c.oculta,
+            }))}
+            valor={categoriaId}
+            alElegir={elegirCategoria}
+            error={errores.categoria}
+          />
+          <Boton
+            id="ver-todas"
+            variante="texto"
+            expandido={verTodas}
+            alTocar={() => setVerTodas(!verTodas)}
+          >
+            {r.categoria.verTodas}
+          </Boton>
+          {verTodas && (
+            <ul className="lista-de-categorias">
+              {categorias.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    aria-pressed={c.id === categoriaId}
+                    onClick={() => elegirCategoria(c.id)}
+                  >
+                    {c.nombre}
+                    {c.oculta && <MarcaDeOculta />}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
+        <ChipsDeEleccion
+          id="medio"
+          etiqueta={r.medio.etiqueta}
+          opciones={medios}
+          valor={borrador.medio}
+          alElegir={(medio) => cambiar({ medio })}
+          error={errores.medio}
+        />
+        <ChipsDeEleccion
+          id="quien"
+          etiqueta={r.quien.etiqueta}
+          opciones={[
+            {
+              valor: SOLO_MIO,
+              etiqueta: original?.compartido
+                ? textos.movimientos.fila.compartido
+                : r.quien.soloMio,
+            },
+          ]}
+          valor={SOLO_MIO}
+        />
+        <CampoDeTexto
+          id="descripcion"
+          etiqueta={r.descripcion.etiqueta}
+          ayuda={r.descripcion.ayuda}
+          maxLength={LARGO_DE_LA_DESCRIPCION}
+          autocompletar="off"
+          valor={borrador.descripcion}
+          alCambiar={(descripcion) => cambiar({ descripcion })}
+          error={errores.descripcion}
+        />
+        {!corregir && (
+          <div className="grupo">
+            <div className="fila-con-enlace">
+              <div className="fila" id="se-repite-valor">
+                {borrador.periodicidad ? (
+                  <p className="fila__nombre">
+                    {formatear(r.seRepite.conPeriodicidad, {
+                      periodicidad:
+                        etiquetasDePeriodicidad[borrador.periodicidad],
+                    })}
+                  </p>
+                ) : (
+                  <>
+                    <p className="fila__nombre">{r.seRepite.etiqueta}</p>
+                    <p>{etiquetasDePeriodicidad.no_se_repite}</p>
+                  </>
+                )}
+              </div>
+              {!bloqueado && (
+                <a
+                  id="cambiar-repeticion"
+                  href="/registrar/se-repite"
+                  aria-describedby="se-repite-valor"
+                  onClick={alTocarEnlace("/registrar/se-repite")}
+                >
+                  {r.seRepite.cambiar}
+                </a>
+              )}
+            </div>
+            {errores.repeticion && (
+              <p className="campo__error">
+                <span>{cifras(errores.repeticion)}</span>
+              </p>
+            )}
+          </div>
+        )}
+      </fieldset>
+      {!bloqueado && (
+        <Boton
+          tipo="submit"
+          variante={conTexto && !borrador.delCuadro ? "secundario" : "primario"}
+          deshabilitado={enviando}
+        >
+          {corregir
+            ? textos.movimientos.detalle.guardarCambios
+            : conPaso
+              ? r.revisarYGuardar
+              : r.guardar}
+        </Boton>
       )}
-      <Boton
-        tipo="submit"
-        variante={conTexto && !borrador.delCuadro ? "secundario" : "primario"}
-        deshabilitado={enviando}
-      >
-        {corregir
-          ? textos.movimientos.detalle.guardarCambios
-          : conPaso
-            ? r.revisarYGuardar
-            : r.guardar}
-      </Boton>
       {corregir && (
         <Boton variante="secundario" alTocar={corregir.alCancelar}>
           {textos.movimientos.detalle.ahoraNo}
         </Boton>
       )}
-      {aviso && (
-        <Boton variante="secundario" alTocar={() => void enviar()}>
+      {avisoVisible && (
+        <Boton
+          variante={bloqueado ? "primario" : "secundario"}
+          deshabilitado={enviando}
+          alTocar={() => void enviar()}
+        >
           {textos.acciones.intentarDeNuevo}
         </Boton>
       )}
@@ -674,7 +734,7 @@ export function FormularioDeMovimiento({
   // Por debajo de 768 px el paso reemplaza también el cuadro, como en Android (bug 266): lo esconde `componentes.css`.
   return (
     <div className={`registro${paso ? " registro--en-paso" : ""}`}>
-      <div className="registro__cuadro">
+      <fieldset className="registro__cuadro" disabled={bloqueado}>
         <CampoDeTexto
           id="cuadro"
           etiqueta={r.cuadro.etiqueta}
@@ -698,7 +758,7 @@ export function FormularioDeMovimiento({
           {r.cuadro.llenar}
         </Boton>
         {avisoDelCuadro && <Aviso id="aviso-del-cuadro" {...avisoDelCuadro} />}
-      </div>
+      </fieldset>
       <div className="registro__formulario">{paso ?? formulario}</div>
     </div>
   );

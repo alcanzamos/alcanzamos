@@ -49,10 +49,11 @@ export const obtenerCategorias = () =>
   pedir<CatalogoDeCategorias>("GET", "/api/v1/categorias");
 
 /**
- * `clave`: la clave de idempotencia (api/README.md, «Guardar un movimiento»). Con la misma clave, dos toques o un
- * reintento dejan un solo movimiento; el borrador del chat usa su `id_borrador` y «Corregir», una clave propia.
+ * El cuerpo de `POST /api/v1/movimientos`, en texto. `clave`: la clave de idempotencia (api/README.md, «Guardar un
+ * movimiento»); con la misma clave y el mismo cuerpo, dos toques o un reintento dejan un solo movimiento. El borrador del
+ * chat usa su `id_borrador` y «Corregir», una clave propia.
  */
-export function guardarMovimiento(s: Solicitud, clave?: string) {
+export function cuerpoDelGuardado(s: Solicitud, clave?: string) {
   const resto = JSON.stringify({
     tipo: s.tipo,
     fecha: s.fecha,
@@ -63,9 +64,12 @@ export function guardarMovimiento(s: Solicitud, clave?: string) {
     ...(clave ? { clave_idempotencia: clave } : {}),
   });
   // `JSON.stringify` no escribe un `bigint`: los centavos se pegan como dígitos, sin pasar por un `number`.
-  return pedir<ResultadoDelRegistro>(
-    "POST",
-    "/api/v1/movimientos",
-    `{"monto_centavos":${s.montoCentavos},${resto.slice(1)}`,
-  );
+  return `{"monto_centavos":${s.montoCentavos},${resto.slice(1)}`;
 }
+
+/** Manda un cuerpo ya armado tal cual: un reintento repite el del primer intento, sin recalcular nada. */
+export const enviarGuardado = (cuerpo: string) =>
+  pedir<ResultadoDelRegistro>("POST", "/api/v1/movimientos", cuerpo);
+
+export const guardarMovimiento = (s: Solicitud, clave?: string) =>
+  enviarGuardado(cuerpoDelGuardado(s, clave));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { seguirPorAccesoNegado } from "../accesoNegado";
 import { miCuenta } from "../api/acceso";
 import { leerPulso, type Pulso } from "../api/pulso";
@@ -9,7 +9,7 @@ import { Conversacion, CUADRO_DEL_CHAT } from "../componentes/Conversacion";
 import { GastoPorCategoria } from "../componentes/GastoPorCategoria";
 import { Pagina } from "../componentes/Pagina";
 import { TarjetaDelPulso } from "../componentes/TarjetaDelPulso";
-import { enviar, volverAInicio } from "../chat";
+import { enviar, useChat, volverAInicio } from "../chat";
 import { enfocar, useFocoPendiente } from "../enfoque";
 import { navegar, useUbicacion } from "../enrutador";
 import { hoyEnColombia, mesEnPalabras } from "../fechas";
@@ -36,7 +36,8 @@ const CONFIRMAR_TODOS = "/movimientos?confirmar=todos";
 // «Tu plata este mes», «Por confirmar» si hay fechas que ya llegaron, «Lo que has gastado este mes» (con «Ver detalle» en
 // celular) y el chat con su cuadro de texto. «Registrar» llega con `?escribir`: deja el foco en el cuadro. Qué cuenta el
 // pulso y cómo se parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra. Al guardar el formulario se
-// vuelve aquí con el aviso de 3.1 («Listo, registramos tu gasto de $45.000.»), y el saludo lleva el nombre de la cuenta.
+// vuelve aquí con el aviso de 3.1 («Listo, registramos tu gasto de $45.000.»), y el saludo lleva el primer nombre de la
+// cuenta. Cuando el API confirma un guardado desde el chat, el pulso y «Por confirmar» se vuelven a leer.
 export function Inicio() {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
@@ -52,12 +53,16 @@ export function Inicio() {
     navegar("/inicio", true);
   }, [escribir]);
 
-  // Sin el nombre no hay saludo, y nada más cambia: un 401 lo atiende el pedido del pulso.
+  // Solo el primer nombre: la primera palabra del nombre guardado. Sin él no hay saludo, y nada más cambia: un 401 lo
+  // atiende el pedido del pulso.
   useEffect(() => {
     let vigente = true;
     void miCuenta().then((cuenta) => {
-      if (vigente && cuenta.ok && typeof cuenta.cuerpo.nombre === "string")
-        setNombre(cuenta.cuerpo.nombre);
+      const primero =
+        cuenta.ok && typeof cuenta.cuerpo.nombre === "string"
+          ? cuenta.cuerpo.nombre.trim().split(/\s+/)[0]
+          : "";
+      if (vigente && primero) setNombre(primero);
     });
     return () => {
       vigente = false;
@@ -94,6 +99,33 @@ export function Inicio() {
       vigente = false;
     };
   }, [intento]);
+
+  // Un guardado del chat que el API confirmó (nunca uno que no se sabe si se hizo): el pulso y «Por confirmar» se leen
+  // otra vez. Si esa lectura falla, se queda lo anterior y no hay error encima del aviso de que se guardó.
+  const { guardados } = useChat();
+  const alAbrir = useRef(guardados);
+  useEffect(() => {
+    if (guardados === alAbrir.current) return;
+    let vigente = true;
+    void Promise.all([leerPulso(), listarPendientes()]).then(
+      ([pulso, pendientes]) => {
+        if (
+          vigente &&
+          pulso.ok &&
+          pendientes.ok &&
+          mesEnPalabras(pulso.cuerpo.periodo) !== null
+        )
+          setEstado({
+            fase: "listo",
+            pulso: pulso.cuerpo,
+            pendientes: pendientes.cuerpo,
+          });
+      },
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [guardados]);
 
   const recargar = () => {
     setEstado({ fase: "cargando" });

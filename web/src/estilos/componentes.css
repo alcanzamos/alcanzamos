@@ -1332,6 +1332,18 @@
   gap: var(--espacio-6);
 }
 
+/* Mientras no se sabe si se guardó (E14-PPN 4.1.2.9), el cuadro y los campos van en un `fieldset` deshabilitado: el cuadro
+   es el `fieldset` mismo y los campos no cambian el diseño del formulario. */
+fieldset.registro__cuadro {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.formulario__campos {
+  display: contents;
+}
+
 .registro__cuadro,
 .registro__formulario {
   display: grid;

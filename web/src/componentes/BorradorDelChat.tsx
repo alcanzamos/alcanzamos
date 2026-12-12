@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   corregirBorrador,
   guardarBorrador,
+  reintentarBorrador,
   sePuedeGuardar,
   useChat,
   type DatosDelBorrador,
@@ -20,8 +21,10 @@ const c = textos.inicio.chat;
 
 /**
  * La tarjeta de confirmación (E14-PPN 4.1.2.4 y 4.1.2.5): el borrador con «Guardar» (Primario) y «Corregir» (de texto).
- * Al guardar, el aviso de 3.1 («Listo, registramos tu gasto de $22.000.») y «Ver en Movimientos»; con un error, el aviso
- * del registro y, si se puede repetir, «Intentar de nuevo» con la misma clave. Sin monto o sin categoría, solo «Corregir».
+ * Al guardar, el aviso de 3.1 («Listo, registramos tu gasto de $22.000.») y «Ver en Movimientos». Mientras no se sabe si
+ * se guardó, lo que se mandó con el aviso del registro y solo «Intentar de nuevo», que repite lo mismo (si salió del
+ * formulario, lo reabre bloqueado). Si el API lo rechazó, su aviso y solo «Corregir». Sin monto o sin categoría, solo
+ * «Corregir».
  */
 export function BorradorDelChat({
   id,
@@ -42,7 +45,12 @@ export function BorradorDelChat({
     enfocar(idDelAviso);
   }, [estado, idDelAviso]);
 
-  const b = estado?.fase === "guardado" ? estado.borrador : borrador;
+  const b =
+    estado?.fase === "guardado"
+      ? estado.borrador
+      : estado && "envio" in estado
+        ? estado.envio.valores
+        : borrador;
   const apoyo = formatear(textos.porConfirmar.apoyoConMedio, {
     tipo:
       b.tipo === "gasto"
@@ -54,10 +62,12 @@ export function BorradorDelChat({
   const guardando = estado?.fase === "guardando";
   const guardar = () => {
     tocado.current = true;
-    void guardarBorrador(id, borrador);
+    guardarBorrador(id, borrador);
   };
-  const conGuardar =
-    sePuedeGuardar(borrador) && (estado?.fase !== "error" || estado.reintentar);
+  const reintentar = () => {
+    tocado.current = true;
+    reintentarBorrador(id);
+  };
   return (
     <div className="chat__borrador">
       {b.monto_centavos !== "0" && (
@@ -84,17 +94,24 @@ export function BorradorDelChat({
             {c.ver_movimientos}
           </EnlaceQueSigue>
         </>
+      ) : estado?.fase === "dudoso" ? (
+        <>
+          <Aviso id={idDelAviso} {...estado.aviso} />
+          <div className="chat__acciones">
+            <Boton alTocar={reintentar}>
+              {textos.acciones.intentarDeNuevo}
+            </Boton>
+          </div>
+        </>
       ) : (
         <>
           {estado?.fase === "error" && (
             <Aviso id={idDelAviso} {...estado.aviso} />
           )}
           <div className="chat__acciones">
-            {conGuardar && (
+            {sePuedeGuardar(borrador) && estado?.fase !== "error" && (
               <Boton deshabilitado={guardando} alTocar={guardar}>
-                {estado?.fase === "error"
-                  ? textos.acciones.intentarDeNuevo
-                  : c.confirmacion.guardar}
+                {c.confirmacion.guardar}
               </Boton>
             )}
             <Boton
