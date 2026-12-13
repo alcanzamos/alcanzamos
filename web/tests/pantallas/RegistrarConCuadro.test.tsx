@@ -378,6 +378,7 @@ describe("El paso «Revisa y confirma» (RF-004, RN-001, D-084)", () => {
       fecha: "2026-10-25",
       categoria_id: 1,
       medio: "efectivo",
+      clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     await waitFor(() =>
       expect(avisoDeLlegada()?.titulo).toBe(
@@ -456,8 +457,8 @@ describe("El paso «Revisa y confirma» (RF-004, RN-001, D-084)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("«Atrás» durante el paso también quita el aviso de un guardado fallido, como «Volver al formulario»", async () => {
-    api({ guardar: () => json(500, { error: "error_interno" }) });
+  it("«Atrás» durante el paso también quita el aviso de un guardado rechazado, como «Volver al formulario»", async () => {
+    api({ guardar: () => json(422, { error: "datos_invalidos", campos: {} }) });
     await irAlPaso();
     fireEvent.click(
       screen.getByRole("button", { name: "Confirmar y guardar" }),
@@ -591,7 +592,7 @@ describe("El paso «Revisa y confirma» (RF-004, RN-001, D-084)", () => {
     expect(await screen.findByLabelText("Monto")).toBeInTheDocument();
   });
 
-  it("si guardar falla, el paso sigue ahí con el aviso y «Intentar de nuevo» no pasa por el cuadro", async () => {
+  it("si no se sabe si se guardó, el formulario queda bloqueado con el aviso y «Intentar de nuevo» manda lo mismo sin pasar por el cuadro", async () => {
     const pedidos = api({
       guardar: () => json(500, { error: "error_interno" }),
     });
@@ -602,9 +603,15 @@ describe("El paso «Revisa y confirma» (RF-004, RN-001, D-084)", () => {
     expect(
       await screen.findByText("No pudimos guardar tu gasto."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Monto")).toBeDisabled();
     expect(
-      screen.getByRole("heading", { name: "Revisa y confirma" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Revisar y guardar" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }));
+    await waitFor(() => expect(guardados(pedidos)).toHaveLength(2));
+    expect(guardados(pedidos)[1]!.cuerpo).toEqual(
+      guardados(pedidos)[0]!.cuerpo,
+    );
     expect(interpretaciones(pedidos)).toHaveLength(1);
   });
 

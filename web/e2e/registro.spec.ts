@@ -128,6 +128,7 @@ test.describe("PN-01 · Formulario de registro (US-51)", () => {
         fecha: "2026-10-26",
         categoria_id: 16,
         medio: "efectivo",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
       },
     ]);
   });
@@ -247,6 +248,7 @@ test.describe("PN-01 · Formulario de registro (US-51)", () => {
         fecha: "2026-10-26",
         categoria_id: 17,
         medio: "transferencia",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
         descripcion: "Quincena",
       },
     ]);
@@ -276,6 +278,7 @@ test.describe("PN-01 · Formulario de registro (US-51)", () => {
         fecha: "2026-12-20",
         categoria_id: 16,
         medio: "efectivo",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
       },
     ]);
   });
@@ -381,6 +384,7 @@ test.describe("PN-03 · Se repite (US-51)", () => {
         fecha: "2026-08-15",
         categoria_id: 4,
         medio: "transferencia",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
         repeticion: { periodicidad: "mensual" },
       },
     ]);
@@ -464,6 +468,7 @@ test.describe("PN-03 · Se repite (US-51)", () => {
         fecha: "2026-12-20",
         categoria_id: 16,
         medio: "efectivo",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
         repeticion: { periodicidad: "semestral" },
       },
     ]);

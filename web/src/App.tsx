@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from "react";
 import { reiniciarBorrador, RUTAS_DEL_BORRADOR } from "./borradorDeRegistro";
+import { useFormularioRetenido } from "./chat";
 import { ChatFlotante } from "./componentes/ChatFlotante";
 import { navegar, useUbicacion } from "./enrutador";
 import { Autorizacion } from "./pantallas/Autorizacion";
@@ -59,7 +60,8 @@ const pantallas: Record<string, () => ReactElement> = {
 export function App() {
   const { ruta } = useUbicacion();
   const Pantalla = pantallas[ruta];
-  const conBorrador = RUTAS_DEL_BORRADOR.includes(ruta);
+  const retenido = useFormularioRetenido();
+  const conBorrador = RUTAS_DEL_BORRADOR.includes(ruta) || retenido;
   useEffect(() => {
     if (!conBorrador) reiniciarBorrador();
   }, [conBorrador]);

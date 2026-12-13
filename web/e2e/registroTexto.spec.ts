@@ -139,6 +139,7 @@ test.describe("F-1 · cuadro de lenguaje natural y «Revisa y confirma» (US-62)
         fecha: "2026-11-01",
         categoria_id: 1,
         medio: "efectivo",
+        clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
       },
     ]);
   });
