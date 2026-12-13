@@ -217,10 +217,11 @@ test.describe("Dos pestañas del mismo navegador", () => {
     await marcar(b);
     const cargasDeA = contarCargas(a);
 
-    // La sesión vence: el siguiente pedido de A recibe 401.
-    estado.sesion = null;
+    // La sesión vence: el siguiente pedido de A recibe 401. Cualquier pedido de A
+    // puede ser el primero en recibirlo, así que Enter va por el teclado y no espera el cuadro.
     await cuadro(a).fill("¿Cuánto me queda este mes?");
-    await cuadro(a).press("Enter");
+    estado.sesion = null;
+    await a.keyboard.press("Enter");
     await expect(a).toHaveURL(/\/entrar$/);
     await expect(b).toHaveURL(/\/entrar$/);
     expect(await sigueSinRecargar(b)).toBe(false);
