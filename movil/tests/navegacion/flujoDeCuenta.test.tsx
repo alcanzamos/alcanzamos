@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { BackHandler } from 'react-native';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { instalarFetchFalso, respuestaJson } from '../ayudas/fetchFalso';
+import { respuestasDeInicio } from '../ayudas/pulsoFalso';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 import { campo } from '../ayudas/campos';
 
@@ -122,7 +123,7 @@ describe('flujo de crear la cuenta en Android (PN-60 → PN-65 → PN-58 → PN-
     const { pedidos } = instalarFetchFalso(
       respuestaJson(202, { estado: 'verificacion_pendiente' }),
       respuestaJson(200, { estado: 'activa', token: 'tk-laura' }),
-      respuestaJson(200, { ingreso_anterior: null }),
+      ...respuestasDeInicio(),
     );
     await render(<Navegacion />);
     await crearHastaPN59();

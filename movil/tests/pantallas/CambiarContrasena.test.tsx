@@ -67,8 +67,11 @@ describe('PN-73 · Cambiar la contraseña (E14-PCP 4.15)', () => {
     await llenar();
     await guardar();
     await waitFor(() =>
-      expect(navegacion.dispatch).toHaveBeenCalledWith(
-        reinicio('SeguridadDeLaCuenta', { llegada: 'contrasena_cambiada' }),
+      // Se vuelve a PN-71, que sigue sobre Inicio: su Atrás vuelve a Inicio.
+      expect(navegacion.popTo).toHaveBeenCalledWith(
+        'SeguridadDeLaCuenta',
+        { llegada: 'contrasena_cambiada' },
+        { merge: true },
       ),
     );
     expect(pedidos[0]?.url).toBe('http://api.prueba:18090/api/v1/cuenta/contrasena');

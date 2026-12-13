@@ -1,18 +1,19 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { atras, instalarAtras } from '../ayudas/atras';
-import { instalarFetchFalso, respuestaJson } from '../ayudas/fetchFalso';
+import { instalarFetchFalso } from '../ayudas/fetchFalso';
+import { respuestasDeInicio } from '../ayudas/pulsoFalso';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const ENTRADA = 'Antes de seguir, esto es lo que hacemos con tu información.';
 
 // USA-003 (RNF-011, RF-059; E14-PCP 4.6 y nota del 2026-11-08 de 4.14, bug 260), con la pila de verdad: mientras no
-// exista PN-66, PN-71 es el inicio y su entrada «Cómo cuidamos tus datos» abre PN-63 desde el menú, con la barra nativa
-// (título y Atrás) y sin «Continuar». El Atrás vuelve a PN-71.
+// exista PN-66, Inicio lleva la entrada «Cómo cuidamos tus datos», que abre PN-63 desde el menú de un solo toque, con la
+// barra nativa (título y Atrás) y sin «Continuar». El Atrás vuelve a Inicio, que sigue siendo la única pantalla de la pila.
 describe('PN-63 desde el menú en Android: a un toque de PN-71', () => {
   beforeEach(() => {
     instalarAtras();
@@ -22,9 +23,12 @@ describe('PN-63 desde el menú en Android: a un toque de PN-71', () => {
   });
 
   it('USA-003 la información de privacidad está a un toque del inicio', async () => {
-    const { pedidos } = instalarFetchFalso(respuestaJson(200, { ingreso_anterior: null }));
+    const { pedidos } = instalarFetchFalso(
+      ...respuestasDeInicio(),
+      ...respuestasDeInicio(), // al volver, Inicio pide el pulso otra vez
+    );
     await render(<Navegacion />);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
     await fireEvent.press(screen.getByRole('button', { name: 'Cómo cuidamos tus datos' }));
 
     expect(await screen.findByText(ENTRADA)).toBeOnTheScreen();
@@ -33,12 +37,12 @@ describe('PN-63 desde el menú en Android: a un toque de PN-71', () => {
     expect(screen.queryByRole('header', { name: 'Cómo cuidamos tus datos' })).not.toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Dónde se guardan' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeOnTheScreen();
-    // PN-63 no le pide nada al API.
-    expect(pedidos).toHaveLength(1);
+    // PN-63 no le pide nada al API: los tres pedidos son los de Inicio.
+    expect(pedidos).toHaveLength(3);
 
     expect(await atras()).toBe(true);
     await waitFor(() => expect(screen.queryByText(ENTRADA)).not.toBeOnTheScreen());
-    expect(screen.getByText(PN71)).toBeOnTheScreen();
+    expect(await screen.findByText(INICIO)).toBeOnTheScreen();
     expect(await atras()).toBe(false);
   });
 });

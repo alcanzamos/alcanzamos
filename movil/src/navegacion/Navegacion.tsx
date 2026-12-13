@@ -11,6 +11,7 @@ import { DetalleDeMovimiento } from '../pantallas/DetalleDeMovimiento';
 import { Edad } from '../pantallas/Edad';
 import { Entrar } from '../pantallas/Entrar';
 import { InformacionDePrivacidad } from '../pantallas/InformacionDePrivacidad';
+import { Inicio } from '../pantallas/Inicio';
 import { Ingresos } from '../pantallas/Ingresos';
 import { Movimientos } from '../pantallas/Movimientos';
 import { Politica } from '../pantallas/Politica';
@@ -29,13 +30,14 @@ import type { Rutas } from './rutas';
 
 const Pila = createNativeStackNavigator<Rutas>();
 
-// La primera pantalla: con una sesión guardada en el Keystore, PN-71 (el inicio provisional), que le pregunta al API si
-// la sesión sigue valiendo y, si no, lleva a PN-60, a PN-59 o a PN-63 según el código (accesoNegado.ts).
+// La primera pantalla: con una sesión guardada en el Keystore, Inicio (E14-PPN 4.1.2), que al pedir el pulso le pregunta al
+// API si la sesión sigue valiendo y, si no, lleva a PN-60, a PN-59 o a PN-63 según el código (accesoNegado.ts). PN-71, el
+// inicio provisional de antes, se abre desde el ícono Perfil de Inicio, con su Atrás a Inicio.
 // Sin sesión, PN-60: la edad nunca se pregunta antes de iniciar sesión (E14-PCP 3, D-090). Esta pantalla no sabe si el
 // token es bueno: eso lo decide el API.
 async function pantallaInicial(): Promise<keyof Rutas> {
   try {
-    return (await leerToken()) ? 'SeguridadDeLaCuenta' : 'Entrar';
+    return (await leerToken()) ? 'ResumenDelMes' : 'Entrar';
   } catch {
     return 'Entrar';
   }
@@ -93,6 +95,7 @@ export function Navegacion() {
           options={conBarra(textos.autorizacion.titulo)}
         />
         <Pila.Screen name="Politica" component={Politica} options={conBarra(textos.politica.titulo)} />
+        <Pila.Screen name="ResumenDelMes" component={Inicio} />
         <Pila.Screen
           name="SeguridadDeLaCuenta"
           component={SeguridadDeLaCuenta}
