@@ -11,7 +11,7 @@ import { buscarCampo, quizasCampo } from '../ayudas/campos';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 
 // El Atrás de Android con la pila de verdad (US-52): PN-71 → PN-01 → PN-02 → «Corregir» o borrar.
 describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregir»', () => {
@@ -27,8 +27,8 @@ describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregi
 
   async function abrirPN02() {
     await render(<Navegacion />);
-    await screen.findByText(PN71);
-    await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+    await screen.findByText(INICIO);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
     await fireEvent.press(await screen.findByText('Alimentación · Mercado', { exact: false }));
     await screen.findByRole('button', { name: 'Borrar este movimiento' });
   }
@@ -40,7 +40,7 @@ describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregi
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Borrar este movimiento' })).not.toBeOnTheScreen());
     expect(screen.getByRole('button', { name: 'Registrar' })).toBeOnTheScreen();
     expect(await atras()).toBe(true);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
     expect(await atras()).toBe(false);
   });
 
@@ -58,7 +58,7 @@ describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregi
     await fireEvent.press(await screen.findByRole('button', { name: 'Borrar el movimiento' }));
     expect(await screen.findByText('Listo, borramos el gasto de $45.000.')).toBeOnTheScreen();
     expect(await atras()).toBe(true);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
     expect(screen.queryByRole('button', { name: 'Borrar este movimiento' })).not.toBeOnTheScreen();
     expect(await atras()).toBe(false);
   });
@@ -71,7 +71,7 @@ describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregi
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar los cambios' }));
     expect(await screen.findByText('Listo, guardamos los cambios.')).toBeOnTheScreen();
     expect(await atras()).toBe(true);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
     expect(quizasCampo('Monto en pesos')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Corregir' })).not.toBeOnTheScreen();
     expect(await atras()).toBe(false);
@@ -80,8 +80,8 @@ describe('flujo de movimientos en Android: el Atrás de PN-01, PN-02 y «Corregi
   it('con un filtro puesto, abrir un movimiento y volver conserva el filtro', async () => {
     const pedidos = apiFalsa(respuestaJson, { lista: listado({ movimientos: [gastoDeAyer], categorias: [] }) });
     await render(<Navegacion />);
-    await screen.findByText(PN71);
-    await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+    await screen.findByText(INICIO);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
     await fireEvent.press(await screen.findByRole('radio', { name: 'Octubre' }));
     await waitFor(() =>
       expect(pedidos.filter((p) => p.ruta.startsWith('/api/v1/movimientos?')).at(-1)?.ruta).toBe('/api/v1/movimientos?periodo=2026-10'),

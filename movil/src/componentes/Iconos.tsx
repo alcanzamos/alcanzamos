@@ -117,3 +117,31 @@ export const IconoHogar = ({ color }: Propiedades) => (
     <Path d="M3 20c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5M16 14.5c3 0 5 1.8 5 5" />
   </Icono>
 );
+
+// Los de la navegación (E14-SDD 5.1 y 5.9, «Ícono / Inicio», «Ícono / Movimientos», «Ícono/Presupuesto» y «Ícono / Perfil»
+// de Penpot): una casa, una lista, un gráfico de torta y una persona con cabeza y hombros.
+export const IconoInicio = ({ color }: Propiedades) => (
+  <Icono color={color}>
+    <Path d="M3.5 11 12 3.8 20.5 11M6 9v11h12V9" />
+  </Icono>
+);
+
+export const IconoMovimientos = ({ color }: Propiedades) => (
+  <Icono color={color}>
+    <Path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01" />
+  </Icono>
+);
+
+export const IconoPresupuesto = ({ color }: Propiedades) => (
+  <Icono color={color}>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="M12 3v9l8.5 3" />
+  </Icono>
+);
+
+export const IconoPerfil = ({ color }: Propiedades) => (
+  <Icono color={color}>
+    <Circle cx="12" cy="8" r="4" />
+    <Path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7" />
+  </Icono>
+);

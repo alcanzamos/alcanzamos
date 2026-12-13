@@ -7,6 +7,7 @@ import type {
   PresupuestoDelPeriodo,
 } from '../../src/api/presupuesto';
 import { listado } from './movimientosFalsos';
+import { cuentaDeLaura, pulso as pulsoDeMentira } from './pulsoFalso';
 
 // El presupuesto de mentira con la forma del API (api/README.md, «Presupuesto del periodo»): el escenario de E14-PPA 2.2
 // (Laura, 2 de noviembre de 2026, caso F) y el caso P de 2.3 (PN-07). Los montos van como texto (D-082).
@@ -202,6 +203,8 @@ export function apiDelPresupuesto(
     const metodo = String(init.method);
     pedidos.push({ metodo, ruta, cuerpo: init.body as string | undefined });
     if (ruta.startsWith('/api/v1/cuenta/seguridad')) return respuestaJson(200, { ingreso_anterior: null });
+    if (ruta === '/api/v1/cuenta') return respuestaJson(200, cuentaDeLaura);
+    if (ruta === '/api/v1/pulso') return respuestaJson(200, pulsoDeMentira());
     if (ruta === '/api/v1/categorias') return respuestaJson(200, catalogo);
     if (ruta === '/api/v1/repeticiones/pendientes')
       return respuestaJson(200, { pendientes: [], resumen: { total: 0, ingresos: 0, gastos: 0 } });

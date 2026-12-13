@@ -35,8 +35,10 @@ export type Rutas = {
    * escrito y lo marcado.
    */
   Politica: undefined;
+  /** Inicio, el «Resumen del mes» (E14-PPN 4.1.2): la primera pantalla de quien entra con sesión y autorización. */
+  ResumenDelMes: undefined;
   /**
-   * PN-71, la pantalla de inicio provisional de quien entra con autorización. `aviso` es el mensaje de estado que lleva
+   * PN-71, provisional hasta que haya Perfil (PN-66): se abre desde el ícono Perfil de Inicio y su Atrás vuelve ahí. `aviso` es el mensaje de estado que lleva
    * datos de la persona («Listo, registramos tu gasto de $45.000.»): solo vive en la memoria, nunca se guarda.
    */
   SeguridadDeLaCuenta: { llegada?: Llegada; aviso?: DatosDeAviso } | undefined;
