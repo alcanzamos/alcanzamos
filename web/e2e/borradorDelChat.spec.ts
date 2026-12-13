@@ -342,6 +342,97 @@ test.describe("El borrador del chat: la clave de idempotencia", () => {
   });
 });
 
+test.describe("El formulario abierto vacío: guarda con clave", () => {
+  const UUID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const abrirVacio = async (page: Page, ancho = 1280) => {
+    const api = await abrir(page, ancho);
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
+    await expect(page).toHaveURL(/\/registrar$/);
+    return api;
+  };
+  const llenar = async (page: Page, monto: string) => {
+    await page.getByLabel("Monto").fill(monto);
+    await page.getByRole("radio", { name: "Otros gastos" }).check();
+    await page.getByRole("radio", { name: "Efectivo" }).check();
+  };
+
+  test("doble clic en «Guardar» deja un solo movimiento, con una clave nueva", async ({
+    page,
+  }) => {
+    const api = await abrirVacio(page);
+    await llenar(page, "30.000");
+    await page.getByRole("button", { name: "Guardar" }).dblclick();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator("#mensaje-de-estado")).toHaveText(
+      "Listo, registramos tu gasto de $30.000.",
+    );
+    const claves = api.pedidos.map((p) => p.clave_idempotencia);
+    expect(claves).toHaveLength(1);
+    expect(claves[0]).toMatch(UUID);
+    expect(claves[0]).not.toBe(ID);
+    expect(api.movimientos).toHaveLength(1);
+  });
+
+  test("respuesta perdida: campos bloqueados y «Intentar de nuevo» manda el mismo cuerpo; queda un movimiento y anuncia el monto guardado", async ({
+    page,
+  }) => {
+    const api = await abrirVacio(page);
+    await llenar(page, "30.000");
+    api.falla("red-despues-de-guardar");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByText(/Sin conexión/).first()).toBeVisible();
+    await expect(page.getByLabel("Monto")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Guardar" })).toHaveCount(0);
+    await sinViolaciones(page);
+    await page.getByRole("button", { name: "Intentar de nuevo" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(page.locator("#mensaje-de-estado")).toHaveText(
+      "Listo, registramos tu gasto de $30.000.",
+    );
+    expect(api.movimientos).toHaveLength(1);
+    expect(api.pedidos).toHaveLength(2);
+    expect(api.pedidos[1]).toEqual(api.pedidos[0]);
+    expect(api.pedidos[0]?.clave_idempotencia).toMatch(UUID);
+  });
+
+  test("si la persona se va con el guardado sin resolver, al volver el formulario sigue bloqueado con lo mismo y el reintento no duplica", async ({
+    page,
+  }) => {
+    const api = await abrirVacio(page);
+    await llenar(page, "30.000");
+    api.falla("red-despues-de-guardar");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByLabel("Monto")).toBeDisabled();
+    await page.getByRole("link", { name: "Atrás" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
+    await expect(page.getByLabel("Monto")).toHaveValue("$30.000");
+    await expect(page.getByLabel("Monto")).toBeDisabled();
+    await page.getByRole("button", { name: "Intentar de nuevo" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    expect(api.movimientos).toHaveLength(1);
+    expect(api.pedidos[1]).toEqual(api.pedidos[0]);
+  });
+
+  test("al abrir el formulario otra vez la clave es nueva", async ({
+    page,
+  }) => {
+    const api = await abrirVacio(page);
+    await llenar(page, "30.000");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await page.getByRole("link", { name: "Usar el formulario" }).click();
+    await llenar(page, "40.000");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    const [uno, dos] = api.pedidos.map((p) => p.clave_idempotencia);
+    expect(dos).toMatch(UUID);
+    expect(dos).not.toBe(uno);
+    expect(api.movimientos).toHaveLength(2);
+  });
+});
+
 test.describe("Inicio: el saludo, el símbolo y el contador", () => {
   test("«Hola, {nombre}» con el primer nombre y el símbolo de la marca; el contador desde 240 caracteres", async ({
     page,

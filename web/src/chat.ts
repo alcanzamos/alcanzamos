@@ -8,7 +8,12 @@ import {
   type Periodicidad,
   type Tipo,
 } from "./api/registro";
-import { cambiarBorrador, type Borrador } from "./borradorDeRegistro";
+import {
+  borradorActual,
+  cambiarBorrador,
+  suscribirBorrador,
+  type Borrador,
+} from "./borradorDeRegistro";
 import { formatearPesos } from "./dinero";
 import { navegar } from "./enrutador";
 import { hoyEnColombia } from "./fechas";
@@ -105,6 +110,27 @@ export const useChat = () =>
     },
     () => estado,
   );
+
+/**
+ * El formulario abierto vacío (sin tarjeta del chat) tiene un guardado en camino o sin resolver: su borrador y su clave
+ * se conservan al salir, para que al volver el formulario siga bloqueado y «Intentar de nuevo» mande lo mismo. Se suelta
+ * cuando el guardado se resuelve (guardado o rechazado).
+ */
+const formularioRetenido = () => {
+  const { clave, delChat } = borradorActual();
+  const fase = clave && !delChat ? faseDe(clave) : undefined;
+  return fase === "guardando" || fase === "dudoso";
+};
+
+export const useFormularioRetenido = () =>
+  useSyncExternalStore((avisar) => {
+    oyentes.add(avisar);
+    const soltar = suscribirBorrador(avisar);
+    return () => {
+      oyentes.delete(avisar);
+      soltar();
+    };
+  }, formularioRetenido);
 
 /** Borra la conversación y lo que venía en camino: la siguiente persona no ve nada de la anterior. */
 export function reiniciarChat() {
