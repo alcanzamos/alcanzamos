@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { responder, simularApi, sinPendientes, sinViolaciones } from "./ayudas";
+import { pulsoConSaldo } from "./datosDeInicio";
 
 // F-1 con el cuadro de lenguaje natural y el paso «Revisa y confirma» (US-62, E14-PPN 3.1), con el API simulado.
 const catalogo = {
@@ -43,6 +44,7 @@ async function api(
     "GET /api/v1/cuenta/seguridad": responder(200, { ingreso_anterior: null }),
     "GET /api/v1/movimientos": responder(200, sinMovimientos),
     "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
+    "GET /api/v1/pulso": responder(200, pulsoConSaldo),
     "GET /api/v1/categorias": responder(200, catalogo),
     "POST /api/v1/movimientos/interpretacion": responder(
       estado,
@@ -124,7 +126,7 @@ test.describe("F-1 · cuadro de lenguaje natural y «Revisa y confirma» (US-62)
     expect(guardados(pedidos)).toEqual([]);
 
     await page.getByRole("button", { name: "Confirmar y guardar" }).click();
-    await expect(page).toHaveURL(/\/movimientos$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     await expect(
       page.getByRole("status").filter({
         hasText: "Listo, registramos tu gasto de $45.000.",
@@ -358,7 +360,7 @@ test.describe("F-1 · cuadro de lenguaje natural y «Revisa y confirma» (US-62)
     await page.getByRole("radio", { name: "Alimentación" }).check();
     await page.getByRole("radio", { name: "Efectivo" }).check();
     await page.getByRole("button", { name: "Guardar" }).click();
-    await expect(page).toHaveURL(/\/movimientos$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     expect(guardados(pedidos)).toHaveLength(1);
     expect(pedidos.map((p) => p.ruta)).not.toContain(
       "/api/v1/movimientos/interpretacion",
@@ -551,9 +553,9 @@ test.describe("«Atrás» de la barra durante «Revisa y confirma»", () => {
       await sinViolaciones(page);
       expect(guardados(pedidos)).toEqual([]);
 
-      // Fuera del paso, «Atrás» vuelve a ser el enlace a PN-01.
+      // Fuera del paso, «Atrás» vuelve a ser el enlace a donde se vino; abierto con un enlace directo, Inicio.
       await page.getByRole("link", { name: "Atrás" }).click();
-      await expect(page).toHaveURL(/\/movimientos$/);
+      await expect(page).toHaveURL(/\/inicio$/);
       expect(guardados(pedidos)).toEqual([]);
     });
   }

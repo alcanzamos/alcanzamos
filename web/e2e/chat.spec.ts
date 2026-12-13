@@ -269,7 +269,7 @@ test.describe("Chat de Inicio: teclado, foco y formatos", () => {
     await sinViolaciones(page);
   });
 
-  test("«almuerzo 22 mil hoy» solo llena el cuadro; la persona lo envía y ve la confirmación sin Guardar", async ({
+  test("«almuerzo 22 mil hoy» solo llena el cuadro; la persona lo envía y ve la confirmación con «Guardar» y «Corregir»", async ({
     page,
   }) => {
     const mensajes = await abrir(page, 360);
@@ -282,7 +282,8 @@ test.describe("Chat de Inicio: teclado, foco y formatos", () => {
     await expect(page.locator(".chat__borrador")).toContainText(
       "Gasto · Efectivo · 14 de diciembre de 2026",
     );
-    await expect(page.getByRole("button", { name: "Guardar" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Guardar" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corregir" })).toBeVisible();
     await sinViolaciones(page);
   });
 

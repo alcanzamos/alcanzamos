@@ -286,7 +286,7 @@ test.describe("PN-01 · Movimientos: lista y filtros (US-52)", () => {
     await expect(fila(page, /Salario/)).not.toContainText("Compartido");
   });
 
-  test("PN-71 ya no trae «Registrar un movimiento»: PN-01 es la entrada al formulario y a él vuelve al guardar", async ({
+  test("PN-71 ya no trae «Registrar un movimiento»: el formulario se abre desde Inicio y su Atrás vuelve a Inicio", async ({
     page,
   }) => {
     await hoyEs2DeNoviembre(page);
@@ -307,10 +307,10 @@ test.describe("PN-01 · Movimientos: lista y filtros (US-52)", () => {
     await expect(page).toHaveURL(/\/registrar$/);
     await expect(page.getByRole("link", { name: "Atrás" })).toHaveAttribute(
       "href",
-      "/movimientos",
+      "/inicio",
     );
     await page.getByRole("link", { name: "Atrás" }).click();
-    await expect(page).toHaveURL(/\/movimientos$/);
+    await expect(page).toHaveURL(/\/inicio$/);
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
   });
 

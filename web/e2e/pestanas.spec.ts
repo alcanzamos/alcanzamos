@@ -170,7 +170,8 @@ test.describe("Dos pestañas del mismo navegador", () => {
       a.locator(".chat__persona, .chat__respuesta, .chat__puntos"),
     ).toHaveCount(0);
     await expect(cuadro(a)).toHaveValue("");
-    await expect(a.getByText("Andrea Ruiz")).toBeVisible();
+    await expect(a.getByText("Andrea Ruiz", { exact: true })).toBeVisible();
+    await expect(a.getByText("Hola, Andrea", { exact: true })).toBeVisible();
     await expect(a.getByText("Lucía Gómez")).toHaveCount(0);
     await sinViolaciones(a);
   });
@@ -216,10 +217,11 @@ test.describe("Dos pestañas del mismo navegador", () => {
     await marcar(b);
     const cargasDeA = contarCargas(a);
 
-    // La sesión vence: el siguiente pedido de A recibe 401.
-    estado.sesion = null;
+    // La sesión vence: el siguiente pedido de A recibe 401. Cualquier pedido de A
+    // puede ser el primero en recibirlo, así que Enter va por el teclado y no espera el cuadro.
     await cuadro(a).fill("¿Cuánto me queda este mes?");
-    await cuadro(a).press("Enter");
+    estado.sesion = null;
+    await a.keyboard.press("Enter");
     await expect(a).toHaveURL(/\/entrar$/);
     await expect(b).toHaveURL(/\/entrar$/);
     expect(await sigueSinRecargar(b)).toBe(false);
