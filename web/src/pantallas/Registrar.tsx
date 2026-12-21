@@ -10,7 +10,6 @@ import {
 import type { Respuesta } from "../api/cliente";
 import {
   cuerpoDelGuardado,
-  guardarMovimiento,
   obtenerCategorias,
   type CatalogoDeCategorias,
   type Medio,
@@ -27,12 +26,18 @@ import { Pagina } from "../componentes/Pagina";
 import {
   borradorDeMovimiento,
   cambiarBorrador,
+  claveDelFormulario,
   reiniciarBorrador,
   RUTAS_DEL_BORRADOR,
   useBorrador,
   type Borrador,
 } from "../borradorDeRegistro";
-import { mandarGuardado, useChat, type Envio } from "../chat";
+import {
+  mandarGuardado,
+  useChat,
+  useFormularioRetenido,
+  type Envio,
+} from "../chat";
 import { formatearPesos, leerMonto } from "../dinero";
 import { useFocoPendiente } from "../enfoque";
 import {
@@ -45,7 +50,6 @@ import { diaEnPalabras, hoyEnColombia } from "../fechas";
 import { irConMensaje } from "../llegada";
 import {
   avisoDeFallo,
-  avisoDeRegistro,
   avisoErrorAlGuardarMovimiento,
   avisos,
   avisosDelCuadro,
@@ -130,12 +134,17 @@ export function FormularioDeMovimiento({
   );
   const [errorDelCuadro, setErrorDelCuadro] = useState<string>();
   const pedirFoco = useFocoPendiente();
-  // Con la clave de «Corregir» del chat (E14-PPN 4.1.2.9): mientras no se sabe si el guardado se hizo, los campos quedan
-  // bloqueados y solo «Intentar de nuevo» manda exactamente lo que se mandó.
+  // Con clave (el formulario abierto vacío, o con la de «Corregir» del chat, E14-PPN 4.1.2.9): mientras no se sabe si el
+  // guardado se hizo, los campos quedan bloqueados y solo «Intentar de nuevo» manda exactamente lo que se mandó. El
+  // estado de ese guardado se lleva con `idDelGuardado`: el `id_borrador` de la tarjeta, o la clave si no hay tarjeta.
   const delChat = corregir ? null : borrador.delChat;
-  const delChatAhora = useChat().borradores[delChat ?? ""];
+  const idDelGuardado = corregir ? null : (delChat ?? borrador.clave);
+  const delChatAhora = useChat().borradores[idDelGuardado ?? ""];
   const dudoso =
-    delChat && delChatAhora?.fase === "dudoso" ? delChatAhora : null;
+    idDelGuardado && delChatAhora?.fase === "dudoso" ? delChatAhora : null;
+  // Sin tarjeta, un guardado que terminó bien con el formulario ya cerrado se anuncia al volver a abrirlo.
+  const guardadoSinTarjeta =
+    !delChat && delChatAhora?.fase === "guardado" ? delChatAhora : null;
   const bloqueado = dudoso !== null;
   const avisoVisible = dudoso?.aviso ?? aviso;
   const montado = useRef(false);
@@ -145,6 +154,17 @@ export function FormularioDeMovimiento({
       montado.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    // La clave se crea una sola vez, al abrir; el viaje a «Se repite» y de vuelta no la cambia.
+    if (!corregir) claveDelFormulario();
+  }, [corregir]);
+
+  useEffect(() => {
+    if (!guardadoSinTarjeta) return;
+    reiniciarBorrador();
+    irConMensaje("/inicio", guardadoSinTarjeta.aviso);
+  }, [guardadoSinTarjeta]);
 
   useEffect(() => {
     let vigente = true;
@@ -229,28 +249,15 @@ export function FormularioDeMovimiento({
       return;
     }
     const { solicitud } = revisado;
-    if (delChat && borrador.clave)
-      return guardarConClave(envioDelFormulario(solicitud, borrador.clave));
-    setEnviando(true);
-    const respuesta = original
-      ? await corregirMovimiento(solicitud, original)
-      : await guardarMovimiento(solicitud);
-    setEnviando(false);
-    if (respuesta.ok && corregir) {
-      corregir.alTerminar(avisos.cambiosGuardados);
-      return;
-    }
-    if (respuesta.ok) {
-      reiniciarBorrador();
-      irConMensaje(
-        "/inicio",
-        avisoDeRegistro(
-          solicitud.tipo,
-          solicitud.fecha,
-          respuesta.cuerpo.movimiento_id !== null,
-          solicitud.montoCentavos,
-        ),
+    if (!corregir)
+      return guardarConClave(
+        envioDelFormulario(solicitud, claveDelFormulario()),
       );
+    setEnviando(true);
+    const respuesta = await corregirMovimiento(solicitud, corregir.movimiento);
+    setEnviando(false);
+    if (respuesta.ok) {
+      corregir.alTerminar(avisos.cambiosGuardados);
       return;
     }
     mostrarRechazo(respuesta, solicitud.tipo);
@@ -276,10 +283,10 @@ export function FormularioDeMovimiento({
   });
 
   async function guardarConClave(envio: Envio) {
-    if (!delChat) return;
+    if (!idDelGuardado) return;
     setEnviando(true);
     const desenlace = await mandarGuardado(
-      delChat,
+      idDelGuardado,
       envio,
       avisoErrorAlGuardarMovimiento(envio.valores.tipo),
     );
@@ -287,8 +294,11 @@ export function FormularioDeMovimiento({
     // Si la persona ya se fue, la tarjeta del chat dice cómo terminó.
     if (!montado.current) return;
     if (desenlace.tipo === "guardado") {
-      reiniciarBorrador();
-      irConMensaje("/inicio", desenlace.aviso);
+      // Sin tarjeta lo anuncia el efecto de arriba, igual que si la persona vuelve con el guardado ya hecho.
+      if (delChat) {
+        reiniciarBorrador();
+        irConMensaje("/inicio", desenlace.aviso);
+      }
     } else if (desenlace.tipo === "dudoso") {
       cambiarPaso(false);
       pedirFoco("aviso");
@@ -779,11 +789,13 @@ export function Registrar() {
     if (guardado === null) cambiarBorrador({ origen });
   }, [guardado, origen]);
   const conIngreso = parametros.get("tipo") === "ingreso";
+  // Con un guardado sin resolver el formulario se conserva como estaba: el tipo no cambia.
+  const retenido = useFormularioRetenido();
   useEffect(() => {
     if (!conIngreso) return;
-    cambiarBorrador({ tipo: "ingreso" });
+    if (!retenido) cambiarBorrador({ tipo: "ingreso" });
     navegar("/registrar", true);
-  }, [conIngreso]);
+  }, [conIngreso, retenido]);
   return (
     <Pagina
       titulo={r.titulo}

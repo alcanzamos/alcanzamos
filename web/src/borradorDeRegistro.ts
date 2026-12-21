@@ -26,7 +26,7 @@ export type Borrador = {
   delCuadro: boolean;
   /** El texto traía más de un movimiento y solo se propuso el primero (D-077). */
   variosMovimientos: boolean;
-  /** La clave de idempotencia del guardado: la crea «Corregir» del chat al abrir el formulario, una sola vez. */
+  /** La clave de idempotencia del guardado: se crea una sola vez al abrir el formulario (`claveDelFormulario`). */
   clave: string | null;
   /** El `id_borrador` del chat que «Corregir» abrió: al guardar, esa tarjeta queda guardada. */
   delChat: string | null;
@@ -81,5 +81,18 @@ export function cambiarBorrador(cambio: Partial<Borrador>) {
 }
 
 export const reiniciarBorrador = () => cambiarBorrador({ ...vacio });
+
+/**
+ * La clave de idempotencia del formulario abierto: la que ya tiene («Corregir» del chat la crea antes de abrirlo) o una
+ * nueva, que se guarda al momento. Se vacía con el borrador, así que un formulario que se abre otra vez trae otra.
+ */
+export function claveDelFormulario(): string {
+  if (actual.clave === null) cambiarBorrador({ clave: crypto.randomUUID() });
+  return actual.clave!;
+}
+
+/** Lo que hay ahora en el borrador, para quien no se vuelve a pintar con cada cambio. */
+export const borradorActual = () => actual;
+export const suscribirBorrador = suscribir;
 
 export const useBorrador = () => useSyncExternalStore(suscribir, () => actual);
