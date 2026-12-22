@@ -243,33 +243,57 @@ describe("revisar", () => {
 describe("auditoria-excepciones.json", () => {
   const real = excepcionesReales as Excepcion[];
 
-  it("solo tiene la excepción de domutils (GHSA-42h4-gpjh-8xhf), por react-native-svg > css-select, hasta el 2027-01-15", () => {
+  const deDomutils = (ghsa: string) => real.find((e) => e.ghsa === ghsa)?.motivo ?? "";
+
+  it("solo tiene las dos excepciones de domutils (GHSA-42h4-gpjh-8xhf y GHSA-67qx-9g9r-35qr), por react-native-svg > css-select, hasta el 2027-01-15", () => {
     expect(validarExcepciones(real)).toEqual([]);
-    expect(real.map(({ ghsa, paquete, rutas, revisado, revisar_antes_de }) => ({ ghsa, paquete, rutas, revisado, revisar_antes_de }))).toEqual([
-      {
-        ghsa: "GHSA-42h4-gpjh-8xhf",
+    expect(real.map(({ ghsa, paquete, rutas, revisado, revisar_antes_de }) => ({ ghsa, paquete, rutas, revisado, revisar_antes_de }))).toEqual(
+      ["GHSA-42h4-gpjh-8xhf", "GHSA-67qx-9g9r-35qr"].map((ghsa) => ({
+        ghsa,
         paquete: "domutils",
         rutas: ["react-native-svg > css-select > domutils"],
         revisado: "2026-12-22",
         revisar_antes_de: "2027-01-15",
-      },
-    ]);
+      })),
+    );
   });
 
-  it("el motivo de domutils cita el aviso, la cadena, que la app no importa react-native-svg/css y que no hay react-native-svg con css-select 7", () => {
-    const motivo = real[0]?.motivo ?? "";
+  it("el motivo de GHSA-42h4-gpjh-8xhf cita el aviso, la cadena, que la app no importa react-native-svg/css y que no hay react-native-svg con css-select 7", () => {
+    const motivo = deDomutils("GHSA-42h4-gpjh-8xhf");
     for (const parte of ["GHSA-42h4-gpjh-8xhf", "react-native-svg", "css-select 5", "domutils 3", "react-native-svg/css", "css-select 7", "comprobar-bundle"]) {
       expect(motivo).toContain(parte);
     }
   });
 
-  it("acepta el aviso de domutils por su camino hasta el 2027-01-15 y falla desde el 2027-01-16", () => {
+  it("el motivo de GHSA-67qx-9g9r-35qr cita el aviso, getFeed() y feeds.js, la cadena, que la app no importa react-native-svg/css, que no hay react-native-svg con css-select 7 y las marcas de comprobar-bundle", () => {
+    const motivo = deDomutils("GHSA-67qx-9g9r-35qr");
+    for (const parte of [
+      "GHSA-67qx-9g9r-35qr",
+      "getFeed()",
+      "feeds.js",
+      "react-native-svg",
+      "css-select 5",
+      "domutils 3",
+      "4.1.0",
+      "react-native-svg/css",
+      "css-select 7",
+      "comprobar-bundle",
+      "managingEditor",
+      "lastBuildDate",
+      "samplingrate",
+    ]) {
+      expect(motivo).toContain(parte);
+    }
+  });
+
+  it("acepta los dos avisos de domutils por su camino hasta el 2027-01-15 y falla con los dos desde el 2027-01-16", () => {
+    const aviso = (ghsa: string, title: string) => ({ source: 1, severity: "high", title, url: `https://github.com/advisories/${ghsa}` });
     const informeDomutils: Informe = {
       vulnerabilities: {
         domutils: {
           isDirect: false,
           effects: ["css-select"],
-          via: [{ source: 1, severity: "high", title: "removeSubsets", url: "https://github.com/advisories/GHSA-42h4-gpjh-8xhf" }],
+          via: [aviso("GHSA-42h4-gpjh-8xhf", "removeSubsets"), aviso("GHSA-67qx-9g9r-35qr", "getFeed")],
         },
         "css-select": { isDirect: false, effects: ["react-native-svg"], via: ["domutils"] },
         "react-native-svg": { isDirect: true, effects: [], via: ["css-select"] },
@@ -277,9 +301,10 @@ describe("auditoria-excepciones.json", () => {
     };
     const vigente = revisar(informeDomutils, real, "2027-01-15");
     expect(vigente.fallas).toEqual([]);
-    expect(vigente.aceptados.map((a) => a.id)).toEqual(["GHSA-42h4-gpjh-8xhf"]);
+    expect(vigente.aceptados.map((a) => a.id)).toEqual(["GHSA-42h4-gpjh-8xhf", "GHSA-67qx-9g9r-35qr"]);
     expect(revisar(informeDomutils, real, "2027-01-16").fallas).toEqual([
       expect.stringContaining("la excepción GHSA-42h4-gpjh-8xhf (domutils) venció el 2027-01-15"),
+      expect.stringContaining("la excepción GHSA-67qx-9g9r-35qr (domutils) venció el 2027-01-15"),
     ]);
   });
 });
