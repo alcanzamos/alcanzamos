@@ -3,8 +3,8 @@
 # Contexto de construcción: la raíz del monorepo (docker build -f api/Dockerfile .). Versiones fijadas a mano.
 
 # Compila el API.
-# Etiqueta golang:1.27.4-alpine3.24, digest del índice multiarquitectura resuelto el 2026-11-11.
-FROM golang:1.27.4-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf AS construccion
+# Etiqueta golang:1.27.5-alpine3.24, digest del índice multiarquitectura resuelto el 2026-12-22.
+FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS construccion
 WORKDIR /fuente/api
 COPY api/go.mod api/go.sum* ./
 RUN go mod download

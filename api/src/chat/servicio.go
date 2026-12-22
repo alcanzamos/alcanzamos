@@ -193,7 +193,7 @@ func (s *Servicio) borrador(p *registro.Propuesta) Respuesta {
 // uuidV4 es un UUID versión 4 (RFC 9562) con bytes del sistema.
 func uuidV4() string {
 	var b [16]byte
-	rand.Read(b[:]) // go.mod pide Go 1.27.4 (≥ 1.24): rand.Read no devuelve error y, sin entropía, el programa se detiene
+	rand.Read(b[:]) // go.mod pide Go 1.24 o más: rand.Read no devuelve error y, sin entropía, el programa se detiene
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
