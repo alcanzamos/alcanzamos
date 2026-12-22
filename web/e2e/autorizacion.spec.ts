@@ -69,22 +69,24 @@ test.describe("PN-63 · Información de privacidad", () => {
     ]);
   });
 
-  // USA-003 (RNF-011, RF-059; E14-PCP 4.6 y nota del 2026-11-08 de 4.14, bug 260): mientras no exista PN-66, el inicio de
-  // quien ya autorizó es PN-71, que lleva la entrada provisional «Cómo cuidamos tus datos». De un toque abre PN-63 desde
-  // el menú: las mismas ocho tarjetas, con Atrás y sin «Continuar», sin pedir nada al API. Atrás vuelve a PN-71.
+  // USA-003 (RNF-011, RF-059; E14-PCP 4.6 y nota del 2026-11-08 de 4.14, bug 260): Inicio es lo primero que ve quien
+  // entra, y de ahí «Cómo cuidamos tus datos» abre PN-63 desde el menú con un solo toque: las mismas ocho tarjetas,
+  // con Atrás y sin «Continuar», sin pedir nada al API. Atrás vuelve a Inicio.
   test("USA-003 la información de privacidad está a un toque del inicio", async ({
     page,
   }) => {
     const pedidos = await simularApi(page, {
-      "GET /api/v1/cuenta/seguridad": responder(200, {
-        ingreso_anterior: null,
-      }),
+      "GET /api/v1/pulso": responder(200, pulsoConSaldo),
+      "GET /api/v1/repeticiones/pendientes": responder(200, sinPendientes),
     });
-    await page.goto("/cuenta/seguridad");
-    await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
+    await page.goto("/inicio");
+    await expect(
+      page.getByRole("region", { name: "Tu plata este mes" }),
+    ).toBeVisible();
+    const pedidosEnInicio = pedidos.length;
 
     await page.getByRole("link", { name: "Cómo cuidamos tus datos" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/privacidad$/);
+    await expect(page).toHaveURL(/\/cuenta\/privacidad\?desde=%2Finicio$/);
     const titulo = page.getByRole("heading", {
       level: 1,
       name: "Cómo cuidamos tus datos",
@@ -98,13 +100,13 @@ test.describe("PN-63 · Información de privacidad", () => {
     ).toBeVisible();
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
     await sinViolaciones(page);
-    expect(pedidos.map((p) => `${p.metodo} ${p.ruta}`)).toEqual([
-      "GET /api/v1/cuenta/seguridad",
-    ]);
+    expect(pedidos).toHaveLength(pedidosEnInicio);
 
     await page.getByRole("link", { name: "Atrás" }).click();
-    await expect(page).toHaveURL(/\/cuenta\/seguridad$/);
-    await expect(page.getByText("Este es tu primer ingreso.")).toBeVisible();
+    await expect(page).toHaveURL(/\/inicio$/);
+    await expect(
+      page.getByRole("region", { name: "Tu plata este mes" }),
+    ).toBeVisible();
   });
 });
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { irConAviso } from "../../src/llegada";
 import { Privacidad } from "../../src/pantallas/Privacidad";
 import { sinFilaDeCuenta } from "../ayudas";
@@ -192,5 +192,48 @@ describe("PN-63 · Información de privacidad desde el menú", () => {
     unmount();
     render(<Privacidad />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+});
+
+// Quien la abre desde Inicio (`?desde=%2Finicio`) vuelve a Inicio con Atrás; la política también lo recuerda.
+describe("PN-63 · Información de privacidad desde Inicio", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/cuenta/privacidad?desde=%2Finicio");
+  });
+
+  it("Atrás vuelve a Inicio y «Inicio» queda activo en la navegación", () => {
+    render(<Privacidad desdeElMenu />);
+    const atras = screen.getByRole("link", { name: "Atrás" });
+    expect(atras).toHaveAttribute("href", "/inicio");
+    const barra = within(screen.getAllByRole("navigation")[0]!);
+    expect(barra.getAllByRole("link", { name: "Inicio" })[0]).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    fireEvent.click(atras);
+    expect(window.location.pathname).toBe("/inicio");
+  });
+
+  it("«Leer la política completa» recuerda Inicio: la política vuelve a esta pantalla con su origen", () => {
+    render(<Privacidad desdeElMenu />);
+    expect(
+      screen.getByRole("link", { name: "Leer la política completa" }),
+    ).toHaveAttribute(
+      "href",
+      "/politica?desde=%2Fcuenta%2Fprivacidad%3Fdesde%3D%252Finicio",
+    );
+  });
+
+  it.each([
+    ["?desde=%2Fmovimientos"],
+    ["?desde=https%3A%2F%2Fejemplo.com"],
+    [""],
+  ])("con «%s» Atrás sigue yendo a PN-71", (busqueda) => {
+    window.history.replaceState(null, "", `/cuenta/privacidad${busqueda}`);
+    render(<Privacidad desdeElMenu />);
+    expect(screen.getByRole("link", { name: "Atrás" })).toHaveAttribute(
+      "href",
+      "/cuenta/seguridad",
+    );
   });
 });

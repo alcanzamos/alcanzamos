@@ -229,6 +229,33 @@ describe("Inicio (E14-PPN 4.1 y 4.1.2)", () => {
     );
   });
 
+  it("«Cómo cuidamos tus datos» está a un toque, después del chat, y abre PN-63 desde el menú sabiendo que viene de Inicio", async () => {
+    api();
+    await abrir();
+    const enlace = screen.getByRole("link", {
+      name: "Cómo cuidamos tus datos",
+    });
+    expect(enlace).toHaveAttribute(
+      "href",
+      "/cuenta/privacidad?desde=%2Finicio",
+    );
+    expect(
+      screen.getByRole("textbox").compareDocumentPosition(enlace) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(enlace);
+    expect(window.location.pathname).toBe("/cuenta/privacidad");
+    expect(window.location.search).toBe("?desde=%2Finicio");
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Cómo cuidamos tus datos",
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Atrás" }));
+    expect(window.location.pathname).toBe("/inicio");
+  });
+
   it("el error de carga es un aviso de información con «Intentar de nuevo», que vuelve a pedir", async () => {
     alPedirPulso = () => json(500, { error: "error_interno" });
     api();
