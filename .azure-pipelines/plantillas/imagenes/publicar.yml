@@ -2,7 +2,8 @@
 # Orden: se construyen las dos (construir.yml) antes de subir ninguna (subir.yml), para que un Dockerfile roto no deje una sola
 # imagen subida. Después, el resumen arma el artefacto `imagenes` con lo que leen la infraestructura y el despliegue:
 # - imagenes.tfvars: `imagen_api` e `imagen_web`, solo por digest (la forma que valida infra/azure/variables.tf);
-# - imagenes.json: la versión, el commit y los dos digests;
+# - imagenes.json: la versión, el commit y los dos digests. El commit es el del checkout: Build.SourceVersion pelado hasta su commit
+#   (con una etiqueta anotada o firmada puede ser el objeto de la etiqueta), igual que la etiqueta OCI `revision` de construir.yml;
 # - resumen.md: lo mismo en una tabla, que también se ve en la pestaña Extensions de la corrida (task.uploadsummary).
 # Al final, con condition: always(), se quitan por nombre las dos imágenes de esta versión, solo si llevan la etiqueta
 # `alcanzamos.ci=imagenes` (AGENTS.md: nunca prune), y se cierra otra vez la sesión de ghcr.io de la carpeta temporal. Las bases
@@ -42,6 +43,8 @@ jobs:
           }
           [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fallo "Build.SourceVersion no es un commit: $COMMIT"
+          commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")" || fallo "Build.SourceVersion no lleva a un commit del clon: $COMMIT"
+          [ "$(git rev-parse HEAD)" = "$commit" ] || fallo "el clon no está en el commit de la etiqueta ($commit)"
           version="${RAMA#refs/tags/}"
           [ -f "$DIGESTS/imagen_api" ] && [ -f "$DIGESTS/imagen_web" ] || fallo "falta el digest de alguna de las dos imágenes"
           api="$(cat "$DIGESTS/imagen_api")"
@@ -51,11 +54,11 @@ jobs:
           mkdir -p "$SALIDA"
           printf 'imagen_api = "%s"\nimagen_web = "%s"\n' "$api" "$web" > "$SALIDA/imagenes.tfvars"
           printf '{\n  "version": "%s",\n  "commit": "%s",\n  "imagen_api": "%s",\n  "imagen_web": "%s"\n}\n' \
-            "$version" "$COMMIT" "$api" "$web" > "$SALIDA/imagenes.json"
+            "$version" "$commit" "$api" "$web" > "$SALIDA/imagenes.json"
           {
             echo "## Imágenes de $version"
             echo
-            echo "Commit \`$COMMIT\`. Se despliegan por digest, nunca por la etiqueta (D-200 (8)(b))."
+            echo "Commit \`$commit\`. Se despliegan por digest, nunca por la etiqueta (D-200 (8)(b))."
             echo
             echo "| Variable | Imagen |"
             echo "|---|---|"

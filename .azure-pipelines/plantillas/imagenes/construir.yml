@@ -5,7 +5,8 @@
 # - `--provenance=false`: un solo manifiesto, sin el índice de atestaciones que agrega BuildKit;
 # - etiqueta de Docker `alcanzamos.ci=imagenes`: con ella y el nombre se quita la imagen al final (publicar.yml);
 # - etiquetas de OCI: `source` vincula el paquete de ghcr.io a alcanzamos/alcanzamos; `revision` y `version` dicen de qué commit y de
-#   qué versión salió.
+#   qué versión salió. `revision` es el commit, no Build.SourceVersion: con una etiqueta anotada o firmada, Build.SourceVersion puede
+#   ser el objeto de la etiqueta; se pela hasta su commit (`git rev-parse "$COMMIT^{commit}"`) y tiene que ser el del checkout (HEAD).
 # El script lee todo de `env` (nada de macros de Azure adentro): pruebas/imagenes.py lo corre con un docker falso.
 parameters:
   - name: nombre
@@ -23,11 +24,13 @@ steps:
       }
       [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
       [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fallo "Build.SourceVersion no es un commit: $COMMIT"
+      commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")" || fallo "Build.SourceVersion no lleva a un commit del clon: $COMMIT"
+      [ "$(git rev-parse HEAD)" = "$commit" ] || fallo "el clon no está en el commit de la etiqueta ($commit)"
       version="${RAMA#refs/tags/}"
       docker build --file "$DOCKERFILE" --platform linux/amd64 --provenance=false \
         --label "$ETIQUETA_CI" \
         --label "org.opencontainers.image.source=https://github.com/alcanzamos/alcanzamos" \
-        --label "org.opencontainers.image.revision=$COMMIT" \
+        --label "org.opencontainers.image.revision=$commit" \
         --label "org.opencontainers.image.version=$version" \
         --tag "$IMAGEN:$version" .
     env:

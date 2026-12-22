@@ -1,13 +1,16 @@
 # Trabajo `vulnerabilidades` del pipeline de imágenes (imagenes.yml): la regla del despliegue (D-201, E17-ECO 12.7).
-# Corre la misma barrera que el PR (../pasos/vulnerabilidades.yml, con el Go fijado de ../pasos/go.yml): falla si el código del API
-# alcanza una vulnerabilidad con un arreglo de 7 días o más, sin arreglo o sin fecha. Para fusionar, un arreglo de menos de 7 días
-# solo avisa; para publicar una versión, no: el último paso vuelve a leer el mismo informe de govulncheck y falla si queda algún
-# aviso. Así la espera de los 7 días nunca deja una vulnerabilidad conocida en una imagen que se va a desplegar. Mientras tanto, el
-# dueño elige entre no publicar, registrar una excepción de despliegue o adoptar la versión por el camino de emergencia
-# (E17-ECO 12.7). La web no tiene aviso: su `npm run auditoria` ya falla con cualquier vulnerabilidad alta o crítica (etapa web).
+# Corre la misma barrera que el PR (../pasos/vulnerabilidades.yml, con el Go fijado de ../pasos/go.yml), que analiza api/: falla si
+# el código del API alcanza una vulnerabilidad con un arreglo de 7 días o más, sin arreglo o sin fecha. Para fusionar, un arreglo de
+# menos de 7 días solo avisa; para publicar una versión, no. Por eso el último paso analiza otra vez, con la regla del despliegue,
+# cada módulo de Go que compila un Dockerfile que se publica: api (api/Dockerfile) y web/servidor (web/Dockerfile, el servidor de
+# ca-web). Falla con cualquier vulnerabilidad alcanzada con arreglo, tenga los días que tenga, y con lo que ya falla al fusionar.
+# Así la espera de los 7 días nunca deja una vulnerabilidad conocida en una imagen que se va a desplegar. Mientras tanto, el dueño
+# elige entre no publicar, registrar una excepción de despliegue o adoptar la versión por el camino de emergencia (E17-ECO 12.7).
+# pruebas/imagenes.py lee los dos Dockerfile y comprueba que MODULOS tenga cada módulo que compilan.
+# La web compilada no tiene aviso: su `npm run auditoria` ya falla con cualquier vulnerabilidad alta o crítica (etapa web).
 jobs:
   - job: vulnerabilidades
-    displayName: govulncheck con la regla del despliegue (api/)
+    displayName: govulncheck con la regla del despliegue (api/ y web/servidor/)
     timeoutInMinutes: 15
     # Espacio de trabajo limpio al empezar (control.yml explica por qué). Sin `pool`: lo fija imagenes.yml.
     workspace:
@@ -18,20 +21,36 @@ jobs:
 
       - template: ../pasos/go.yml
 
-      # Deja el informe en $(Agent.TempDirectory)/govulncheck.json y aplica la regla de fusionar.
+      # La barrera del PR sobre api/: se prueba a sí misma y aplica la regla de fusionar.
       - template: ../pasos/vulnerabilidades.yml
 
-      # Solo pruebas/vulnerabilidades.py imprime líneas que empiezan con «##vso[»; un aviso es una vulnerabilidad alcanzada cuyo
-      # arreglo tiene menos de 7 días. Con pipefail, una falla del script también falla el paso.
+      # La regla del despliegue, módulo por módulo. govulncheck es el fijado como `tool` en api/go.mod: `go tool -n` da su binario
+      # (como el lint de web/servidor en plantillas/api.yml) y corre en la carpeta de cada módulo, con su go.mod. Solo
+      # pruebas/vulnerabilidades.py imprime líneas que empiezan con «##vso[»; un aviso es una vulnerabilidad alcanzada cuyo arreglo
+      # tiene menos de 7 días. Con pipefail, una falla de govulncheck o del script también falla el paso. El script lee todo de
+      # `env`: pruebas/imagenes.py lo corre con un go, un govulncheck y un pruebas/vulnerabilidades.py falsos.
       - script: |
           set -euo pipefail
-          salida="$TEMPORAL/vulnerabilidades-despliegue.txt"
-          python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$TEMPORAL/govulncheck.json" | tee "$salida"
-          if grep -q '^##vso\[task\.logissue type=warning\]' "$salida"; then
-            echo "##vso[task.logissue type=error]vulnerabilidades: el código alcanza una vulnerabilidad con arreglo; para publicar una versión no hay espera de 7 días (D-201, E17-ECO 12.7)"
+          fallo() {
+            echo "##vso[task.logissue type=error]vulnerabilidades: $1"
             exit 1
-          fi
-          echo "El código del API no alcanza ninguna vulnerabilidad con arreglo."
+          }
+          [ -n "$MODULOS" ] || fallo "no hay módulos de Go que analizar (MODULOS)"
+          govulncheck="$(go -C "$FUENTE/api" tool -n govulncheck)"
+          for modulo in $MODULOS; do
+            [ -f "$FUENTE/$modulo/go.mod" ] || fallo "$modulo no es un módulo de Go (falta $modulo/go.mod)"
+            nombre="${modulo//\//-}"
+            informe="$TEMPORAL/govulncheck-despliegue-$nombre.json"
+            salida="$TEMPORAL/vulnerabilidades-despliegue-$nombre.txt"
+            (cd "$FUENTE/$modulo" && "$govulncheck" -format json ./...) > "$informe"
+            python3 -I -B "$FUENTE/.azure-pipelines/pruebas/vulnerabilidades.py" revisar "$informe" | tee "$salida"
+            if grep -q '^##vso\[task\.logissue type=warning\]' "$salida"; then
+              fallo "el código de $modulo alcanza una vulnerabilidad con arreglo; para publicar una versión no hay espera de 7 días (D-201, E17-ECO 12.7)"
+            fi
+            echo "El código de $modulo no alcanza ninguna vulnerabilidad con arreglo."
+          done
         env:
+          MODULOS: api web/servidor
+          FUENTE: $(Build.SourcesDirectory)
           TEMPORAL: $(Agent.TempDirectory)
-        displayName: Ninguna vulnerabilidad alcanzada con arreglo, tenga los días que tenga (regla del despliegue)
+        displayName: Ninguna vulnerabilidad alcanzada con arreglo en api/ ni en web/servidor/, tenga los días que tenga (regla del despliegue)

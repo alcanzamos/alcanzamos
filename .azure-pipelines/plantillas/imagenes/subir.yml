@@ -1,6 +1,7 @@
 # Paso que sube una imagen del pipeline de imágenes a ghcr.io (plantillas/imagenes/publicar.yml) y anota su digest.
-# Credencial (D-200 (9)(a)): el token clásico con solo `write:packages` está en la variable secreta GHCR_TOKEN_ESCRITURA del pipeline
-# y el usuario de GitHub, en GHCR_USUARIO. Azure no pasa una variable secreta al entorno si no se nombra en `env`: entra solo aquí.
+# Credencial (D-200 (9)(a)): el token clásico con solo `write:packages` está en la variable secreta GHCR_TOKEN_ESCRITURA del grupo
+# de variables ghcr-escritura, que solo usa la etapa `publicar` (imagenes.yml explica sus controles), y el usuario de GitHub, en
+# GHCR_USUARIO del mismo grupo. Azure no pasa una variable secreta al entorno si no se nombra en `env`: entra solo aquí.
 # - Si falta una de las dos, Azure deja el texto «$(…)» sin reemplazar: el paso falla antes de tocar Docker.
 # - El token pasa a una variable de la shell que no se exporta y se quita del entorno antes de llamar a docker: ningún proceso hijo
 #   lo hereda. Llega a `docker login --password-stdin` por la entrada estándar (printf es de la shell, no un proceso aparte): nunca va
@@ -28,10 +29,10 @@ steps:
         exit 1
       }
       case "${GHCR_TOKEN:-}" in
-        ''|'$('*) fallo "falta la variable secreta GHCR_TOKEN_ESCRITURA del pipeline (token clásico con solo write:packages)" ;;
+        ''|'$('*) fallo "falta la variable secreta GHCR_TOKEN_ESCRITURA del grupo ghcr-escritura (token clásico con solo write:packages)" ;;
       esac
       case "${GHCR_USUARIO:-}" in
-        ''|'$('*) fallo "falta la variable GHCR_USUARIO del pipeline (el usuario de GitHub dueño del token)" ;;
+        ''|'$('*) fallo "falta la variable GHCR_USUARIO del grupo ghcr-escritura (el usuario de GitHub dueño del token)" ;;
       esac
       token="$GHCR_TOKEN"
       unset GHCR_TOKEN

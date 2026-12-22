@@ -423,6 +423,16 @@ class PipelineDeImagenes(unittest.TestCase):
         self.assertEqual(filtros.disparadores(filtros.CARPETA.joinpath("web.yml").read_text(encoding="utf-8")), [])
         self.assertEqual(filtros.disparadores("pr: none\npool:\n  name: x\n"), ["trigger: none", "pr.drafts: false"])
 
+    def test_solo_imagenes_usa_sus_plantillas(self):
+        # Las plantillas de plantillas/imagenes/ (las del token de escritura) solo las usa su pipeline de etiqueta: un pipeline que
+        # corre en PR, al fusionar o programado no las puede usar.
+        for ruta in sorted(filtros.CARPETA.glob("*.yml")):
+            if ruta.stem in filtros.POR_ETIQUETA:
+                continue
+            with self.subTest(pipeline=ruta.name):
+                lineas = filtros.sin_comentarios(ruta.read_text(encoding="utf-8"))
+                self.assertEqual([l.strip() for l in lineas if "plantillas/imagenes/" in l], [])
+
     def test_las_plantillas_de_imagenes_entran_en_las_reglas_del_agente_y_de_la_limpieza(self):
         plantillas = filtros.plantillas_yml()
         self.assertIn("plantillas/api.yml", plantillas)
