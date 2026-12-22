@@ -50,7 +50,11 @@ export type RespuestaDelChat = {
 export const enviarMensaje = (texto: string, alLlegar?: () => void) =>
   pedir<object>('POST', '/api/v1/chat/mensajes', { texto }, alLlegar);
 
-/** Lo mínimo para dibujar una respuesta: el texto y un bloque con su tipo. Lo demás, si falta, no se muestra. */
+/**
+ * Comprueba solo lo mínimo: el texto y un bloque con su tipo. Los campos de un bloque conocido (el monto de una cifra, las
+ * filas de un desglose o de una lista, el borrador) no se comprueban: se confía en el contrato del API (api/README.md). Si
+ * faltan el origen, la acción, las sugerencias, el detalle o la barra, esa parte no se muestra.
+ */
 export function esRespuestaDelChat(cuerpo: object): cuerpo is RespuestaDelChat {
   const { texto, bloque } = cuerpo as { texto?: unknown; bloque?: unknown };
   return (
