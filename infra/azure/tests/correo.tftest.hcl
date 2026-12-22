@@ -112,6 +112,7 @@ run "sin_acs_ni_correo_endpoint" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -133,6 +134,7 @@ run "produccion_api_y_tareas_con_cpaas" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -282,6 +284,7 @@ run "rechaza_remitente_sin_arroba" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     correo_remitente  = "no-responder"
   }

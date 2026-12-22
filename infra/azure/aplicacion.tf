@@ -114,7 +114,7 @@ resource "azurerm_container_app" "api" {
   }
 
   template {
-    min_replicas = var.api_replicas_minimas
+    min_replicas = local.api_replicas_minimas
     max_replicas = 1
 
     container {
@@ -179,7 +179,9 @@ resource "azurerm_container_app" "web" {
   }
 
   template {
-    min_replicas = var.web_replicas_minimas
+    min_replicas = local.web_replicas_minimas
+    # Como el API, una réplica como máximo: solo sirve archivos estáticos, y el tope limita el costo y el abuso. Se sube junto con el
+    # máximo del API cuando haya carga (decisión del dueño del 2026-12-22).
     max_replicas = 1
 
     container {
@@ -228,8 +230,10 @@ resource "azurerm_container_app" "web" {
 }
 
 # Dominios propios con el certificado administrado de Azure (gratis). Azure valida el CNAME y el TXT asuid que el dueño carga en Cloudflare
-# con la salida registros_dns; por eso se crean solo con dominios_propios = true. La vinculación del certificado al dominio cambia fuera de
-# OpenTofu (la hace Azure o, si no, el paso a mano del README), así que esos dos campos no se toman como un cambio.
+# con la salida registros_dns; por eso se crean solo con dominios_propios = true. OpenTofu crea el dominio y el certificado, pero no los
+# enlaza: en azurerm 5.11.0 el certificado administrado del dominio (container_app_environment_managed_certificate_id) es solo de lectura.
+# El enlace es un paso a mano obligatorio, `az containerapp hostname bind` para la web y para el API (README), y por eso esos dos campos no
+# se toman como un cambio. Para volver a dominios_propios = false, primero se quita el enlace (README): Azure no borra un certificado en uso.
 resource "azurerm_container_app_custom_domain" "propio" {
   for_each = var.dominios_propios ? { web = local.dominio_de_la_web, api = local.dominio_del_api } : {}
 
@@ -415,6 +419,8 @@ resource "azurerm_container_app_job" "psql" {
   }
 
   template {
+    # Cómo pide el token de Entra y qué script corre lo define el pipeline de despliegue (decisión del dueño del 2026-12-22). Hasta
+    # entonces, solo muestra la versión de psql.
     container {
       name    = "psql"
       image   = var.imagen_psql

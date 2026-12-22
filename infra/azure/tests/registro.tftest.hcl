@@ -156,6 +156,7 @@ run "produccion_baja_la_imagen_con_el_token_del_key_vault" {
 
   variables {
     ambiente                = "produccion"
+    postgres_zona           = "1"
     dominio_de_correo       = "avisos.alcanzamos.co"
     ghcr_usuario            = "otro-usuario"
     ghcr_nombre_del_secreto = "ghcr-otro"
@@ -191,6 +192,7 @@ run "acepta_un_digest_y_lo_despliega_tal_cual" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -217,6 +219,7 @@ run "produccion_rechaza_una_etiqueta_de_version" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:v0.1.0"
   }
@@ -238,6 +241,7 @@ run "rechaza_etiqueta_con_digest" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:1.0.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -258,6 +262,7 @@ run "rechaza_digest_en_mayusculas" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -278,6 +283,7 @@ run "rechaza_otra_imagen" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/otra-cuenta/alcanzamos-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -298,6 +304,7 @@ run "rechaza_usuario_de_ghcr_con_espacios" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     ghcr_usuario      = "usuario de prueba"
   }

@@ -95,6 +95,7 @@ run "produccion_conserva_seguridad_y_valores_fijos" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -199,6 +200,7 @@ run "rechaza_dominio_de_produccion_en_mayusculas" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "Avisos.alcanzamos.co"
   }
   expect_failures = [var.dominio_de_correo]

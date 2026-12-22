@@ -253,6 +253,7 @@ run "produccion_empty" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = ""
   }
@@ -263,6 +264,7 @@ run "produccion_tag" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:v1.2.3"
   }
@@ -273,6 +275,7 @@ run "produccion_latest" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:latest"
   }
@@ -283,6 +286,7 @@ run "produccion_tag_digest" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:v1.2.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
@@ -293,6 +297,7 @@ run "produccion_short" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
@@ -303,6 +308,7 @@ run "produccion_long" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
@@ -313,6 +319,7 @@ run "produccion_uppercase" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   }
@@ -323,6 +330,7 @@ run "produccion_nonhex" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
   }
@@ -333,6 +341,7 @@ run "produccion_newline" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
   }
@@ -343,6 +352,7 @@ run "produccion_space" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = " ghcr.io/alcanzamos/alcanzamos-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
@@ -353,6 +363,7 @@ run "produccion_other_repo" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/otro-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   }
@@ -363,6 +374,7 @@ run "produccion_zero" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
   }
@@ -380,6 +392,7 @@ run "produccion_f" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
   }
@@ -400,6 +413,7 @@ run "produccion_vault_target" {
   }
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
   assert {
@@ -412,6 +426,7 @@ run "registro_en_ambos" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
   assert {

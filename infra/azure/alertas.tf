@@ -75,10 +75,12 @@ resource "azurerm_monitor_activity_log_alert" "caj_psql" {
 # PostgreSQL de UAT vive apagado y se enciende solo para probar (decisión del dueño del 2026-12-22). Avisa si alguien lo enciende y si
 # Azure lo enciende solo, a los 7 días de detenido. Dos reglas: el arranque a mano queda en el registro de actividad, y el estado del
 # recurso pasa a disponible en cualquier arranque, también en el automático. En producción el servidor no se apaga.
+# Un arranque deja varios eventos en el registro de actividad (empieza, se acepta y termina): la regla del arranque solo mira el que
+# termina bien (Succeeded), para mandar un correo por arranque.
 resource "azurerm_monitor_activity_log_alert" "postgres_encendido" {
   for_each = var.ambiente == "uat" ? {
-    arranque = { categoria = "Administrative", operacion = "Microsoft.DBforPostgreSQL/flexibleServers/start/action" }
-    estado   = { categoria = "ResourceHealth", operacion = null }
+    arranque = { categoria = "Administrative", operacion = "Microsoft.DBforPostgreSQL/flexibleServers/start/action", estado = "Succeeded" }
+    estado   = { categoria = "ResourceHealth", operacion = null, estado = null }
   } : {}
 
   name                = "alrt-psql-encendido-${each.key}-${local.sufijo}"
@@ -91,6 +93,7 @@ resource "azurerm_monitor_activity_log_alert" "postgres_encendido" {
   criteria {
     category       = each.value.categoria
     operation_name = each.value.operacion
+    status         = each.value.estado
 
     dynamic "resource_health" {
       for_each = each.value.categoria == "ResourceHealth" ? [1] : []
@@ -107,7 +110,10 @@ resource "azurerm_monitor_activity_log_alert" "postgres_encendido" {
 }
 
 # Tope diario de Log Analytics (E11-INF 2.10): al llegar al tope se deja de guardar todo, también lo de la alerta de seguridad. Avisa al
-# 80 % del tope con lo facturable del día (UTC), que la tabla Usage registra cada hora.
+# 80 % del tope con lo facturable que la tabla Usage registra cada hora. No hay una métrica de la ingesta frente al tope, así que es una
+# consulta (decisión del dueño del 2026-12-22). El tope no se reinicia a medianoche UTC sino a una hora propia de cada espacio de trabajo,
+# que Azure fija y OpenTofu no conoce. Por eso la consulta suma las últimas 24 horas y no el día en UTC: puede contar parte del día
+# anterior y avisar de más, pero nunca deja pasar un día que llega al 80 %.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "tope_de_registros" {
   name                 = "alrt-registros-tope-${local.sufijo}"
   location             = data.azurerm_resource_group.principal.location
@@ -116,13 +122,13 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "tope_de_registros" {
   severity             = 2
   evaluation_frequency = "PT1H"
   window_duration      = "P1D"
-  description          = "La ingesta de hoy pasó el 80 % del tope diario de Log Analytics (${var.registros_tope_diario_gb} GB)."
+  description          = "La ingesta de las últimas 24 horas pasó el 80 % del tope diario de Log Analytics (${local.registros_tope_diario_gb} GB)."
   tags                 = local.etiquetas
 
   criteria {
     query                   = <<-KQL
       Usage
-      | where TimeGenerated >= startofday(now()) and IsBillable == true
+      | where TimeGenerated > ago(24h) and IsBillable == true
       | summarize gb = sum(Quantity) / 1000.0
     KQL
     time_aggregation_method = "Maximum"
@@ -137,5 +143,5 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "tope_de_registros" {
 }
 
 locals {
-  umbral_de_registros_gb = var.registros_tope_diario_gb * 0.8
+  umbral_de_registros_gb = local.registros_tope_diario_gb * 0.8
 }

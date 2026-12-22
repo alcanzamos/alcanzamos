@@ -149,6 +149,7 @@ run "ca_web_en_produccion_con_su_identidad_su_imagen_y_api_url" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -270,6 +271,7 @@ run "caj_psql_con_su_identidad_su_imagen_y_sin_correo" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -376,6 +378,7 @@ run "api_y_tareas_reciben_privacidad_y_url_publica_en_produccion" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -462,10 +465,12 @@ run "uat_va_sin_zona_y_avisa_si_postgres_se_enciende" {
       alltrue([for a in azurerm_monitor_activity_log_alert.postgres_encendido : [for x in a.action : x.action_group_id] == [azurerm_monitor_action_group.seguridad.id]]),
       azurerm_monitor_activity_log_alert.postgres_encendido["arranque"].criteria[0].category == "Administrative",
       azurerm_monitor_activity_log_alert.postgres_encendido["arranque"].criteria[0].operation_name == "Microsoft.DBforPostgreSQL/flexibleServers/start/action",
+      azurerm_monitor_activity_log_alert.postgres_encendido["arranque"].criteria[0].status == "Succeeded",
+      azurerm_monitor_activity_log_alert.postgres_encendido["estado"].criteria[0].status == null,
       azurerm_monitor_activity_log_alert.postgres_encendido["estado"].criteria[0].category == "ResourceHealth",
       one(azurerm_monitor_activity_log_alert.postgres_encendido["estado"].criteria[0].resource_health).current == toset(["Available"]),
     ])
-    error_message = "UAT avisa al dueño si alguien enciende PostgreSQL (registro de actividad) y si se enciende de cualquier forma, también la automática (estado del recurso)."
+    error_message = "UAT avisa al dueño si alguien enciende PostgreSQL (registro de actividad, un aviso por arranque: solo el evento Succeeded) y si se enciende de cualquier forma, también la automática (estado del recurso)."
   }
 }
 
@@ -482,12 +487,14 @@ run "produccion_va_sin_alerta_de_encendido_y_con_la_zona_que_se_le_pase" {
     condition = alltrue([
       azurerm_postgresql_flexible_server.datos.zone == "2",
       length(azurerm_monitor_activity_log_alert.postgres_encendido) == 0,
+      !can(regex("zone\\s*=\\s*\"", file("${path.module}/datos.tf"))),
     ])
-    error_message = "Producción usa la zona que le pasa el dueño y no lleva la alerta de encendido de UAT."
+    error_message = "Producción usa la zona que le pasa el dueño, que no queda fija en el código, y no lleva la alerta de encendido de UAT."
   }
 }
 
-run "produccion_sin_zona_por_defecto" {
+# La zona se fija al crear el servidor y datos.tf ignora sus cambios: si producción se creara sin ella, no se podría corregir después.
+run "produccion_exige_su_zona" {
   command = plan
 
   variables {
@@ -495,10 +502,7 @@ run "produccion_sin_zona_por_defecto" {
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
-  assert {
-    condition     = azurerm_postgresql_flexible_server.datos.zone == null && !can(regex("zone\\s*=\\s*\"", file("${path.module}/datos.tf")))
-    error_message = "La zona de PostgreSQL no queda fija en el código: es la variable postgres_zona."
-  }
+  expect_failures = [var.postgres_zona]
 }
 
 run "rechaza_una_zona_en_uat" {
@@ -532,6 +536,7 @@ run "produccion_tope_de_1_gb_con_alerta_al_80" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -542,11 +547,12 @@ run "produccion_tope_de_1_gb_con_alerta_al_80" {
       azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].operator == "GreaterThanOrEqual",
       azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].metric_measure_column == "gb",
       strcontains(azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].query, "Usage"),
-      strcontains(azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].query, "startofday(now())"),
+      strcontains(azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].query, "TimeGenerated > ago(24h)"),
+      !strcontains(azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].query, "startofday"),
       azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.scopes == tolist([azurerm_log_analytics_workspace.registros.id]),
       azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.action[0].action_groups == tolist([azurerm_monitor_action_group.seguridad.id]),
     ])
-    error_message = "Producción tiene un tope diario de 1 GB y la alerta salta con la ingesta del día al 80 % (0,8 GB)."
+    error_message = "Producción tiene un tope diario de 1 GB y la alerta salta con la ingesta de las últimas 24 horas al 80 % (0,8 GB), no con la del día en UTC."
   }
 }
 
@@ -566,6 +572,67 @@ run "uat_tope_de_0_2_gb_con_alerta_al_80" {
     ])
     error_message = "UAT tiene un tope diario de 0,2 GB y la alerta salta a 0,16 GB."
   }
+}
+
+# Si falta el archivo de variables de UAT, UAT no hereda los valores de producción (1 GB, 1 réplica, 90 días).
+run "uat_sin_su_archivo_de_variables_no_hereda_produccion" {
+  command = plan
+
+  variables {
+    ambiente          = "uat"
+    dominio_de_correo = "avisos-uat.alcanzamos.co"
+  }
+
+  assert {
+    condition = alltrue([
+      azurerm_log_analytics_workspace.registros.daily_quota_gb == 0.2,
+      abs(azurerm_monitor_scheduled_query_rules_alert_v2.tope_de_registros.criteria[0].threshold - 0.16) < 0.000001,
+      azurerm_log_analytics_workspace.registros.retention_in_days == 30,
+      azurerm_key_vault.secretos.soft_delete_retention_days == 7,
+      azurerm_container_app.api.template[0].min_replicas == 0,
+      azurerm_container_app.web.template[0].min_replicas == 0,
+    ])
+    error_message = "Sin valores, UAT usa los suyos: tope de 0,2 GB (alerta a 0,16), 30 días de registros, 7 del Key Vault y 0 réplicas del API y de la web."
+  }
+}
+
+run "uat_acepta_un_tope_menor" {
+  command = plan
+
+  variables {
+    ambiente                 = "uat"
+    dominio_de_correo        = "avisos-uat.alcanzamos.co"
+    registros_tope_diario_gb = 0.1
+  }
+
+  assert {
+    condition     = azurerm_log_analytics_workspace.registros.daily_quota_gb == 0.1
+    error_message = "UAT acepta un tope menor que 0,2 GB."
+  }
+}
+
+run "rechaza_en_uat_un_tope_mayor_que_0_2" {
+  command = plan
+
+  variables {
+    ambiente                 = "uat"
+    dominio_de_correo        = "avisos-uat.alcanzamos.co"
+    registros_tope_diario_gb = 0.3
+  }
+
+  expect_failures = [var.registros_tope_diario_gb]
+}
+
+run "rechaza_en_uat_el_tope_de_produccion" {
+  command = plan
+
+  variables {
+    ambiente                 = "uat"
+    dominio_de_correo        = "avisos-uat.alcanzamos.co"
+    registros_tope_diario_gb = 1
+  }
+
+  expect_failures = [var.registros_tope_diario_gb]
 }
 
 run "rechaza_un_tope_sin_limite" {
@@ -638,6 +705,7 @@ run "produccion_con_dominios_enlaza_app_y_api" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     dominios_propios  = true
   }
@@ -669,6 +737,7 @@ run "rechaza_un_dominio_de_uat_en_produccion" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     dominio_del_api   = "api-uat.alcanzamos.co"
   }

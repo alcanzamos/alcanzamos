@@ -154,6 +154,7 @@ run "la_red_tiene_la_subred_del_entorno_y_la_de_postgres" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -282,6 +283,7 @@ run "el_entorno_va_en_su_subred_con_solo_consumo" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -311,6 +313,7 @@ run "postgres_es_privado_y_sin_regla_de_firewall" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -341,6 +344,7 @@ run "produccion_tiene_respaldo_georredundante" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -371,6 +375,7 @@ run "los_administradores_son_el_migrador_y_caj_psql" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -431,6 +436,7 @@ run "las_identidades_se_leen_con_los_nombres_del_bootstrap" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -535,6 +541,7 @@ run "caj_migrar_solo_lee_ghcr_lectura_con_su_identidad_y_no_recibe_nada_del_corr
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -586,6 +593,7 @@ run "el_pguser_de_ca_api_y_de_caj_tareas_es_su_rol_en_la_lista_del_migrador" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -639,6 +647,7 @@ run "ni_el_api_ni_los_trabajos_reciben_url_ni_contrasena_de_base" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -675,6 +684,7 @@ run "el_key_vault_solo_se_abre_a_la_subred_del_entorno_en_produccion" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -725,6 +735,7 @@ run "no_queda_la_region_anterior" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 

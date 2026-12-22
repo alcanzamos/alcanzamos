@@ -6,7 +6,7 @@ variable "subscription_id" {
 # Solo por digest (D-200 (8)(b)): UAT despliega el digest que construyó el pipeline y producción, ese mismo digest.
 # Una etiqueta, aunque sea de versión, puede moverse a otra imagen: se rechaza en los dos ambientes.
 variable "imagen_api" {
-  description = "Imagen del API en GitHub Container Registry (D-076), solo por digest: ghcr.io/alcanzamos/alcanzamos-api@sha256:<64 hex>. La pasa el pipeline de despliegue."
+  description = "Imagen del API en GitHub Container Registry (D-076), solo por digest: ghcr.io/alcanzamos/alcanzamos-api@sha256:<64 hex>. La pasará el pipeline de despliegue, que todavía no existe."
   type        = string
 
   validation {
@@ -17,7 +17,7 @@ variable "imagen_api" {
 
 # La web va en su propia imagen (E11-INF 2.16), también solo por digest: el mismo que se probó en UAT pasa a producción.
 variable "imagen_web" {
-  description = "Imagen de ca-web en GitHub Container Registry, solo por digest: ghcr.io/alcanzamos/alcanzamos-web@sha256:<64 hex>. La pasa el pipeline de despliegue."
+  description = "Imagen de ca-web en GitHub Container Registry, solo por digest: ghcr.io/alcanzamos/alcanzamos-web@sha256:<64 hex>. La pasará el pipeline de despliegue, que todavía no existe."
   type        = string
 
   validation {
@@ -63,15 +63,16 @@ variable "dominio_del_api" {
 }
 
 # Azure solo enlaza un dominio propio si ya ve en el DNS su CNAME y su TXT asuid. Esos valores salen de la primera aplicación (salida
-# registros_dns); el dueño los carga en Cloudflare y recién entonces pasa esta variable a true y vuelve a aplicar (README, «Orden de aplicación del dueño»).
+# registros_dns); el dueño los carga en Cloudflare y recién entonces pasa esta variable a true y vuelve a aplicar. Después enlaza a mano cada
+# certificado con su dominio, y antes de volver a false quita ese enlace (README, «Orden de aplicación del dueño»).
 variable "dominios_propios" {
-  description = "Enlaza los dominios propios de ca-web y ca-api con su certificado administrado. false hasta que el dueño cargue los registros de la salida registros_dns en Cloudflare."
+  description = "Crea los dominios propios de ca-web y ca-api y su certificado administrado; el enlace entre los dos es un paso a mano. false hasta que el dueño cargue los registros de la salida registros_dns en Cloudflare."
   type        = bool
   default     = false
 }
 
 # D-206 (4): un presupuesto por grupo de recursos, para ver qué ambiente gasta. El monto lo fija el dueño en el archivo de variables de
-# cada ambiente; no tiene valor por defecto.
+# cada ambiente: 10 USD en UAT y 15 USD en producción (decisión del dueño del 2026-12-22). No tiene valor por defecto.
 variable "presupuesto_del_grupo_usd" {
   description = "Monto mensual en USD del presupuesto del grupo de recursos del ambiente. Avisa al 50, 75, 90 y 100 % y por gasto previsto al 100 %; no detiene nada."
   type        = number

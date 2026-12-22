@@ -30,8 +30,8 @@ resource "azurerm_log_analytics_workspace" "registros" {
   location            = data.azurerm_resource_group.principal.location
   resource_group_name = data.azurerm_resource_group.principal.name
   sku                 = "PerGB2018"
-  retention_in_days   = var.registros_dias_de_retencion
-  daily_quota_gb      = var.registros_tope_diario_gb
+  retention_in_days   = local.registros_dias_de_retencion
+  daily_quota_gb      = local.registros_tope_diario_gb
   tags                = local.etiquetas
 }
 
@@ -72,7 +72,7 @@ resource "azurerm_key_vault" "secretos" {
   sku_name                   = "standard"
   rbac_authorization_enabled = true
   purge_protection_enabled   = true
-  soft_delete_retention_days = var.secretos_dias_de_retencion
+  soft_delete_retention_days = local.secretos_dias_de_retencion
   tags                       = local.etiquetas
 
   # Firewall cerrado salvo la subred del entorno (P9, E11-INF 6.3): Container Apps llega por el punto de conexión de servicio de la

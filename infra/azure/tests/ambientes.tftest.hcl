@@ -92,6 +92,7 @@ run "produccion_conserva_nombres_y_tamanos" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -183,6 +184,7 @@ run "nombres_dentro_de_los_limites_de_azure" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -285,6 +287,7 @@ run "secretos_con_mas_de_90_dias_se_rechaza" {
 
   variables {
     ambiente                   = "produccion"
+    postgres_zona              = "1"
     dominio_de_correo          = "avisos.alcanzamos.co"
     secretos_dias_de_retencion = 91
   }
@@ -320,6 +323,7 @@ run "produccion_no_usa_otro_dominio" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos-uat.alcanzamos.co"
   }
 
