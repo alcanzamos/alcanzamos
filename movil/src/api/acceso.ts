@@ -14,3 +14,6 @@ export const cambiarContrasena = (datos: { contrasena_actual: string; contrasena
 // PN-61: pedir el enlace. La respuesta es la misma con o sin cuenta (CU-44 2a). El enlace del correo abre la web (D-155):
 // elegir la contraseña nueva (PN-62) no se hace en la app hasta que haya App Links (I08), así que no hay `elegirContrasena`.
 export const pedirRecuperacion = (correo: string) => pedir('POST', '/api/v1/recuperacion', { correo });
+
+// El nombre y el correo de la propia cuenta (Inicio saluda con el primer nombre); el correo es null si no tiene uno.
+export const miCuenta = () => pedir<{ nombre: string; correo: string | null }>('GET', '/api/v1/cuenta');

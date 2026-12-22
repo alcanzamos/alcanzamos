@@ -144,7 +144,7 @@ export function AutorizacionDeDatos({ navigation }: NativeStackScreenProps<Rutas
     );
     setEnviando(false);
     if (respuesta.ok) {
-      reemplazarPila(navigation, 'SeguridadDeLaCuenta');
+      reemplazarPila(navigation, 'ResumenDelMes');
       return;
     }
     if (seguirPorAccesoNegado(navigation, respuesta)) return;
@@ -170,7 +170,7 @@ export function AutorizacionDeDatos({ navigation }: NativeStackScreenProps<Rutas
     if (seguirPorAccesoNegado(navigation, respuesta)) return;
     // Ya autorizó (otro teléfono): no hay nada que borrar, la cuenta sigue.
     if (respuesta.codigo === 'ya_autorizada') {
-      reemplazarPila(navigation, 'SeguridadDeLaCuenta');
+      reemplazarPila(navigation, 'ResumenDelMes');
       return;
     }
     // Autorizó algo antes: el borrado se decide en la hoja, con la contraseña (sección 5, paso 3).

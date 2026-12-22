@@ -24,7 +24,7 @@ import { comprobarOcupado } from '../ayudas/ocupado';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const salario = pendiente();
 const CONFIRMAR_SALARIO = 'Confirmar Salario de 1200000 pesos del 16 de noviembre de 2026';
 const MAS_SALARIO = 'Más opciones de Salario de 1200000 pesos del 16 de noviembre de 2026';
@@ -47,8 +47,8 @@ const TEXTO_VARIAS =
 
 async function abrirLista() {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
 }
 
 // El movimiento que guarda el API al confirmar: el aviso dice su tipo y su monto.
@@ -168,10 +168,15 @@ describe('PN-01 · «Por confirmar», Android (E14-PRR 4.1, US-60)', () => {
     it('un fallo al pedir las fechas pendientes da el error de carga de la lista', async () => {
       apiFalsa(respuestaJson, { pendientes: pendientes(salario) });
       const delApi = global.fetch;
+      // Inicio ya cargó con lo que contesta el API; la lista de movimientos es la que no puede pedir las fechas.
+      let falla = false;
       global.fetch = jest.fn(async (url: string, init: RequestInit) =>
-        String(url).includes('pendientes') ? respuestaJson(500, { error: 'interno' }) : delApi(url, init),
+        falla && String(url).includes('pendientes') ? respuestaJson(500, { error: 'interno' }) : delApi(url, init),
       ) as unknown as typeof fetch;
-      await abrirLista();
+      await render(<Navegacion />);
+      await screen.findByText(INICIO);
+      falla = true;
+      await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
       expect(await screen.findByText('No pudimos cargar tus movimientos.')).toBeOnTheScreen();
     });
   });
@@ -196,7 +201,7 @@ describe('PN-01 · «Por confirmar», Android (E14-PRR 4.1, US-60)', () => {
         cuerpo: '{"fecha":"2026-11-16"}',
       });
       await waitFor(() => expect(screen.queryByRole('header', { name: 'Por confirmar' })).not.toBeOnTheScreen());
-      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(2);
+      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(3);
     });
 
     it('ACC-004: el aviso se lee con el monto en pesos, sin «$»', async () => {
@@ -278,7 +283,7 @@ describe('PN-01 · «Por confirmar», Android (E14-PRR 4.1, US-60)', () => {
       expect(await screen.findByText('No pudimos confirmar el movimiento.')).toBeOnTheScreen();
       expect(screen.getByText('Sigue por confirmar. Intenta de nuevo.')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: CONFIRMAR_SALARIO })).toBeOnTheScreen();
-      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(1);
+      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(2);
     });
 
     it('sin conexión dice el aviso de siempre', async () => {
@@ -301,7 +306,7 @@ describe('PN-01 · «Por confirmar», Android (E14-PRR 4.1, US-60)', () => {
       await abrirLista();
       await fireEvent.press(await screen.findByRole('button', { name: CONFIRMAR_SALARIO }));
       expect(await screen.findByText('No pudimos confirmar el movimiento.')).toBeOnTheScreen();
-      await waitFor(() => expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(2));
+      await waitFor(() => expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(3));
     });
 
     it('un 401 lleva a PN-60', async () => {

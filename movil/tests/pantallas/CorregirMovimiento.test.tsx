@@ -14,7 +14,7 @@ jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFa
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 jest.mock('@react-native-community/datetimepicker', () => ({ DateTimePickerAndroid: { open: jest.fn() } }));
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const SOLO_ESTA_FECHA = 'Este cambio es solo para esta fecha. Las demás siguen igual.';
 const puts = (pedidos: Pedido[]) => pedidos.filter((p) => p.metodo === 'PUT');
 // El cuerpo crudo del PUT: se mira el texto para ver todos los dígitos de los centavos.
@@ -24,8 +24,8 @@ const recurrente = { recurrente_id: 'r1', fecha_programada: '2026-11-01', period
 // PN-71 → PN-01 → PN-02 → «Corregir».
 async function abrirCorregir(textoDeLaFila = 'Alimentación · Mercado') {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
   await fireEvent.press(await screen.findByText(textoDeLaFila, { exact: false }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Corregir' }));
   await buscarCampo('Monto en pesos');
@@ -149,8 +149,8 @@ describe('Corregir un movimiento, Android (E14-PRR 4.2)', () => {
           <Espia />
         </>,
       );
-      await screen.findByText(PN71);
-      await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+      await screen.findByText(INICIO);
+      await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
       await fireEvent.press(await screen.findByText('Alimentación · Mercado', { exact: false }));
       await fireEvent.press(await screen.findByRole('button', { name: 'Corregir' }));
       expect((await buscarCampo('Monto en pesos')).props.value).toBe('45.000');
@@ -307,7 +307,7 @@ describe('Corregir un movimiento, Android (E14-PRR 4.2)', () => {
       await screen.findByText('Listo, guardamos los cambios.');
       // Atrás desde PN-01 es PN-71: ni el formulario ni el detalle quedan en la pila.
       expect(await atras()).toBe(true);
-      await screen.findByText(PN71);
+      await screen.findByText(INICIO);
       expect(quizasCampo('Monto en pesos')).not.toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Corregir' })).not.toBeOnTheScreen();
       expect(await atras()).toBe(false);

@@ -7,8 +7,12 @@ import {
   IconoCompartido,
   IconoHogar,
   IconoInformacion,
+  IconoInicio,
   IconoLogro,
+  IconoMovimientos,
   IconoOcultar,
+  IconoPerfil,
+  IconoPresupuesto,
   IconoPropio,
   IconoSiguiente,
   IconoVer,
@@ -28,6 +32,10 @@ describe('Iconos (E14-SDD 5.1)', () => {
     ['Compartido', IconoCompartido],
     ['Hogar', IconoHogar],
     ['Siguiente', IconoSiguiente],
+    ['Inicio', IconoInicio],
+    ['Movimientos', IconoMovimientos],
+    ['Presupuesto', IconoPresupuesto],
+    ['Perfil', IconoPerfil],
   ])('el ícono %s se dibuja y el lector de pantalla lo salta', async (_nombre, Icono) => {
     await render(<Icono color="red" />);
     expect(screen.toJSON()).not.toBeNull();

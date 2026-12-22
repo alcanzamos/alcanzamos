@@ -607,6 +607,10 @@
       "logo": {
         "texto": "Alcanzamos",
         "e14": "E14-PCP 4.2 bis; E14-PCP 4.3 (PN-60); E14-PCP 4.4 bis; E14-PCP 4.6 (PN-63); E14-PCP 4.10 (PN-67); E14-PCP 4.11 (PN-68); E14-PCP 4.13 (PN-70); E14-PCP 4.16"
+      },
+      "perfil": {
+        "texto": "Perfil",
+        "e14": "E14-GDA v0.4, 5 y 10 (P-6)"
       }
     },
     "acciones": {
@@ -2231,6 +2235,68 @@
           "e14": "E14-PCP 4.3 (PN-60), fila 9 (abre PN-68); E14-PCP 4.14 (PN-71) y 4.16 T2 ter, entrada provisional (bug 260, D-195)"
         }
       }
+    },
+    "inicio": {
+      "destino": {
+        "texto": "Inicio",
+        "e14": "E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9"
+      },
+      "pulso": {
+        "titulo": {
+          "texto": "Tu plata este mes",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.titulo); aprobado en 4.1, fila 3"
+        },
+        "faltan": {
+          "texto": "Te faltan {monto}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.faltan); aprobado en 4.1, fila 3"
+        },
+        "quedan": {
+          "texto": "Te quedan {monto}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.quedan); aprobado por el dueño"
+        },
+        "detalle_con_presupuesto": {
+          "texto": "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_con_presupuesto); aprobado el 2026-12-10 (SC-E21-29); {mes} en minúscula"
+        },
+        "detalle_sin_presupuesto": {
+          "texto": "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
+          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula"
+        }
+      },
+      "gastado": {
+        "titulo": {
+          "texto": "Lo que has gastado este mes",
+          "e14": "E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4"
+        }
+      },
+      "chat": {
+        "saludo": {
+          "texto": "Hola, {nombre}",
+          "e14": "E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»: {nombre} es solo el primer nombre (aprobado el 2026-12-12)"
+        },
+        "desglose": {
+          "sin_gastos": {
+            "texto": "Este mes todavía no registras gastos.",
+            "e14": "E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10"
+          }
+        }
+      },
+      "vacio": {
+        "registraElPrimero": {
+          "texto": "Registra el primero y aquí verás cómo va el mes.",
+          "e14": "E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado"
+        }
+      },
+      "errorAlCargar": {
+        "titulo": {
+          "texto": "No pudimos cargar el resumen.",
+          "e14": "E14-PPN 4.1, estado «Error de carga»"
+        },
+        "mensaje": {
+          "texto": "Tus datos están a salvo. Intenta de nuevo.",
+          "e14": "E14-PPN 4.1, estado «Error de carga»"
+        }
+      }
     }
   },
   "solo_web": {
@@ -2258,10 +2324,6 @@
       "promesa": {
         "texto": "Llegar juntos a fin de mes, sin culpa.",
         "e14": "E14-IDV 3.1; E14-GDA v0.4, 13.1 (D-225)"
-      },
-      "perfil": {
-        "texto": "Perfil",
-        "e14": "E14-GDA v0.4, 5 y 10 (P-6)"
       },
       "perfilYAjustes": {
         "texto": "Perfil y ajustes",
@@ -2373,53 +2435,14 @@
       }
     },
     "inicio": {
-      "destino": {
-        "texto": "Inicio",
-        "e14": "E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9"
-      },
       "pulso": {
-        "titulo": {
-          "texto": "Tu plata este mes",
-          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.titulo); aprobado en 4.1, fila 3"
-        },
-        "faltan": {
-          "texto": "Te faltan {monto}",
-          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.faltan); aprobado en 4.1, fila 3"
-        },
-        "quedan": {
-          "texto": "Te quedan {monto}",
-          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.quedan); aprobado por el dueño"
-        },
-        "detalle_con_presupuesto": {
-          "texto": "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
-          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_con_presupuesto); aprobado el 2026-12-10 (SC-E21-29); {mes} en minúscula"
-        },
-        "detalle_sin_presupuesto": {
-          "texto": "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
-          "e14": "E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula"
-        },
         "ver_detalle": {
           "texto": "Ver detalle",
           "e14": "E14-PPN 4.1.2.10 (inicio.pulso.ver_detalle); botón de texto bajo la barra en celular; envía al chat «¿En qué se me fue la plata?» (aprobado el 2026-12-10)"
         }
       },
-      "gastado": {
-        "titulo": {
-          "texto": "Lo que has gastado este mes",
-          "e14": "E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4"
-        }
-      },
       "chat": {
-        "saludo": {
-          "texto": "Hola, {nombre}",
-          "e14": "E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»: {nombre} es solo el primer nombre (aprobado el 2026-12-12)"
-        },
-        "desglose": {
-          "sin_gastos": {
-            "texto": "Este mes todavía no registras gastos.",
-            "e14": "E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10"
-          }
-        },
+        "desglose": {},
         "entrada": {
           "indicacion": {
             "texto": "Registra o pregunta algo",
@@ -2503,22 +2526,6 @@
             "texto": "Minimizar",
             "e14": "E14-PPN 4.1.2.10 (inicio.chat.panel.minimizar); aprobado el 2026-12-10"
           }
-        }
-      },
-      "vacio": {
-        "registraElPrimero": {
-          "texto": "Registra el primero y aquí verás cómo va el mes.",
-          "e14": "E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado"
-        }
-      },
-      "errorAlCargar": {
-        "titulo": {
-          "texto": "No pudimos cargar el resumen.",
-          "e14": "E14-PPN 4.1, estado «Error de carga»"
-        },
-        "mensaje": {
-          "texto": "Tus datos están a salvo. Intenta de nuevo.",
-          "e14": "E14-PPN 4.1, estado «Error de carga»"
         }
       }
     }

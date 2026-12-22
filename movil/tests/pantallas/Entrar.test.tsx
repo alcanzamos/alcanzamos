@@ -127,12 +127,12 @@ describe('PN-60 · Iniciar sesión, Android (E14-PCP 4.3)', () => {
       expect(Object.keys(cabeceras).map((c) => c.toLowerCase())).not.toEqual(expect.arrayContaining(['origin']));
     });
 
-    it('con la cuenta activa guarda el token en el Keystore y sigue a PN-71 como única pantalla', async () => {
+    it('con la cuenta activa guarda el token en el Keystore y sigue a Inicio como única pantalla', async () => {
       instalarFetchFalso(respuestaJson(200, { estado: 'activa', token: 'tk-activa' }));
       const navegacion = await mostrar();
       await llenar();
       await entrar();
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
       expect(almacen.guardado.get('sesion')).toBe('tk-activa');
     });
 
@@ -147,12 +147,12 @@ describe('PN-60 · Iniciar sesión, Android (E14-PCP 4.3)', () => {
       expect(almacen.guardado.has('sesion')).toBe(false);
     });
 
-    it('ya no hay sesión limitada: un 200 con otro estado igual sigue a PN-71 y no a PN-59', async () => {
+    it('ya no hay sesión limitada: un 200 con otro estado igual sigue a Inicio y no a PN-59', async () => {
       instalarFetchFalso(respuestaJson(200, { estado: 'verificacion_pendiente', token: 'tk' }));
       const navegacion = await mostrar();
       await llenar();
       await entrar();
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
     });
 
     it('un segundo toque mientras envía no repite el pedido', async () => {
