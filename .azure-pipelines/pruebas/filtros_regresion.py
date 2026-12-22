@@ -412,6 +412,31 @@ class RevisionDiariaD213(unittest.TestCase):
         self.assertIn("gitleaks debe llevar `workspace: clean: all`", fallas[0])
 
 
+class PipelineDeImagenes(unittest.TestCase):
+    """El pipeline de imágenes (solo etiquetas v*) queda fuera de D-183 y de la simulación de los filtros solo por su nombre
+    (POR_ETIQUETA), y sus plantillas de plantillas/imagenes/ siguen bajo la regla del agente y la de nunca prune."""
+
+    def test_solo_imagenes_es_de_etiqueta(self):
+        self.assertEqual(filtros.POR_ETIQUETA, {"imagenes"})
+        # imagenes.yml no cumple D-183 (no lo necesita: no corre en PR); un pipeline por carpeta sigue obligado a cumplirlo.
+        self.assertNotEqual(filtros.disparadores(filtros.CARPETA.joinpath("imagenes.yml").read_text(encoding="utf-8")), [])
+        self.assertEqual(filtros.disparadores(filtros.CARPETA.joinpath("web.yml").read_text(encoding="utf-8")), [])
+        self.assertEqual(filtros.disparadores("pr: none\npool:\n  name: x\n"), ["trigger: none", "pr.drafts: false"])
+
+    def test_las_plantillas_de_imagenes_entran_en_las_reglas_del_agente_y_de_la_limpieza(self):
+        plantillas = filtros.plantillas_yml()
+        self.assertIn("plantillas/api.yml", plantillas)
+        self.assertIn("plantillas/imagenes/publicar.yml", plantillas)
+        self.assertEqual(filtros.revisar_agente(plantillas), [])
+        self.assertEqual(filtros.revisar_limpieza_docker(plantillas), [])
+        publicar = plantillas["plantillas/imagenes/publicar.yml"]
+        sin_limpiar = publicar.replace("    workspace:\n      clean: all\n", "", 1)
+        self.assertEqual(len(filtros.revisar_agente({**plantillas, "plantillas/imagenes/publicar.yml": sin_limpiar})), 1)
+        con_prune = publicar.replace('docker rmi "$etiquetada"', "docker image prune --force", 1)
+        fallas = filtros.revisar_limpieza_docker({**plantillas, "plantillas/imagenes/publicar.yml": con_prune})
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("prune", fallas[0])
+
 
 class ComentariosContrato(unittest.TestCase):
     """`sin_comentarios` existe una sola vez y devuelve una lista (la usa la revisión de Playwright); `texto_sin_comentarios`

@@ -1,0 +1,39 @@
+# Paso que construye una imagen del pipeline de imágenes (plantillas/imagenes/publicar.yml): `docker build` del Dockerfile de la
+# pieza, el mismo que construyen las etapas api y web del control, con sus bases fijadas por digest (D-201). Contexto: la raíz del
+# monorepo (el .dockerignore de la raíz lo comparten las dos imágenes). No publica: sube subir.yml, después de construir las dos.
+# - `--platform linux/amd64`: la plataforma de Container Apps;
+# - `--provenance=false`: un solo manifiesto, sin el índice de atestaciones que agrega BuildKit;
+# - etiqueta de Docker `alcanzamos.ci=imagenes`: con ella y el nombre se quita la imagen al final (publicar.yml);
+# - etiquetas de OCI: `source` vincula el paquete de ghcr.io a alcanzamos/alcanzamos; `revision` y `version` dicen de qué commit y de
+#   qué versión salió.
+# El script lee todo de `env` (nada de macros de Azure adentro): pruebas/imagenes.py lo corre con un docker falso.
+parameters:
+  - name: nombre
+    type: string
+    values:
+      - api
+      - web
+
+steps:
+  - script: |
+      set -euo pipefail
+      fallo() {
+        echo "##vso[task.logissue type=error]construir: $1"
+        exit 1
+      }
+      [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
+      [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fallo "Build.SourceVersion no es un commit: $COMMIT"
+      version="${RAMA#refs/tags/}"
+      docker build --file "$DOCKERFILE" --platform linux/amd64 --provenance=false \
+        --label "$ETIQUETA_CI" \
+        --label "org.opencontainers.image.source=https://github.com/alcanzamos/alcanzamos" \
+        --label "org.opencontainers.image.revision=$COMMIT" \
+        --label "org.opencontainers.image.version=$version" \
+        --tag "$IMAGEN:$version" .
+    env:
+      RAMA: $(Build.SourceBranch)
+      COMMIT: $(Build.SourceVersion)
+      DOCKERFILE: ${{ parameters.nombre }}/Dockerfile
+      IMAGEN: ghcr.io/alcanzamos/alcanzamos-${{ parameters.nombre }}
+      ETIQUETA_CI: alcanzamos.ci=imagenes
+    displayName: Construir la imagen de ${{ parameters.nombre }} (${{ parameters.nombre }}/Dockerfile)

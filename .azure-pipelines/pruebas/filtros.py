@@ -27,6 +27,12 @@ Un pipeline programado (con `schedules:`) se acepta solo si está en PROGRAMADOS
 propia regla: `trigger: none`, `pr: none` y una sola programación diaria sobre `main` con `always: true` (sin eso Azure
 no la corre si `main` no cambió). No entra en la simulación de los filtros: no corre en ningún PR.
 
+Un pipeline que dispara solo una etiqueta `v*` (POR_ETIQUETA: `imagenes.yml`, el de las imágenes por digest, E17-ECO 11.5) tampoco
+sigue D-183 ni entra en la simulación: no corre en ningún PR ni al fusionar. Sus plantillas viven en `plantillas/imagenes/` y su
+regla la revisa `pruebas/imagenes.py` (disparo, etapas del control, secreto solo por `env`, bases por digest y limpieza por nombre y
+etiqueta, con sus scripts corridos con un `docker` falso), que corre aquí. La regla del agente (pool una vez, espacio de trabajo
+limpio) y la de nunca `prune` también miran `plantillas/imagenes/`.
+
 gitleaks por PR y por día: el PR revisa solo sus commits (`origin/<rama destino del PR>..HEAD`, con la rama de `System.PullRequest.TargetBranch`) y la revisión diaria revisa el historial
 completo de todas las ramas remotas (`RAMAS`: `HEAD` y `--remotes=origin`), con el mismo paso (`plantillas/pasos/gitleaks.yml`) y la misma imagen fijada por digest, definida
 una sola vez. Ninguna de las dos puede pasar en silencio: la prueba comprueba la forma de los YAML (sin `|| true`, sin `condition`,
@@ -54,6 +60,9 @@ CONTROL = "control"
 # Pipelines programados aceptados a mano (revision-diaria.yml, D-201). No corren en ningún PR ni al fusionar; corren una
 # vez al día sobre main. Un `schedules:` en otro pipeline hace fallar la prueba.
 PROGRAMADOS = {"revision-diaria"}
+# Pipelines que dispara solo una etiqueta `v*` (D-200 (9)(c), E17-ECO 11.5). No corren en ningún PR ni al fusionar; su forma la
+# revisa pruebas/imagenes.py y sus plantillas van en plantillas/<nombre>/.
+POR_ETIQUETA = {"imagenes"}
 
 # Archivo de ejemplo -> pipelines por carpeta que deben correr; las etapas del control único (`comun` más las de
 # pruebas/cambios.py) deben ser las mismas. Cuando llegue un pipeline nuevo, se agregan aquí sus casos.
@@ -123,6 +132,11 @@ ESPERADO = {
     ".azure-pipelines/pruebas/citas.py": {"comun"},
     ".azure-pipelines/pruebas/citas_regresion.py": {"comun"},
     ".azure-pipelines/pruebas/filtros_regresion.py": {"comun"},
+    # El pipeline de imágenes (solo etiquetas v*) y su prueba: no corren en ningún PR; `comun` corre pruebas/imagenes.py.
+    ".azure-pipelines/imagenes.yml": {"comun"},
+    ".azure-pipelines/plantillas/imagenes/publicar.yml": {"comun"},
+    ".azure-pipelines/plantillas/imagenes/subir.yml": {"comun"},
+    ".azure-pipelines/pruebas/imagenes.py": {"comun"},
     ".azure-pipelines/README.md": {"comun"},
     ".azure-pipelines/commitlint/package.json": {"comun"},
     ".azure-pipelines/commitlint/commitlint.config.mjs": {"comun"},
@@ -319,12 +333,12 @@ def revisar_programados(textos):
 
 
 def revisar_plantillas():
-    """Cada pipeline (salvo el control único, que las usa todas, y los programados) corre plantillas/<nombre>.yml, y toda
-    plantilla nombrada existe. Devuelve la lista de fallas."""
+    """Cada pipeline (salvo el control único, que las usa todas, los programados y los de etiqueta, con sus plantillas en
+    plantillas/<nombre>/) corre plantillas/<nombre>.yml, y toda plantilla nombrada existe. Devuelve la lista de fallas."""
     fallas = []
     for p in sorted(CARPETA.glob("*.yml")):
         lineas = p.read_text(encoding="utf-8").splitlines()
-        if p.stem != CONTROL and p.stem not in PROGRAMADOS and f"  - template: plantillas/{p.stem}.yml" not in lineas:
+        if p.stem != CONTROL and p.stem not in PROGRAMADOS | POR_ETIQUETA and f"  - template: plantillas/{p.stem}.yml" not in lineas:
             fallas.append(f"{p.name}: debe correr plantillas/{p.stem}.yml")
         for linea in lineas:
             plantilla = linea.strip()[len("- template: "):]
@@ -760,6 +774,25 @@ def revisar_limpieza_docker(textos):
             if not any(limpiar(p.get("condition", "")) == "always()" and orden in "\n".join(p.get("script", [])) for p in pasos):
                 fallas.append(f"{ruta}: falta quitar al final, con condition: always(), lo que crea la corrida ({orden})")
     return fallas
+
+
+def revisar_pipeline_de_imagenes():
+    """El pipeline de imágenes por digest (imagenes.yml y plantillas/imagenes/, pruebas/imagenes.py). Devuelve la lista de fallas."""
+    ruta = CARPETA / "pruebas" / "imagenes.py"
+    if not ruta.is_file():
+        return ["falta pruebas/imagenes.py (la prueba del pipeline de imágenes)"]
+    spec = importlib.util.spec_from_file_location("imagenes", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo.principal()
+
+
+def plantillas_yml():
+    """plantillas/*.yml y las de los pipelines de etiqueta (plantillas/<nombre>/*.yml): {ruta bajo .azure-pipelines: texto}."""
+    rutas = sorted((CARPETA / "plantillas").glob("*.yml"))
+    for nombre in sorted(POR_ETIQUETA):
+        rutas += sorted((CARPETA / "plantillas" / nombre).glob("*.yml"))
+    return {p.relative_to(CARPETA).as_posix(): p.read_text(encoding="utf-8") for p in rutas}
 
 
 def revisar_regresion():
@@ -1659,8 +1692,8 @@ def revisar_mutaciones_script_gitleaks(paso):
 def main():
     textos = {p.stem: p.read_text(encoding="utf-8") for p in sorted(CARPETA.glob("*.yml"))}
     pipelines = {n: filtros_pr(t) for n, t in textos.items()}
-    # Los programados no corren en ningún PR: no entran en la simulación de los filtros.
-    por_carpeta = {n: f for n, f in pipelines.items() if n != CONTROL and n not in PROGRAMADOS}
+    # Los programados y los de etiqueta no corren en ningún PR: no entran en la simulación de los filtros.
+    por_carpeta = {n: f for n, f in pipelines.items() if n != CONTROL and n not in PROGRAMADOS | POR_ETIQUETA}
     cambios = cargar_cambios()
     fallas = []
     if cambios is None:
@@ -1682,7 +1715,8 @@ def main():
             if etapas != esperado:
                 fallas.append(f"control: {ruta}")
     for p in sorted(CARPETA.glob("*.yml")):
-        if p.stem in PROGRAMADOS:
+        # Los de etiqueta tienen su propio disparo (pruebas/imagenes.py).
+        if p.stem in PROGRAMADOS | POR_ETIQUETA:
             continue
         faltan = disparadores(p.read_text(encoding="utf-8"))
         print(f"{'ok' if not faltan else 'FALLA':5} {p.name}: disparadores (D-183){'' if not faltan else '; falta ' + ', '.join(faltan)}")
@@ -1732,8 +1766,7 @@ def main():
         print(f"FALLA {falla}")
     print(f"{'ok' if not imagenes else 'FALLA':5} cada Dockerfile ({', '.join(dockerfiles())}) se construye en su plantilla, sin publicar")
     fallas += imagenes
-    agente = revisar_agente({p.name: p.read_text(encoding="utf-8") for p in sorted(CARPETA.glob("*.yml"))}
-                            | {f"plantillas/{p.name}": p.read_text(encoding="utf-8") for p in sorted((CARPETA / "plantillas").glob("*.yml"))})
+    agente = revisar_agente({p.name: p.read_text(encoding="utf-8") for p in sorted(CARPETA.glob("*.yml"))} | plantillas_yml())
     for falla in agente:
         print(f"FALLA {falla}")
     print(f"{'ok' if not agente else 'FALLA':5} cada pipeline fija su pool una sola vez (no sus trabajos) y cada trabajo empieza con el espacio de trabajo limpio")
@@ -1745,12 +1778,14 @@ def main():
         print(f"FALLA {falla}")
     print(f"{'ok' if not playwright else 'FALLA':5} el e2e corre en la imagen de Playwright, fijada por digest, con la versión de @playwright/test")
     fallas += playwright
-    limpieza = revisar_limpieza_docker({f"plantillas/{p.name}": p.read_text(encoding="utf-8")
-                                        for p in sorted((CARPETA / "plantillas").glob("*.yml"))})
+    limpieza = revisar_limpieza_docker(plantillas_yml())
     for falla in limpieza:
         print(f"FALLA {falla}")
     print(f"{'ok' if not limpieza else 'FALLA':5} al terminar se quita por nombre solo lo que crea la corrida; las imágenes fijadas quedan (M3)")
     fallas += limpieza
+    imagenes_por_etiqueta = revisar_pipeline_de_imagenes()
+    print(f"{'ok' if not imagenes_por_etiqueta else 'FALLA':5} pipeline de imágenes (solo etiquetas v*): pruebas/imagenes.py")
+    fallas += imagenes_por_etiqueta
     regresion = revisar_regresion()
     for falla in regresion:
         print(f"FALLA {falla}")

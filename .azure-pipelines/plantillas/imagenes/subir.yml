@@ -1,0 +1,71 @@
+# Paso que sube una imagen del pipeline de imágenes a ghcr.io (plantillas/imagenes/publicar.yml) y anota su digest.
+# Credencial (D-200 (9)(a)): el token clásico con solo `write:packages` está en la variable secreta GHCR_TOKEN_ESCRITURA del pipeline
+# y el usuario de GitHub, en GHCR_USUARIO. Azure no pasa una variable secreta al entorno si no se nombra en `env`: entra solo aquí.
+# - Si falta una de las dos, Azure deja el texto «$(…)» sin reemplazar: el paso falla antes de tocar Docker.
+# - El token pasa a una variable de la shell que no se exporta y se quita del entorno antes de llamar a docker: ningún proceso hijo
+#   lo hereda. Llega a `docker login --password-stdin` por la entrada estándar (printf es de la shell, no un proceso aparte): nunca va
+#   en la línea de órdenes, que se ve en `ps`, ni en el registro. Sin `set -x`.
+# - La sesión se guarda en DOCKER_CONFIG, una carpeta de $(Agent.TempDirectory), no en la configuración del usuario del agente, y se
+#   cierra al salir del script (trap). Antes de cambiar DOCKER_CONFIG se fija DOCKER_HOST con el demonio que usa el agente (su
+#   contexto de Docker), porque el contexto se lee de la configuración.
+# - Solo sube la imagen que construyó este trabajo: con su nombre y la etiqueta `alcanzamos.ci=imagenes`.
+# - El digest sale de la línea «<versión>: digest: sha256:… size: …» de `docker push`; tiene que haber uno solo y la referencia
+#   tiene que tener la forma que valida infra/azure (ghcr.io/alcanzamos/alcanzamos-<pieza>@sha256:<64 hex>).
+# El script lee todo de `env` (nada de macros de Azure adentro): pruebas/imagenes.py lo corre con un docker falso y comprueba que el
+# token no aparezca en ningún argumento ni en la salida.
+parameters:
+  - name: nombre
+    type: string
+    values:
+      - api
+      - web
+
+steps:
+  - script: |
+      set -euo pipefail
+      fallo() {
+        echo "##vso[task.logissue type=error]subir: $1"
+        exit 1
+      }
+      case "${GHCR_TOKEN:-}" in
+        ''|'$('*) fallo "falta la variable secreta GHCR_TOKEN_ESCRITURA del pipeline (token clásico con solo write:packages)" ;;
+      esac
+      case "${GHCR_USUARIO:-}" in
+        ''|'$('*) fallo "falta la variable GHCR_USUARIO del pipeline (el usuario de GitHub dueño del token)" ;;
+      esac
+      token="$GHCR_TOKEN"
+      unset GHCR_TOKEN
+      [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
+      version="${RAMA#refs/tags/}"
+      etiquetada="$IMAGEN:$version"
+      [ -n "$(docker image ls --quiet --filter "label=$ETIQUETA_CI" --filter "reference=$etiquetada")" ] \
+        || fallo "no está la imagen $etiquetada que construyó este trabajo (con la etiqueta $ETIQUETA_CI)"
+      if [ -z "${DOCKER_HOST:-}" ]; then
+        DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+        export DOCKER_HOST
+      fi
+      mkdir -p "$CONFIG_DOCKER" "$DIGESTS"
+      export DOCKER_CONFIG="$CONFIG_DOCKER"
+      trap 'docker logout ghcr.io > /dev/null' EXIT
+      printf '%s' "$token" | docker login ghcr.io --username "$GHCR_USUARIO" --password-stdin
+      unset token
+      salida="$TEMPORAL/push-$NOMBRE.txt"
+      docker push "$etiquetada" 2>&1 | tee "$salida"
+      digest="$(sed -n 's/^.*: digest: \(sha256:[0-9a-f]\{64\}\) size: [0-9][0-9]*$/\1/p' "$salida" | sort -u)"
+      [ "$(grep -c . <<< "$digest")" -eq 1 ] || fallo "docker push no informó un único digest para $etiquetada"
+      referencia="$IMAGEN@$digest"
+      [[ "$referencia" =~ ^ghcr\.io/alcanzamos/alcanzamos-(api|web)@sha256:[0-9a-f]{64}$ ]] || fallo "referencia inesperada: $referencia"
+      printf '%s\n' "$referencia" > "$DIGESTS/$VARIABLE"
+      echo "$VARIABLE = $referencia"
+    env:
+      GHCR_TOKEN: $(GHCR_TOKEN_ESCRITURA)
+      GHCR_USUARIO: $(GHCR_USUARIO)
+      RAMA: $(Build.SourceBranch)
+      NOMBRE: ${{ parameters.nombre }}
+      IMAGEN: ghcr.io/alcanzamos/alcanzamos-${{ parameters.nombre }}
+      VARIABLE: imagen_${{ parameters.nombre }}
+      ETIQUETA_CI: alcanzamos.ci=imagenes
+      CONFIG_DOCKER: $(Agent.TempDirectory)/docker-ghcr
+      DIGESTS: $(Agent.TempDirectory)/digests
+      TEMPORAL: $(Agent.TempDirectory)
+    displayName: Subir la imagen de ${{ parameters.nombre }} a ghcr.io y anotar su digest

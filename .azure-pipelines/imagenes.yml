@@ -1,0 +1,135 @@
+# Pipeline de imágenes por digest: la primera de las tres partes del despliegue por etiqueta (E17-ECO 11.5; D-200 (8)(b) y (9);
+# D-205 (10); decisión «Partir el pipeline» de la sesión de arquitectura del 2026-12-22). Cuando el dueño crea una etiqueta `v*`,
+# construye una sola vez la imagen del API (api/Dockerfile) y la de la web (web/Dockerfile, ca-web), las sube a ghcr.io y deja sus
+# digests para la infraestructura. No despliega, no corre OpenTofu y no entra a Azure: eso lo hacen las partes siguientes, que leen
+# el artefacto de esta corrida.
+#
+# Disparo (D-200 (9)(c) y (10); E17-ECO 11.3 a 11.5):
+# - solo una etiqueta `v*`: ninguna rama (`branches: exclude: '*'`), ningún PR (`pr: none`) y ninguna programación;
+# - la primera etapa, `etiqueta`, falla si `Build.SourceBranch` no es `refs/tags/vMAYOR.MENOR.PARCHE`, si la corrida no la disparó
+#   la etiqueta (`Build.Reason` distinto de IndividualCI o BatchedCI: una corrida a mano falla) o si el commit no está en main ni en
+#   una rama release/x.y de origin. Las demás etapas esperan a que pase;
+# - solo el dueño crea etiquetas `v*`, con un ruleset de GitHub (E17-ECO 11.4).
+#
+# Barreras: se vuelven a correr todas; no se lee el resultado del control. Por qué:
+# - el control prueba el commit de fusión del PR (refs/pull/<n>/merge). El commit etiquetado es el del squash en main (o uno de
+#   release/x.y), con otro SHA: «el control pasó en este commit» no se puede leer directo. Habría que comparar árboles con la API de
+#   Azure DevOps, con un token y más permisos;
+# - entre la fusión y la etiqueta pueden salir vulnerabilidades nuevas, y el despliegue tiene una regla más estricta que la fusión
+#   (D-201, E17-ECO 12.7);
+# - corre en el agente propio, sin gastar minutos hospedados, y no se salta ninguna barrera.
+# Son las etapas del control con todas sus carpetas encendidas (como su corrida sin PR, `cambios.py todas`) y con las mismas
+# plantillas: reglas, api, web, movil e infra. `comun` corre lo suyo menos lo que solo existe en un PR (el título del PR):
+# gitleaks sobre todo el historial del commit etiquetado (`rango: HEAD`) y pruebas/filtros.py. `vulnerabilidades` suma la regla del
+# despliegue: falla con cualquier vulnerabilidad que el código del API alcance y tenga arreglo, aunque el arreglo tenga menos de
+# 7 días (ese aviso solo vale para fusionar). `publicar` corre solo si todas pasaron. pruebas/imagenes.py comprueba que estas
+# etapas sigan siendo las del control.
+#
+# Publicación (plantillas/imagenes/publicar.yml, construir.yml y subir.yml):
+# - `docker build` con el Dockerfile de siempre, con las bases fijadas por digest (regla de los 7 días, D-201), para linux/amd64,
+#   sin atestaciones (un solo manifiesto), con la etiqueta de Docker `alcanzamos.ci=imagenes` y las de OCI:
+#   `org.opencontainers.image.source` vincula el paquete a alcanzamos/alcanzamos. Se construyen las dos antes de subir ninguna;
+# - `docker push` a ghcr.io/alcanzamos/alcanzamos-api y ghcr.io/alcanzamos/alcanzamos-web con la versión como etiqueta. El digest
+#   sale de la salida de `docker push`;
+# - credencial: el token clásico con solo `write:packages` (D-200 (9)(a)), en la variable secreta GHCR_TOKEN_ESCRITURA de este
+#   pipeline, y el usuario de GitHub en GHCR_USUARIO. El token entra solo al paso que sube, por `env`, y llega a
+#   `docker login --password-stdin` por la entrada estándar: nunca va en la línea de órdenes ni en el registro. La sesión de docker
+#   se guarda en una carpeta de $(Agent.TempDirectory) (DOCKER_CONFIG), no en la del usuario del agente; se cierra al terminar el
+#   paso y otra vez al final del trabajo, y el agente borra esa carpeta al terminar el trabajo;
+# - artefacto `imagenes`: imagenes.tfvars (imagen_api e imagen_web, solo por digest, con la forma que valida infra/azure),
+#   imagenes.json (versión, commit y los dos digests) y resumen.md, que también se ve en la pestaña Extensions de la corrida;
+# - al final, con condition: always(), se quitan por nombre las dos imágenes de la corrida, solo si llevan la etiqueta
+#   `alcanzamos.ci=imagenes` (AGENTS.md: nunca prune). Las bases fijadas por digest quedan (mantenimiento mensual, D-213).
+# Si se vuelve a correr la misma etiqueta, se construye otra vez y la etiqueta de la versión en ghcr.io pasa al digest nuevo: lo que
+# se despliega es el digest del artefacto de una corrida, nunca la etiqueta.
+#
+# Lo que hace el dueño antes de la primera etiqueta: crear este pipeline en Azure DevOps sobre este archivo; las variables
+# GHCR_TOKEN_ESCRITURA (secreta) y GHCR_USUARIO; permitir el pool `alcanzamos-local` en la primera corrida; y el ruleset de
+# etiquetas en GitHub. La fecha de vencimiento del token se anota como la del token de D-167.
+trigger:
+  branches:
+    exclude:
+      - '*'
+  tags:
+    include:
+      - v*
+# Sin `pr`, Azure corre un pipeline de GitHub en todo PR. Este no corre en ninguno.
+pr: none
+
+# Dónde corre (D-213): el agente propio del portátil del dueño, en el pool `alcanzamos-local`, como el control. Un solo `pool` aquí,
+# para todos los trabajos de este pipeline y los de sus plantillas.
+pool:
+  name: alcanzamos-local
+
+# Las mismas cachés que el control (control.yml explica por qué van a $(Agent.TempDirectory)).
+variables:
+  GOPATH: $(Agent.TempDirectory)/gopath
+  GOMODCACHE: $(Agent.TempDirectory)/gopath/pkg/mod
+  GOCACHE: $(Agent.TempDirectory)/go-build
+  GOLANGCI_LINT_CACHE: $(Agent.TempDirectory)/golangci-lint
+  GOFLAGS: -modcacherw
+  npm_config_cache: $(Agent.TempDirectory)/npm-cache
+
+stages:
+  - stage: etiqueta
+    displayName: La corrida es de una etiqueta vMAYOR.MENOR.PARCHE sobre main o release/x.y
+    jobs:
+      - template: plantillas/imagenes/etiqueta.yml
+
+  - stage: comun
+    displayName: comun (gitleaks sobre el historial etiquetado y pruebas/filtros.py)
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/imagenes/comun.yml
+
+  - stage: reglas
+    displayName: reglas
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/reglas.yml
+
+  - stage: api
+    displayName: api
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/api.yml
+
+  - stage: web
+    displayName: web
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/web.yml
+
+  - stage: movil
+    displayName: movil
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/movil.yml
+
+  - stage: infra
+    displayName: infra (fmt, validate y tofu test, sin aplicar)
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/infra.yml
+
+  - stage: vulnerabilidades
+    displayName: Regla del despliegue (ninguna vulnerabilidad alcanzada con arreglo)
+    dependsOn: etiqueta
+    jobs:
+      - template: plantillas/imagenes/vulnerabilidades.yml
+
+  # Solo si todas las barreras pasaron: una etapa que falla, se cancela o se salta deja la corrida sin publicar.
+  - stage: publicar
+    displayName: Construir y subir las dos imágenes a ghcr.io y dejar sus digests
+    dependsOn:
+      - etiqueta
+      - comun
+      - reglas
+      - api
+      - web
+      - movil
+      - infra
+      - vulnerabilidades
+    condition: and(in(dependencies.etiqueta.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.comun.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.reglas.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.api.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.web.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.movil.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.infra.result, 'Succeeded', 'SucceededWithIssues'), in(dependencies.vulnerabilidades.result, 'Succeeded', 'SucceededWithIssues'))
+    jobs:
+      - template: plantillas/imagenes/publicar.yml
