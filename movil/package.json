@@ -118,7 +118,8 @@
   "overrides": {
     "eslint-plugin-react-native-a11y": {
       "eslint": "$eslint"
-    }
+    },
+    "plist": "5.0.1"
   },
   "allowScripts": {
     "@parcel/watcher": false,

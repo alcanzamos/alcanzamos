@@ -4,7 +4,7 @@ import { miCuenta } from "../api/acceso";
 import { leerPulso, type Pulso } from "../api/pulso";
 import { listarPendientes, type Pendientes } from "../api/repeticiones";
 import { Aviso } from "../componentes/Aviso";
-import { Boton } from "../componentes/Boton";
+import { Boton, BotonEnlace } from "../componentes/Boton";
 import { Conversacion, CUADRO_DEL_CHAT } from "../componentes/Conversacion";
 import { GastoPorCategoria } from "../componentes/GastoPorCategoria";
 import { Pagina } from "../componentes/Pagina";
@@ -14,6 +14,7 @@ import { enfocar, useFocoPendiente } from "../enfoque";
 import { navegar, useUbicacion } from "../enrutador";
 import { hoyEnColombia, mesEnPalabras } from "../fechas";
 import { avisoDeLlegada } from "../llegada";
+import { PRIVACIDAD_DESDE_INICIO } from "../politica";
 import { avisoDeFallo, type DatosDeAviso } from "../textos";
 import { textos } from "../textos/es.generated";
 import { PorConfirmar } from "./PorConfirmar";
@@ -37,7 +38,8 @@ const CONFIRMAR_TODOS = "/movimientos?confirmar=todos";
 // celular) y el chat con su cuadro de texto. «Registrar» llega con `?escribir`: deja el foco en el cuadro. Qué cuenta el
 // pulso y cómo se parte la barra lo decide el API (E17-ECO 4.7): aquí solo se muestra. Al guardar el formulario se
 // vuelve aquí con el aviso de 3.1 («Listo, registramos tu gasto de $45.000.»), y el saludo lleva el primer nombre de la
-// cuenta. Cuando el API confirma un guardado desde el chat, el pulso y «Por confirmar» se vuelven a leer.
+// cuenta. Al final, «Cómo cuidamos tus datos» (PN-63 desde el menú, a un toque en todos los anchos, USA-003; su Atrás
+// vuelve aquí). Cuando el API confirma un guardado desde el chat, el pulso y «Por confirmar» se vuelven a leer.
 export function Inicio() {
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
@@ -185,6 +187,9 @@ export function Inicio() {
           </section>
         )}
         <Conversacion nombre={nombre} />
+        <BotonEnlace href={PRIVACIDAD_DESDE_INICIO} variante="texto">
+          {textos.privacidad.titulo}
+        </BotonEnlace>
       </div>
     </Pagina>
   );

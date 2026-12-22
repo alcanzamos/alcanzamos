@@ -3,8 +3,8 @@ import { Boton, BotonEnlace } from "../componentes/Boton";
 import { IconoInformacion, IconoPropio } from "../componentes/Iconos";
 import { Pagina } from "../componentes/Pagina";
 import { avisoDeLlegada } from "../llegada";
-import { navegar } from "../enrutador";
-import { enlaceALaPolitica } from "../politica";
+import { navegar, useUbicacion } from "../enrutador";
+import { enlaceALaPolitica, PRIVACIDAD_DESDE_INICIO } from "../politica";
 import { textos } from "../textos/es.generated";
 
 const t = textos.privacidad.tarjetas;
@@ -31,17 +31,32 @@ const tarjetas: {
 //   mensaje de estado (4.16 T11);
 // - desde el menú (`/cuenta/privacidad`): con Atrás y sin «Continuar». Mientras no exista PN-66, se abre con la entrada
 //   provisional «Cómo cuidamos tus datos» de PN-71 (nota del 2026-11-08 de 4.14, bug 260), así que Atrás vuelve a PN-71.
+//   Desde Inicio (`?desde=%2Finicio`, «Cómo cuidamos tus datos» a un toque, USA-003) Atrás vuelve a Inicio y «Inicio» queda
+//   activo; cualquier otro valor de `desde` se ignora.
 //   Solo este modo lleva la Navegación lateral web (4.6, variante web): en el primer uso todavía no se usa la app.
 // «Leer la política completa» (fila 10, Secundario) abre PN-68 (D-195), antes de «Continuar»; Atrás de PN-68 vuelve aquí.
 export function Privacidad({
   desdeElMenu = false,
 }: { desdeElMenu?: boolean } = {}) {
+  const { parametros } = useUbicacion();
+  const desdeInicio =
+    desdeElMenu &&
+    parametros.getAll("desde").length === 1 &&
+    parametros.get("desde") === "/inicio";
   return (
     <Pagina
       titulo={textos.privacidad.titulo}
-      atras={desdeElMenu ? "/cuenta/seguridad" : undefined}
+      atras={
+        desdeElMenu
+          ? desdeInicio
+            ? "/inicio"
+            : "/cuenta/seguridad"
+          : undefined
+      }
       estado={desdeElMenu ? null : avisoDeLlegada()}
-      lateral={desdeElMenu ? { activo: "perfil" } : undefined}
+      lateral={
+        desdeElMenu ? { activo: desdeInicio ? "inicio" : "perfil" } : undefined
+      }
       cuenta={desdeElMenu ? "privacidad" : undefined}
       marco={desdeElMenu ? undefined : "lectura"}
     >
@@ -57,7 +72,11 @@ export function Privacidad({
       ))}
       <BotonEnlace
         href={enlaceALaPolitica(
-          desdeElMenu ? "/cuenta/privacidad" : "/privacidad",
+          desdeInicio
+            ? PRIVACIDAD_DESDE_INICIO
+            : desdeElMenu
+              ? "/cuenta/privacidad"
+              : "/privacidad",
         )}
       >
         {textos.politica.entradas.leerCompleta}
