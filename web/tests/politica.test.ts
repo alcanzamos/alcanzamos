@@ -46,6 +46,11 @@ describe("de dónde se abre la política (E14-PCP 4.11)", () => {
     ["/autorizacion", "/autorizacion", false],
     ["/cuenta/privacidad", "/cuenta/privacidad", true],
     ["/cuenta/seguridad", "/cuenta/seguridad", true],
+    [
+      "/cuenta/privacidad?desde=%2Finicio",
+      "/cuenta/privacidad?desde=%2Finicio",
+      true,
+    ],
   ])("desde %s: Atrás a %s, barra lateral %s", (desde, atras, lateral) => {
     expect(origenDeLaPolitica(new URLSearchParams({ desde }))).toEqual({
       atras,

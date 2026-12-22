@@ -14,6 +14,9 @@ export const VERSION_DE_LA_POLITICA = {
  * Atrás vuelve a la que la abrió y la Navegación lateral solo está donde hay sesión. La cookie de sesión no se lee desde
  * la página, así que la pantalla de origen lo dice. Lista cerrada: nada que venga en la dirección se usa como destino.
  */
+/** PN-63 desde el menú, abierta desde Inicio: Atrás de PN-63 vuelve a Inicio, y el de PN-68 vuelve a PN-63 así. */
+export const PRIVACIDAD_DESDE_INICIO = "/cuenta/privacidad?desde=%2Finicio";
+
 const ORIGENES = {
   "/entrar": { lateral: false },
   "/crear-cuenta": { lateral: false },
@@ -21,6 +24,7 @@ const ORIGENES = {
   "/autorizacion": { lateral: false },
   "/cuenta/privacidad": { lateral: true },
   "/cuenta/seguridad": { lateral: true },
+  [PRIVACIDAD_DESDE_INICIO]: { lateral: true },
 } as const;
 
 export type Origen = keyof typeof ORIGENES;
