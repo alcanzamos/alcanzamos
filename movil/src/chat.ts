@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { enviarMensaje, type RespuestaDelChat } from './api/chat';
+import { enviarMensaje, esRespuestaDelChat, type RespuestaDelChat } from './api/chat';
 import type { Respuesta } from './api/cliente';
 import { alCambiarLaSesion } from './sesion/token';
 import { textos } from './textos/es.generated';
@@ -69,13 +69,18 @@ export async function enviar(texto: string, alNegar: (fallo: Fallo) => boolean, 
       { id: ++ultimoId, de: 'persona', texto: dicho },
     ],
   });
-  const respuesta = await enviarMensaje(dicho);
-  // Un 401 ya borró la conversación (el token se fue): igual hay que llevar a la persona a entrar.
+  // Primero la época, como la web: lo que llega después de salir o de entrar con otra cuenta ni se pinta ni lleva a otra
+  // pantalla. Cuenta la época de cuando llegó, antes de que un 401 de este mismo pedido borre el token y la conversación.
+  let alLlegar: number | undefined;
+  const respuesta = await enviarMensaje(dicho, () => (alLlegar = epoca));
+  if ((alLlegar ?? epoca) !== mia) return;
   if (!respuesta.ok && alNegar(respuesta)) return void (mia === epoca && poner({ pendiente: false }));
   if (mia !== epoca) return;
-  const cuerpo: RespuestaDelChat = respuesta.ok
-    ? respuesta.cuerpo
-    : { texto: textos.inicio.chat.error.mensaje, bloque: { tipo: 'error' }, origen: null };
+  // Un 200 sin el texto o sin el bloque es un error más, con su texto y su «Intentar de nuevo».
+  const cuerpo: RespuestaDelChat =
+    respuesta.ok && esRespuestaDelChat(respuesta.cuerpo)
+      ? respuesta.cuerpo
+      : { texto: textos.inicio.chat.error.mensaje, bloque: { tipo: 'error' }, origen: null };
   const fallo = cuerpo.bloque.tipo === 'error';
   poner({
     pendiente: false,

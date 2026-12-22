@@ -1,11 +1,11 @@
 import type { NavigationProp } from '@react-navigation/native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type HostInstance, type TextInputInstance } from 'react-native';
 import { enviar, escribir, useChat, type Fallo } from '../chat';
 import { estiloDeTipografia } from '../fuentes';
 import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
 import type { Rutas } from '../navegacion/rutas';
-import { textos } from '../textos/es.generated';
+import { formatear, textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
 import { Boton, BotonDeTexto } from './Boton';
 import { cifras } from './Cifras';
@@ -22,14 +22,19 @@ export const mandarAlChat = (navegacion: Navegacion, texto: string, fallido?: nu
   void enviar(texto, (fallo: Fallo) => seguirPorAccesoNegado(navegacion, fallo), fallido);
 
 // La conversación de Inicio (E14-PPN 4.1.2.7): lo que dijo la persona, las respuestas, los tres puntos mientras llega la
-// siguiente y, con la conversación vacía, las sugerencias: las dos preguntas que sí responde el chat y el ejemplo, que
-// solo llena el cuadro (E14-PPN 4.1.2.10). Se desplaza con el resumen; lo último que llega queda a la vista.
+// siguiente y, con la conversación vacía, el saludo con el primer nombre (sin nombre, no hay saludo) y las sugerencias:
+// las dos preguntas que sí responde el chat y el ejemplo, que solo llena el cuadro y le deja el foco (E14-PPN 4.1.2.10).
+// Se desplaza con el resumen; lo último que llega queda a la vista.
 export function Conversacion({
   navegacion,
   pantalla,
+  nombre,
+  cuadro,
 }: {
   navegacion: Navegacion;
   pantalla: RefObject<ControlDePantalla | null>;
+  nombre: string | null;
+  cuadro: RefObject<TextInputInstance | null>;
 }) {
   const chat = useChat();
   const ultimo = useRef<HostInstance>(null);
@@ -41,16 +46,25 @@ export function Conversacion({
   const mandar = (texto: string, fallido?: number) => mandarAlChat(navegacion, texto, fallido);
   if (cuantos === 0)
     return (
-      <View style={estilos.sugerencias}>
-        {[c.sugerencia.queda, c.sugerencia.gasto].map((pregunta) => (
-          <Boton key={pregunta} variante="secundario" alTocar={() => mandar(pregunta)}>
-            {pregunta}
+      <>
+        {nombre && <Text style={estilos.saludo}>{formatear(c.saludo, { nombre })}</Text>}
+        <View style={estilos.sugerencias}>
+          {[c.sugerencia.queda, c.sugerencia.gasto].map((pregunta) => (
+            <Boton key={pregunta} variante="secundario" alTocar={() => mandar(pregunta)}>
+              {pregunta}
+            </Boton>
+          ))}
+          <Boton
+            variante="secundario"
+            alTocar={() => {
+              escribir(c.sugerencia.registrar);
+              cuadro.current?.focus();
+            }}
+          >
+            {c.sugerencia.registrar}
           </Boton>
-        ))}
-        <Boton variante="secundario" alTocar={() => escribir(c.sugerencia.registrar)}>
-          {c.sugerencia.registrar}
-        </Boton>
-      </View>
+        </View>
+      </>
     );
   return (
     <View accessibilityLiveRegion="polite" style={estilos.mensajes}>
@@ -82,7 +96,7 @@ export function Conversacion({
 // El cuadro de texto, fijo abajo sobre la navegación (E14-PPN 4.1.2.1 y 4.1.2.7): hasta 280 caracteres; «Enviar» aparece
 // apenas hay algo escrito, y Enter también envía. Vacío, no envía y dice el error ya aprobado del cuadro de lenguaje natural
 // (D-193). Debajo, «Usar el formulario» abre el formulario de registro (D-224).
-export function CuadroDelChat({ navegacion }: { navegacion: Navegacion }) {
+export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; cuadro: RefObject<TextInputInstance | null> }) {
   const { escrito } = useChat();
   const [vacio, setVacio] = useState(false);
   const alEnviar = () => {
@@ -95,6 +109,7 @@ export function CuadroDelChat({ navegacion }: { navegacion: Navegacion }) {
         {/* El nombre es el texto de ejemplo, como en los demás campos (ACC-004). */}
         {/* eslint-disable-next-line react-native-a11y/has-valid-accessibility-descriptors */}
         <TextInput
+          ref={cuadro}
           value={escrito}
           onChangeText={(texto) => {
             setVacio(false);
@@ -122,6 +137,7 @@ export function CuadroDelChat({ navegacion }: { navegacion: Navegacion }) {
 }
 
 const estilos = StyleSheet.create({
+  saludo: { ...estiloDeTipografia('titulo-3'), color: tokens.color.texto.principal },
   sugerencias: { gap: tokens.espacio['2'], alignItems: 'flex-start' },
   mensajes: { gap: tokens.espacio['4'] },
   persona: {

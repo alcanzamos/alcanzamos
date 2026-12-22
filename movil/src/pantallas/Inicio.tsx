@@ -1,7 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { miCuenta } from '../api/acceso';
 import { leerPulso, type Pulso } from '../api/pulso';
 import { listarPendientes, type Pendientes } from '../api/repeticiones';
@@ -20,7 +20,7 @@ import { estiloDeTipografia } from '../fuentes';
 import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
 import type { Rutas } from '../navegacion/rutas';
 import { avisoDeFallo, type DatosDeAviso } from '../textos';
-import { formatear, textos } from '../textos/es.generated';
+import { textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
 import { PorConfirmar } from './PorConfirmar';
 
@@ -37,9 +37,9 @@ const errorAlCargar: DatosDeAviso = {
 
 // Inicio, el «Resumen del mes» (E14-PPN 4.1 y 4.1.2) y la primera pantalla de quien entra con sesión y autorización. El
 // título es el mes de hoy en Colombia; de arriba abajo, el pulso «Tu plata este mes», «Por confirmar» si hay fechas que ya
-// llegaron, «Lo que has gastado este mes» (con «Ver detalle», que pregunta al chat), el saludo con el primer nombre de la
-// cuenta (la primera palabra del nombre guardado) y la conversación, que se desplazan juntos; el cuadro de texto queda fijo
-// abajo, sobre la navegación. Sin movimientos, el estado vacío en lugar del pulso y la barra. Qué cuenta el pulso y cómo se parte la barra
+// llegaron, «Lo que has gastado este mes» (con «Ver detalle», que pregunta al chat), «Cómo cuidamos tus datos» y la
+// conversación, que vacía empieza por el saludo con el primer nombre de la cuenta (la primera palabra del nombre guardado);
+// todo se desplaza junto y el cuadro de texto queda fijo abajo, sobre la navegación. Sin movimientos, el estado vacío en lugar del pulso y la barra. Qué cuenta el pulso y cómo se parte la barra
 // lo decide el API (E17-ECO 4.7): aquí solo se muestra. Sin «Registrar» fijo en 360 px (4.1.2.9); la navegación inferior
 // lleva a Movimientos y Presupuesto y el ícono de arriba a la derecha abre PN-71 (E14-GDA 5), que es el Perfil hasta que
 // haya PN-66. Esta pantalla hace de sonda de la sesión: un 401 lleva a PN-60 y una cuenta sin autorización, a PN-63 o PN-64
@@ -49,6 +49,7 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
   const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
   const pantalla = useRef<ControlDePantalla>(null);
+  const cuadro = useRef<TextInputInstance>(null);
 
   // Cada pedido lleva su número: solo el último pinta.
   const ultimo = useRef(0);
@@ -145,10 +146,9 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
         <BotonDeTexto alTocar={() => navigation.navigate('InformacionDePrivacidad', { desdeElMenu: true })}>
           {textos.privacidad.titulo}
         </BotonDeTexto>
-        {nombre && <Text style={estilos.saludo}>{formatear(textos.inicio.chat.saludo, { nombre })}</Text>}
-        <Conversacion navegacion={navigation} pantalla={pantalla} />
+        <Conversacion navegacion={navigation} pantalla={pantalla} nombre={nombre} cuadro={cuadro} />
       </Pantalla>
-      <CuadroDelChat navegacion={navigation} />
+      <CuadroDelChat navegacion={navigation} cuadro={cuadro} />
       <NavegacionInferior activo="inicio" navigation={navigation} />
     </View>
   );
@@ -164,5 +164,4 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saludo: { ...estiloDeTipografia('titulo-3'), color: tokens.color.texto.principal },
 });

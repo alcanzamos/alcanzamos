@@ -43,6 +43,20 @@ export type RespuestaDelChat = {
   sugerencias?: string[];
 };
 
-/** Manda lo que la persona escribió (hasta 280 caracteres) y devuelve la respuesta del chat. */
-export const enviarMensaje = (texto: string) =>
-  pedir<RespuestaDelChat>('POST', '/api/v1/chat/mensajes', { texto });
+/**
+ * Manda lo que la persona escribió (hasta 280 caracteres) y devuelve la respuesta del chat. `alLlegar` es el de `pedir`:
+ * la respuesta llegó y todavía no tocó la sesión. Un 200 trae lo que dice el API; `esRespuestaDelChat` lo comprueba.
+ */
+export const enviarMensaje = (texto: string, alLlegar?: () => void) =>
+  pedir<object>('POST', '/api/v1/chat/mensajes', { texto }, alLlegar);
+
+/** Lo mínimo para dibujar una respuesta: el texto y un bloque con su tipo. Lo demás, si falta, no se muestra. */
+export function esRespuestaDelChat(cuerpo: object): cuerpo is RespuestaDelChat {
+  const { texto, bloque } = cuerpo as { texto?: unknown; bloque?: unknown };
+  return (
+    typeof texto === 'string' &&
+    typeof bloque === 'object' &&
+    bloque !== null &&
+    typeof (bloque as { tipo?: unknown }).tipo === 'string'
+  );
+}

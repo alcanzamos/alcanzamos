@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 import { borrarLaCuenta } from '../../src/api/cuentas';
 import { reiniciarBorrador } from '../../src/borradorDeRegistro';
 import { reiniciarChat } from '../../src/chat';
@@ -119,6 +119,23 @@ describe('Inicio con chat: el cuadro de texto (E14-PPN 4.1.2.7)', () => {
     expect(delChat(pedidos)).toEqual([{ texto: '¿Cuánto me queda este mes?' }]);
   });
 
+  it('«almuerzo 22 mil hoy» deja el foco en el cuadro, listo para seguir escribiendo, como la web', async () => {
+    await abrir();
+    const foco = jest.mocked(TextInput.prototype.focus);
+    foco.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'almuerzo 22 mil hoy' }));
+    expect(foco.mock.contexts.map((c: { props: { placeholder?: string } }) => c.props.placeholder)).toEqual([INDICACION]);
+  });
+
+  it('el saludo va solo con la conversación vacía, como las sugerencias (E14-PPN 4.1.2.7, «Vacío»)', async () => {
+    await abrir();
+    expect(await screen.findByText('Hola, Laura')).toBeOnTheScreen();
+    await escribir('hola');
+    await enviar();
+    await screen.findByText(/Lo que más pesa/);
+    expect(screen.queryByText('Hola, Laura')).not.toBeOnTheScreen();
+  });
+
   it('las sugerencias de una respuesta envían esa pregunta', async () => {
     const pedidos = await abrir();
     await escribir('hola');
@@ -216,6 +233,32 @@ describe('Inicio con chat: errores', () => {
     expect(screen.queryByText('primero')).not.toBeOnTheScreen();
     expect(screen.queryByText(/Lo que más pesa/)).not.toBeOnTheScreen();
     expect(cuadro().props.value).toBe('');
+  });
+});
+
+describe('Inicio con chat: un 401 que llega tarde, de la sesión anterior', () => {
+  it.each([
+    ['después de «Cerrar sesión», PN-60 no dice «Tu sesión se cerró»', false],
+    ['después de entrar con otra cuenta, esa cuenta sigue en Inicio con su token', true],
+  ])('%s', async (_caso, entra) => {
+    let responder: (r: Response) => void = () => undefined;
+    await abrir();
+    alChatear = () => new Promise<Response>((listo) => (responder = listo));
+    await escribir('hola');
+    await enviar();
+    await fireEvent.press(screen.getByRole('button', { name: 'Perfil' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await screen.findByRole('button', { name: 'Iniciar sesión' });
+    if (entra) await entrarDeNuevo();
+    await act(async () => responder(respuestaJson(401, { error: 'sin_sesion' })));
+    expect(screen.queryByText('Tu sesión se cerró. Entra de nuevo.')).not.toBeOnTheScreen();
+    if (entra) {
+      expect(cuadro()).toBeOnTheScreen();
+      expect(almacen.guardado.get('sesion')).toBe('tk-nueva');
+    } else {
+      expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeOnTheScreen();
+      expect(almacen.guardado.has('sesion')).toBe(false);
+    }
   });
 });
 
