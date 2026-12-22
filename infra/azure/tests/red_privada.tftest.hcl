@@ -11,6 +11,13 @@ mock_provider "azurerm" {
     }
   }
 
+  # El presupuesto del grupo valida la forma del ID del grupo.
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    }
+  }
+
   mock_data "azurerm_user_assigned_identity" {
     defaults = {
       id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
@@ -130,11 +137,14 @@ override_resource {
 }
 
 variables {
-  subscription_id          = "00000000-0000-0000-0000-000000000000"
-  admin_postgres_object_id = "00000000-0000-0000-0000-000000000000"
-  admin_postgres_nombre    = "andres@alcanzamos.co"
-  imagen_api               = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-  ghcr_usuario             = "usuario-de-prueba"
+  subscription_id           = "00000000-0000-0000-0000-000000000000"
+  admin_postgres_object_id  = "00000000-0000-0000-0000-000000000000"
+  admin_postgres_nombre     = "andres@alcanzamos.co"
+  imagen_api                = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  ghcr_usuario              = "usuario-de-prueba"
+  imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  presupuesto_del_grupo_usd = 10
 }
 
 # --- La red ---------------------------------------------------------------------------------------------------------------------------
@@ -144,6 +154,7 @@ run "la_red_tiene_la_subred_del_entorno_y_la_de_postgres" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -272,6 +283,7 @@ run "el_entorno_va_en_su_subred_con_solo_consumo" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -301,6 +313,7 @@ run "postgres_es_privado_y_sin_regla_de_firewall" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -331,6 +344,7 @@ run "produccion_tiene_respaldo_georredundante" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -361,6 +375,7 @@ run "los_administradores_son_el_migrador_y_caj_psql" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -421,6 +436,7 @@ run "las_identidades_se_leen_con_los_nombres_del_bootstrap" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -464,7 +480,7 @@ run "caj_tareas_usa_la_identidad_de_tareas_tambien_para_postgres" {
       alltrue([
         [for e in envs : e.value if e.name == "PGSSLMODE"] == ["verify-full"],
         length([for e in envs : e if e.name == "PGDATABASE" && e.value == "alcanzamos"]) == 1,
-        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE"]),
+        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE", "CORREO_PRIVACIDAD", "URL_PUBLICA"]),
       ])
     ])
     error_message = "ca-api y caj-tareas llevan las mismas variables, con PGSSLMODE = verify-full; solo cambian PGUSER y AZURE_CLIENT_ID."
@@ -525,6 +541,7 @@ run "caj_migrar_solo_lee_ghcr_lectura_con_su_identidad_y_no_recibe_nada_del_corr
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -576,6 +593,7 @@ run "el_pguser_de_ca_api_y_de_caj_tareas_es_su_rol_en_la_lista_del_migrador" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -629,6 +647,7 @@ run "ni_el_api_ni_los_trabajos_reciben_url_ni_contrasena_de_base" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -665,6 +684,7 @@ run "el_key_vault_solo_se_abre_a_la_subred_del_entorno_en_produccion" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -715,6 +735,7 @@ run "no_queda_la_region_anterior" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 

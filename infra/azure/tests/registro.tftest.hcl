@@ -13,6 +13,13 @@ mock_provider "azurerm" {
     }
   }
 
+  # El presupuesto del grupo valida la forma del ID del grupo.
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    }
+  }
+
   mock_data "azurerm_user_assigned_identity" {
     defaults = {
       id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
@@ -92,9 +99,12 @@ override_data {
 }
 
 variables {
-  subscription_id = "00000000-0000-0000-0000-000000000000"
-  imagen_api      = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-  ghcr_usuario    = "usuario-de-prueba"
+  subscription_id           = "00000000-0000-0000-0000-000000000000"
+  imagen_api                = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  ghcr_usuario              = "usuario-de-prueba"
+  imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  presupuesto_del_grupo_usd = 10
 }
 
 # El API y el trabajo programado: un registro ghcr.io con el usuario del token y la contraseña en un secreto que
@@ -146,6 +156,7 @@ run "produccion_baja_la_imagen_con_el_token_del_key_vault" {
 
   variables {
     ambiente                = "produccion"
+    postgres_zona           = "1"
     dominio_de_correo       = "avisos.alcanzamos.co"
     ghcr_usuario            = "otro-usuario"
     ghcr_nombre_del_secreto = "ghcr-otro"
@@ -181,6 +192,7 @@ run "acepta_un_digest_y_lo_despliega_tal_cual" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -207,6 +219,7 @@ run "produccion_rechaza_una_etiqueta_de_version" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:v0.1.0"
   }
@@ -228,6 +241,7 @@ run "rechaza_etiqueta_con_digest" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api:1.0.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -248,6 +262,7 @@ run "rechaza_digest_en_mayusculas" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -268,6 +283,7 @@ run "rechaza_otra_imagen" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     imagen_api        = "ghcr.io/otra-cuenta/alcanzamos-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   }
@@ -288,6 +304,7 @@ run "rechaza_usuario_de_ghcr_con_espacios" {
   command = plan
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     ghcr_usuario      = "usuario de prueba"
   }
