@@ -11,6 +11,7 @@ ejecuta y no el texto suelto. Sin red ni dependencias. `pruebas/filtros.py` corr
 """
 import importlib.util
 import pathlib
+import re
 import unittest
 from unittest.mock import patch
 
@@ -430,6 +431,34 @@ class ComentariosContrato(unittest.TestCase):
         texto = "# comentario\n\nuno\n  # otro\n  dos\n"
         self.assertEqual(filtros.sin_comentarios(texto), ["uno", "  dos"])
         self.assertEqual(filtros.texto_sin_comentarios(texto), "uno\n  dos")
+
+
+class FijacionesDeGo(unittest.TestCase):
+    """La versión de Go es la misma en los cinco sitios donde se fija (lo pide el comentario de plantillas/pasos/go.yml): la
+    plantilla, la línea `go` de los dos go.mod y la etiqueta de los dos Dockerfile, que además llevan el mismo digest."""
+
+    RAIZ = pathlib.Path(__file__).resolve().parents[2]
+
+    def leer(self, ruta):
+        return (self.RAIZ / ruta).read_text(encoding="utf-8")
+
+    def test_la_misma_version_de_go_en_los_cinco_sitios(self):
+        plantilla = self.leer(".azure-pipelines/plantillas/pasos/go.yml")
+        version = re.search(r"^  - name: version\n    type: string\n    default: (\d+\.\d+\.\d+)$", plantilla, re.M)
+        suma = re.search(r"^  - name: sha256\n    type: string\n    default: ([0-9a-f]{64})$", plantilla, re.M)
+        self.assertTrue(version and suma, "plantillas/pasos/go.yml: una versión x.y.z y un SHA-256 de 64 hexadecimales")
+        v = version.group(1)
+        for modulo in ("api/go.mod", "web/servidor/go.mod"):
+            self.assertEqual(re.findall(r"^go (\S+)$", self.leer(modulo), re.M), [v], modulo)
+            self.assertNotRegex(self.leer(modulo), r"(?m)^toolchain ", modulo)
+        imagenes = set()
+        for dockerfile in ("api/Dockerfile", "web/Dockerfile"):
+            desde = re.findall(r"^FROM (golang:\S+)", self.leer(dockerfile), re.M)
+            self.assertEqual(len(desde), 1, dockerfile)
+            self.assertRegex(desde[0], rf"^golang:{re.escape(v)}-alpine\d+\.\d+@sha256:[0-9a-f]{{64}}$", dockerfile)
+            imagenes.add(desde[0])
+        self.assertEqual(len(imagenes), 1, "los dos Dockerfile usan la misma imagen de Go, con el mismo digest")
+
 
 if __name__ == "__main__":
     unittest.main()

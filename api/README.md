@@ -1249,7 +1249,7 @@ Desde 2026-12-22, con `golang.org/x/crypto` v0.60.0 (traída por la subida de `x
 
 ## Dependencias
 
-Últimas versiones estables, verificadas en `proxy.golang.org` el 2026-10-22.
+Últimas versiones estables, verificadas en `proxy.golang.org` el 2026-10-22, salvo `golang.org/x/crypto`: v0.60.0 se verificó el 2026-12-22 en `proxy.golang.org` y con la marca de tiempo de `index.golang.org` (más de 7 días, D-201). No es la última estable: es la que pide `golang.org/x/net` v0.64.0 (ver el párrafo de Go 1.27.5, abajo).
 
 | Módulo | Versión | Licencia |
 |---|---|---|
@@ -1257,7 +1257,7 @@ Desde 2026-12-22, con `golang.org/x/crypto` v0.60.0 (traída por la subida de `x
 | `github.com/pressly/goose/v3` | v3.29.0 (2026-10-11) | MIT |
 | `golang.org/x/crypto` | v0.60.0 (2026-12-04) | BSD de 3 cláusulas |
 
-Agregadas con la conexión por identidad administrada (D-204 (1), US-79; verificadas el 2026-11-17 en `proxy.golang.org` y con la marca de tiempo de `index.golang.org`, todas con más de 7 días, D-201):
+Agregadas con la conexión por identidad administrada (D-204 (1), US-79; verificadas el 2026-11-17 en `proxy.golang.org` y con la marca de tiempo de `index.golang.org`, todas con más de 7 días, D-201; `golang.org/x/net` v0.64.0 se verificó el 2026-12-22 con las mismas dos fuentes):
 
 | Módulo | Versión (publicación en el índice) | Licencia |
 |---|---|---|

@@ -57,7 +57,7 @@ Consulta en vivo de la fecha que usaría la barrera: `python3 -I -B .azure-pipel
 
 **El aviso solo vale para fusionar, no para desplegar.** El pipeline de despliegue de la US-79 falla con cualquier vulnerabilidad que el código alcance y que tenga arreglo, aunque tenga menos de 7 días, salvo que el dueño registre una excepción. Así la espera nunca deja una vulnerabilidad conocida en UAT ni en producción sin una decisión del dueño.
 
-Hoy (2026-11-11) hay una vulnerabilidad solo de módulo que no cuenta: `GO-2026-5932` (`golang.org/x/crypto/openpgp`; su único arreglo es la pseudo-versión `v0.58.1-0.20261009181718-2f1f834330b2`); el API solo importa `x/crypto/argon2` y no usa `openpgp`. Si algún día el código la alcanza, falla por la pseudo-versión.
+Hoy (2026-11-11) hay una vulnerabilidad solo de módulo que no cuenta: `GO-2026-5932` (`golang.org/x/crypto/openpgp`; su único arreglo es la pseudo-versión `v0.58.1-0.20261009181718-2f1f834330b2`); el API solo importa `x/crypto/argon2` y no usa `openpgp`. Si algún día el código la alcanza, falla por la pseudo-versión. Desde el 2026-12-22, con `golang.org/x/crypto` v0.60.0 (traída por la subida de `x/net` a v0.64.0), govulncheck ya no la informa; este párrafo queda como antecedente.
 
 El pipeline de `diseno/` se agrega cuando haga falta, con sus filtros y sus casos en `pruebas/filtros.py`. Un cambio en `diseno/` (también en `diseno/textos/`, la fuente única de los textos, D-160) dispara el de `web/` y el de `movil/`, que construyen con sus tokens, textos y fuentes. Ya no dispara el de `api/`: la imagen del API no lleva la web (E11-INF 2.16). Solo un cambio en `web/servidor/` dispara también el de `api/`, porque ese módulo de Go corre en esa etapa; el resto de `web/` ya no la corre (D-213: eran unos 13 minutos por cambio de la web).
 
@@ -153,7 +153,7 @@ Sin `npm ci`: `npm audit` lee el lockfile, así que no se instala ningún paquet
 - **Partially succeeded**: una revisión solo advierte. El paso guarda su salida; si sale con 0 y alguna línea empieza con `##vso[task.logissue type=warning]`, termina con `##vso[task.complete result=SucceededWithIssues;]` ([logging commands](https://learn.microsoft.com/en-us/azure/devops/pipelines/scripts/logging-commands): «The build will be completed as partially succeeded at best»). Hoy advierte solo la de Go, con un arreglo de menos de 7 días; la de npm advertirá cuando tenga la misma regla. En un PR, `plantillas/api.yml` usa los mismos pasos con `avisoEnElResultado: false` (el valor por defecto): el paso de `revisar` es el mismo comando sin `tee`, y el aviso queda en el registro sin cambiar el resultado.
 - **Succeeded**: sin hallazgos. No llega correo.
 
-Lo que ya está aceptado no avisa: una vulnerabilidad de un módulo que el código no llama (`GO-2026-5932`, `govulncheck` la informa y sale con 0) y una excepción vigente de `movil/auditoria-excepciones.json`.
+Lo que ya está aceptado no avisa: una vulnerabilidad de un módulo que el código no llama (`govulncheck` la informa y sale con 0; así se informaba `GO-2026-5932` hasta el 2026-12-22, cuando `golang.org/x/crypto` v0.60.0 dejó de tenerla) y una excepción vigente de `movil/auditoria-excepciones.json`.
 
 **Go 1.27.4 (#112, D-201).** Con Go 1.27.3, `main` llamaba a `GO-2026-6859` (corrida 687) y la revisión diaria terminaba en Partially succeeded. El #112 pasó a Go 1.27.4 el día en que la imagen cumplió 7 días (2026-11-17, 18:34 UTC), así que ese aviso ya no aparece.
 
