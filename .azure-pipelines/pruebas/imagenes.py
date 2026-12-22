@@ -67,7 +67,8 @@ NOMBRAN_LA_VARIABLE = sorted([
 ])
 # El grupo de variables de la Library con el token; solo lo usa la etapa `publicar`, para que sus controles la cubran solo a ella.
 GRUPO = "ghcr-escritura"
-USA_EL_GRUPO = re.compile(rf"^\s*-?\s*group\s*:\s*['\"]?{re.escape(GRUPO)}")
+# Cualquier forma de nombrarlo: `- group: …`, en línea (`[{group: …}]`, `- {group: …}`) o con la clave entre comillas.
+USA_EL_GRUPO = re.compile(rf"\bgroup['\"]?\s*:\s*['\"]?{re.escape(GRUPO)}")
 TRAZA = re.compile(r"(^|[\s;&|])(set\s+-[a-wyz]*x|set\s+-o\s+xtrace|bash\s+-[a-z]*x)")
 DIGEST = "sha256:" + "ab" * 32
 OTRO_DIGEST = "sha256:" + "cd" * 32
@@ -568,6 +569,11 @@ def repos_de_ejemplo(tmp):
     git(repo, "checkout", "-q", "-b", "rel-otra", c["main1"])
     c["release_otra"] = commit(repo, "release-otra")
     git(repo, "update-ref", "refs/remotes/origin/release/hotfix-x", "rel-otra")
+    # Otras release/* que no son release/x.y: tres números, un cero a la izquierda y un sufijo.
+    for n, nombre in enumerate(("1.2.3", "01.2", "1.2-rc")):
+        git(repo, "checkout", "-q", "-b", f"rel-mala-{n}", c["main1"])
+        c[f"release_mala_{n}"] = commit(repo, f"release-mala-{n}")
+        git(repo, "update-ref", f"refs/remotes/origin/release/{nombre}", f"rel-mala-{n}")
     git(repo, "checkout", "-q", "-b", "feat", "main")
     c["feat"] = commit(repo, "feat")
     git(repo, "update-ref", "refs/remotes/origin/feat/x", "feat")
@@ -663,6 +669,9 @@ def probar_scripts(textos, banco, callar=False, solo=None):
             ("una etiqueta sobre fix/y, con su propio commit, falla", "refs/tags/v1.3.0", "IndividualCI", c["fix"], banco.repo, False),
             ("una etiqueta sobre release/hotfix-x (no es release/x.y) falla", "refs/tags/v1.2.5", "IndividualCI", c["release_otra"],
              banco.repo, False),
+            ("una etiqueta sobre release/1.2.3 (tres números) falla", "refs/tags/v1.2.5", "IndividualCI", c["release_mala_0"], banco.repo, False),
+            ("una etiqueta sobre release/01.2 (cero a la izquierda) falla", "refs/tags/v1.2.5", "IndividualCI", c["release_mala_1"], banco.repo, False),
+            ("una etiqueta sobre release/1.2-rc (con sufijo) falla", "refs/tags/v1.2.5", "IndividualCI", c["release_mala_2"], banco.repo, False),
             ("una corrida a mano falla aunque elija la etiqueta", "refs/tags/v1.2.3", "Manual", c["main2"], banco.repo, False),
             ("una corrida programada falla", "refs/tags/v1.2.3", "Schedule", c["main2"], banco.repo, False),
             ("una corrida disparada por otro recurso falla", "refs/tags/v1.2.3", "ResourceTrigger", c["main2"], banco.repo, False),
@@ -878,6 +887,7 @@ def probar_scripts(textos, banco, callar=False, solo=None):
             ("si govulncheck no termina, falla", {"FALSO_GOVULNCHECK_CODIGO": "1"}, ""),
             ("un módulo sin go.mod falla", {"MODULOS": "api web/otro"}, "web/otro no es un módulo de Go"),
             ("sin módulos falla", {"MODULOS": ""}, "no hay módulos de Go"),
+            ("con MODULOS solo de espacios falla", {"MODULOS": "  "}, "no hay módulos de Go"),
         ):
             codigo, salida, *_ = banco.correr(estricta["script"], {**base, **cambio}, cwd=vuln)
             caso(f"vulnerabilidades: {nombre}", codigo != 0 and mensaje in salida)
@@ -915,6 +925,8 @@ MUTACIONES = (
     (f"{PLANTILLAS}/etiqueta.yml", "refs/remotes/origin/main 'refs/remotes/origin/release/*'",
      "refs/remotes/origin/main 'refs/remotes/origin/release/*' 'refs/remotes/origin/fix/*'"),
     (f"{PLANTILLAS}/etiqueta.yml", r"^refs/remotes/origin/release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", r"^refs/remotes/origin/release/.+$"),
+    (f"{PLANTILLAS}/etiqueta.yml", r"^refs/remotes/origin/release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", r"^refs/remotes/origin/release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"),
+    (f"{PLANTILLAS}/etiqueta.yml", r"^refs/remotes/origin/release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$", r"^refs/remotes/origin/release/[0-9]+\.[0-9]+$"),
     (f"{PLANTILLAS}/etiqueta.yml", "        fetchDepth: 0\n", "        fetchDepth: 1\n"),
     (f"{PLANTILLAS}/etiqueta.yml", '[ "$(git rev-parse HEAD)" = "$commit" ] || fallo', '[ "$(git rev-parse HEAD)" = "$commit" ] || true'),
     (f"{PLANTILLAS}/etiqueta.yml", 'commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")"', 'commit="$COMMIT"'),
@@ -970,6 +982,18 @@ MUTACIONES = (
 )
 
 
+# Lo que revisar_mutaciones agrega a otro YAML (plantillas/web.yml): la variable secreta con la macro o con una expresión, y el
+# grupo en cada forma que Azure acepta (en bloque, en línea dentro de un trabajo de plantilla y con la clave entre comillas).
+AGREGADOS = (
+    "\n      X: $(GHCR_TOKEN_ESCRITURA)\n",
+    "\n      X: $[variables['GHCR_TOKEN_ESCRITURA']]\n",
+    "\nvariables:\n  - group: ghcr-escritura\n",
+    "\njobs:\n  - job: atajo\n    variables: [{group: ghcr-escritura}]\n",
+    "\njobs:\n  - job: atajo\n    variables:\n      - {group: ghcr-escritura}\n",
+    "\njobs:\n  - job: atajo\n    variables:\n      - \"group\": ghcr-escritura\n",
+)
+
+
 def revisar(textos, dockerfiles, otros, carpetas, banco, callar=False, solo=None):
     return revisar_forma(textos, dockerfiles, otros, carpetas) + probar_scripts(textos, banco, callar, solo)
 
@@ -993,8 +1017,7 @@ def revisar_mutaciones(textos, dockerfiles, otros, carpetas, banco):
         if roto == texto or not revisar_imagenes_fijadas(textos, {**dockerfiles, ruta: roto}):
             fallas.append(f"imagenes: la prueba no detecta un FROM sin digest en {ruta}")
     # Otro YAML que nombra la variable secreta (con la macro o con una expresión) o usa su grupo.
-    for agregado in ("\n      X: $(GHCR_TOKEN_ESCRITURA)\n", "\n      X: $[variables['GHCR_TOKEN_ESCRITURA']]\n",
-                     "\nvariables:\n  - group: ghcr-escritura\n"):
+    for agregado in AGREGADOS:
         if not revisar_secretos(textos, {**otros, "plantillas/web.yml": otros.get("plantillas/web.yml", "") + agregado}):
             fallas.append(f"imagenes: la prueba no detecta en otro YAML: {agregado.strip()!r}")
     # Un Dockerfile que compila Go sin copiar una carpeta con go.mod, o que compila un módulo que la regla del despliegue no analiza.
@@ -1006,8 +1029,9 @@ def revisar_mutaciones(textos, dockerfiles, otros, carpetas, banco):
     return fallas
 
 
-# Lo que revisar_mutaciones rompe aparte de MUTACIONES: un FROM sin digest por Dockerfile, tres YAML ajenos y dos web/Dockerfile.
-OTRAS_MUTACIONES = 3 + 2
+# Lo que revisar_mutaciones rompe aparte de MUTACIONES: un FROM sin digest por Dockerfile, un YAML ajeno por AGREGADOS y dos
+# web/Dockerfile.
+OTRAS_MUTACIONES = len(AGREGADOS) + 2
 
 
 def principal():

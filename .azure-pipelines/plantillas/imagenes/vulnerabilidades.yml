@@ -35,7 +35,7 @@ jobs:
             echo "##vso[task.logissue type=error]vulnerabilidades: $1"
             exit 1
           }
-          [ -n "$MODULOS" ] || fallo "no hay módulos de Go que analizar (MODULOS)"
+          [[ "$MODULOS" =~ [^[:space:]] ]] || fallo "no hay módulos de Go que analizar (MODULOS)"
           govulncheck="$(go -C "$FUENTE/api" tool -n govulncheck)"
           for modulo in $MODULOS; do
             [ -f "$FUENTE/$modulo/go.mod" ] || fallo "$modulo no es un módulo de Go (falta $modulo/go.mod)"

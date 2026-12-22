@@ -35,12 +35,13 @@
 # - credencial: el token clásico con solo `write:packages` (D-200 (9)(a)), en la variable secreta GHCR_TOKEN_ESCRITURA del grupo
 #   de variables `ghcr-escritura` de la Library de Azure DevOps, y el usuario de GitHub en GHCR_USUARIO del mismo grupo. Solo la
 #   etapa `publicar` usa el grupo (`variables: - group:` en la etapa, no en el pipeline): los controles del grupo (Approvals and
-#   checks: control de rama sobre refs/tags/v*) se evalúan antes de esa etapa y ninguna otra recibe el token. Lo que entra por el
-#   bloque `variables` del YAML no se cambia al encolar una corrida (el pipeline no define GHCR_* en su interfaz). El token entra
-#   solo al paso que sube, por `env`, y llega a `docker login --password-stdin` por la entrada estándar: nunca va en la línea de
-#   órdenes ni en el registro. La sesión de docker se guarda en una carpeta de $(Agent.TempDirectory) (DOCKER_CONFIG), no en la
-#   del usuario del agente; se cierra al terminar el paso y otra vez al final del trabajo, y el agente borra esa carpeta al
-#   terminar el trabajo.
+#   checks: Branch control sobre refs/tags/v* y un Approval del dueño) se evalúan antes de esa etapa y ninguna otra recibe el
+#   token. Si Branch control rechaza refs/tags/v* (no acepta etiquetas), el dueño lo quita y deja el Approval: el grupo sigue
+#   restringido por los permisos de pipeline (solo este pipeline lo usa). Lo que entra por el bloque `variables` del YAML no se
+#   cambia al encolar una corrida (el pipeline no define GHCR_* en su interfaz). El token entra solo al paso que sube, por `env`,
+#   y llega a `docker login --password-stdin` por la entrada estándar: nunca va en la línea de órdenes ni en el registro. La
+#   sesión de docker se guarda en una carpeta de $(Agent.TempDirectory) (DOCKER_CONFIG), no en la del usuario del agente; se cierra
+#   al terminar el paso y otra vez al final del trabajo, y el agente borra esa carpeta al terminar el trabajo.
 #   En el agente no puede haber un ayudante de credenciales de docker (docker-credential-pass ni docker-credential-secretservice en
 #   el PATH): con un DOCKER_CONFIG sin `credsStore`, docker usaría ese almacén y el token saldría de la carpeta temporal;
 # - artefacto `imagenes`: imagenes.tfvars (imagen_api e imagen_web, solo por digest, con la forma que valida infra/azure),
@@ -54,9 +55,10 @@
 # corrida falla sin publicar el artefacto: no hay nada que desplegar hasta que una corrida suba las dos y deje sus digests.
 #
 # Lo que hace el dueño antes de la primera etiqueta: crear este pipeline en Azure DevOps sobre este archivo; el grupo de variables
-# `ghcr-escritura` (GHCR_TOKEN_ESCRITURA secreta y GHCR_USUARIO) con permiso solo para este pipeline y con un control de rama sobre
-# refs/tags/v*; apagar en el pipeline los PR de forks y los secretos para forks; permitir el pool `alcanzamos-local` en la primera
-# corrida; y el ruleset de etiquetas en GitHub. La fecha de vencimiento del token se anota como la del token de D-167.
+# `ghcr-escritura` (GHCR_TOKEN_ESCRITURA secreta y GHCR_USUARIO) con permiso solo para este pipeline, con Branch control sobre
+# refs/tags/v* y con un Approval suyo (si Branch control rechaza refs/tags/v*, lo quita y deja el Approval); apagar en el pipeline
+# los PR de forks y los secretos para forks; permitir el pool `alcanzamos-local` en la primera corrida; y el ruleset de etiquetas
+# en GitHub. La fecha de vencimiento del token se anota como la del token de D-167.
 trigger:
   branches:
     exclude:
