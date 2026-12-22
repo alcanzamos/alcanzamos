@@ -29,7 +29,7 @@ import { comprobarOcupado } from '../ayudas/ocupado';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const MONTO = 'Monto para noviembre en pesos';
 const NULO = 'Puedes repartir lo que llegue o dejar el presupuesto en cero.';
 const BAJO = 'Lo asignado supera por $10.000 lo que registraste. Se actualiza cuando registres más ingresos.';
@@ -37,8 +37,8 @@ const EN_CERO = 'Listo, tu presupuesto de noviembre queda en cero. Cuando llegue
 
 async function abrirPresupuesto() {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
   await screen.findByRole('header', { name: 'Tu presupuesto este mes' });
 }
 
@@ -78,11 +78,11 @@ describe('PN-06 y PN-07 · Presupuesto, Android (E14-PPA 4.1 y 4.2, US-77)', () 
     it('«Presupuesto» va justo después de «Movimientos» y abre PN-06 con la barra «Presupuesto de noviembre»', async () => {
       const pedidos = apiDelPresupuesto(respuestaJson);
       await render(<Navegacion />);
-      await screen.findByText(PN71);
-      const botones = screen.getAllByRole('button');
-      const posicion = (nombre: string) => botones.indexOf(screen.getByRole('button', { name: nombre }));
+      await screen.findByText(INICIO);
+      const destinos = screen.getAllByRole('tab');
+      const posicion = (nombre: string) => destinos.indexOf(screen.getByRole('tab', { name: nombre }));
       expect(posicion('Presupuesto')).toBe(posicion('Movimientos') + 1);
-      await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+      await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
       await screen.findByRole('header', { name: 'Tu presupuesto este mes' });
       expect(JSON.stringify(screen.toJSON())).toContain('"title":"Presupuesto de noviembre"');
       expect(pedidos.filter((p) => p.ruta === '/api/v1/presupuestos')).toEqual([{ metodo: 'GET', ruta: '/api/v1/presupuestos', cuerpo: undefined }]);
@@ -92,7 +92,7 @@ describe('PN-06 y PN-07 · Presupuesto, Android (E14-PPA 4.1 y 4.2, US-77)', () 
       apiDelPresupuesto(respuestaJson);
       await abrirPresupuesto();
       expect(await atras()).toBe(true);
-      await screen.findByText(PN71);
+      await screen.findByText(INICIO);
       expect(await atras()).toBe(false);
     });
 
@@ -289,8 +289,8 @@ describe('PN-06 y PN-07 · Presupuesto, Android (E14-PPA 4.1 y 4.2, US-77)', () 
         presupuesto: () => (++veces === 1 ? respuestaJson(500, { error: 'error_interno' }) : laura),
       });
       await render(<Navegacion />);
-      await screen.findByText(PN71);
-      await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+      await screen.findByText(INICIO);
+      await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
       expect(await screen.findByText('No pudimos cargar tu presupuesto.')).toBeOnTheScreen();
       expect(screen.getByText('Tus datos están a salvo. Intenta de nuevo.')).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
@@ -301,8 +301,8 @@ describe('PN-06 y PN-07 · Presupuesto, Android (E14-PPA 4.1 y 4.2, US-77)', () 
     it('un 401 lleva a PN-60', async () => {
       apiDelPresupuesto(respuestaJson, { presupuesto: () => respuestaJson(401, { error: 'sin_sesion' }) });
       await render(<Navegacion />);
-      await screen.findByText(PN71);
-      await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+      await screen.findByText(INICIO);
+      await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
       expect(await screen.findByText('Tu sesión se cerró', { exact: false })).toBeOnTheScreen();
     });
   });

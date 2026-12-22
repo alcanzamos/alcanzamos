@@ -350,6 +350,8 @@ export const textos = {
   pagina: {
     // E14-PCP 4.2 bis; E14-PCP 4.3 (PN-60); E14-PCP 4.4 bis; E14-PCP 4.6 (PN-63); E14-PCP 4.10 (PN-67); E14-PCP 4.11 (PN-68); E14-PCP 4.13 (PN-70); E14-PCP 4.16
     logo: "Alcanzamos",
+    // E14-GDA v0.4, 5 y 10 (P-6)
+    perfil: "Perfil",
   },
   acciones: {
     // E14-PCP 4.9 (PN-66); E14-PCP 4.16
@@ -1255,6 +1257,44 @@ export const textos = {
       deTratamientoDeDatos: "Política de tratamiento de datos",
       // E14-PCP 4.3 (PN-60), fila 9 (abre PN-68); E14-PCP 4.14 (PN-71) y 4.16 T2 ter, entrada provisional (bug 260, D-195)
       yConsultas: "Política de tratamiento y consultas",
+    },
+  },
+  inicio: {
+    // E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9
+    destino: "Inicio",
+    pulso: {
+      // E14-PPN 4.1.2.10 (inicio.pulso.titulo); aprobado en 4.1, fila 3
+      titulo: "Tu plata este mes",
+      // E14-PPN 4.1.2.10 (inicio.pulso.faltan); aprobado en 4.1, fila 3
+      faltan: "Te faltan {monto}",
+      // E14-PPN 4.1.2.10 (inicio.pulso.quedan); aprobado por el dueño
+      quedan: "Te quedan {monto}",
+      // E14-PPN 4.1.2.10 (inicio.pulso.detalle_con_presupuesto); aprobado el 2026-12-10 (SC-E21-29); {mes} en minúscula
+      detalle_con_presupuesto: "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
+      // E14-PPN 4.1.2.10 (inicio.pulso.detalle_sin_presupuesto); aprobado el 2026-12-10 (SC-E21-29); sin presupuestos y cuenta de un menor; {mes} en minúscula
+      detalle_sin_presupuesto: "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes.",
+    },
+    gastado: {
+      // E14-PPN 4.1, fila 4, y 4.1.2.1, fila 4
+      titulo: "Lo que has gastado este mes",
+    },
+    chat: {
+      // E14-PPN 4.1.2.10 (inicio.chat.saludo); adaptado, aprobado el 2026-12-10; 4.1.2.7, «Vacío con movimientos»: {nombre} es solo el primer nombre (aprobado el 2026-12-12)
+      saludo: "Hola, {nombre}",
+      desglose: {
+        // E14-PPN 4.1.2.10 (inicio.chat.desglose.sin_gastos); aprobado por el dueño el 2026-12-10
+        sin_gastos: "Este mes todavía no registras gastos.",
+      },
+    },
+    vacio: {
+      // E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado
+      registraElPrimero: "Registra el primero y aquí verás cómo va el mes.",
+    },
+    errorAlCargar: {
+      // E14-PPN 4.1, estado «Error de carga»
+      titulo: "No pudimos cargar el resumen.",
+      // E14-PPN 4.1, estado «Error de carga»
+      mensaje: "Tus datos están a salvo. Intenta de nuevo.",
     },
   },
   montoHablado: {

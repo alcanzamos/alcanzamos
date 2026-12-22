@@ -1,5 +1,7 @@
 import type { Listado, Movimiento } from '../../src/api/movimientos';
+import type { Pulso } from '../../src/api/pulso';
 import type { Pendiente, Pendientes } from '../../src/api/repeticiones';
+import { cuentaDeLaura, pulso as pulsoDeMentira } from './pulsoFalso';
 
 // Movimientos y listas de mentira con la forma del API (api/README.md, «Movimientos»). Los montos van como texto: el
 // cliente los lee así (D-082).
@@ -96,8 +98,9 @@ const catalogo = {
 };
 
 /**
- * PN-71, las categorías, la lista, las fechas pendientes, `PUT`, `DELETE` y `POST`. `lista` y `pendientes` son lo que
- * contestan (una función, si cambian con cada pedido; sin fechas pendientes por defecto); `corregir` y `borrar` son lo
+ * Inicio (la cuenta y el pulso), PN-71, las categorías, la lista, las fechas pendientes, `PUT`, `DELETE` y `POST`.
+ * `lista` y `pendientes` son lo que contestan (una función, si cambian con cada pedido; sin fechas pendientes por
+ * defecto); `pulso` y `cuenta` son lo que contestan el pulso (por defecto el de E14-PPN 4.1.2.2) y la cuenta; `corregir` y `borrar` son lo
  * que contestan el `PUT` y el `DELETE` (por defecto `200` y `204`); `publicar` contesta los `POST` de «Por confirmar»
  * (por defecto `500`). Devuelve los pedidos, en orden, para revisarlos.
  */
@@ -106,6 +109,8 @@ export function apiFalsa(
   opciones: {
     lista?: Listado | (() => Listado);
     pendientes?: Pendientes | (() => Pendientes);
+    pulso?: Pulso | (() => Response);
+    cuenta?: () => Response;
     publicar?: (ruta: string, cuerpo: string) => Response | Promise<Response>;
     corregir?: () => Response | Promise<Response>;
     borrar?: () => Response | Promise<Response>;
@@ -119,6 +124,11 @@ export function apiFalsa(
     const metodo = String(init.method);
     pedidos.push({ metodo, ruta, cuerpo: init.body as string | undefined });
     if (ruta.startsWith('/api/v1/cuenta/seguridad')) return respuestaJson(200, { ingreso_anterior: null });
+    if (ruta === '/api/v1/cuenta') return opciones.cuenta?.() ?? respuestaJson(200, cuentaDeLaura);
+    if (ruta === '/api/v1/pulso') {
+      const actual = opciones.pulso ?? pulsoDeMentira();
+      return typeof actual === 'function' ? actual() : respuestaJson(200, actual);
+    }
     if (ruta === '/api/v1/categorias') return respuestaJson(200, catalogo);
     if (ruta === '/api/v1/repeticiones/pendientes')
       return respuestaJson(200, typeof porConfirmar === 'function' ? porConfirmar() : porConfirmar);

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { BackHandler } from 'react-native';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { instalarFetchFalso, respuestaJson } from '../ayudas/fetchFalso';
+import { respuestasDeInicio } from '../ayudas/pulsoFalso';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 import { buscarCampo, campo, quizasCampo } from '../ayudas/campos';
 
@@ -35,23 +36,27 @@ describe('flujo de entrar, ver la seguridad, cambiar la contraseña y salir', ()
   it('entra, ve su último ingreso (el Atrás sale de la app), cambia la contraseña y sale', async () => {
     const { pedidos } = instalarFetchFalso(
       respuestaJson(200, { estado: 'activa', token: 'tk-laura' }),
+      ...respuestasDeInicio(),
       respuestaJson(200, { ingreso_anterior: '2026-11-02T02:40:00Z' }),
       respuestaJson(200, { estado: 'contrasena_cambiada' }),
-      respuestaJson(200, { ingreso_anterior: '2026-11-02T02:40:00Z' }),
       respuestaJson(204),
     );
     await render(<Navegacion />);
     await entrarConLaura();
+
+    // Inicio es la única pantalla: el Atrás no vuelve al formulario de entrar. Desde el Perfil se abre PN-71.
+    expect(await screen.findByText('Tu plata este mes')).toBeOnTheScreen();
+    await act(async () => {
+      expect(atras()).toBe(false);
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Perfil' }));
 
     // PN-71: el ingreso anterior, con el token en el Keystore y nunca en el texto.
     expect(await screen.findByText('Tu último ingreso')).toBeOnTheScreen();
     expect(screen.getByText(/Tu ingreso anterior fue el/)).toHaveTextContent(`Tu ingreso anterior fue ${FECHA}`);
     expect(almacen.guardado.get('sesion')).toBe('tk-laura');
     expect((pedidos[1]?.init.headers as Record<string, string>).Authorization).toBe('Bearer tk-laura');
-    // Es la única pantalla: el Atrás no vuelve al formulario de entrar.
-    await act(async () => {
-      expect(atras()).toBe(false);
-    });
+    expect(pedidos[4]?.url).toBe('http://api.prueba:18090/api/v1/cuenta/seguridad');
 
     // PN-73 y de vuelta.
     await fireEvent.press(screen.getByRole('button', { name: 'Cambiar mi contraseña' }));
@@ -65,8 +70,33 @@ describe('flujo de entrar, ver la seguridad, cambiar la contraseña y salir', ()
     // Cerrar sesión: DELETE, token borrado y de vuelta a PN-60 como única pantalla.
     await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(await screen.findByRole('header', { name: 'Inicia sesión' })).toBeOnTheScreen();
-    expect(pedidos[4]?.init.method).toBe('DELETE');
+    expect(pedidos[6]?.init.method).toBe('DELETE');
     expect(almacen.guardado.has('sesion')).toBe(false);
+    await act(async () => {
+      expect(atras()).toBe(false);
+    });
+  });
+
+  it('después de cambiar la contraseña la pila es Inicio → PN-71: el Atrás vuelve a Inicio y de ahí sale de la app', async () => {
+    instalarFetchFalso(
+      respuestaJson(200, { estado: 'activa', token: 'tk-laura' }),
+      ...respuestasDeInicio(),
+      respuestaJson(200, { ingreso_anterior: '2026-11-02T02:40:00Z' }),
+      respuestaJson(200, { estado: 'contrasena_cambiada' }),
+      ...respuestasDeInicio(), // al volver, Inicio pide el pulso otra vez
+    );
+    await render(<Navegacion />);
+    await entrarConLaura();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Perfil' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cambiar mi contraseña' }));
+    await fireEvent.changeText(await buscarCampo('Tu contraseña de ahora'), 'lluvia café tren azul');
+    await fireEvent.changeText(campo('Tu contraseña nueva'), 'otra frase de cuatro palabras');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar la contraseña' }));
+    expect(await screen.findByText('Listo, cambiamos tu contraseña.')).toBeOnTheScreen();
+    await act(async () => {
+      expect(atras()).toBe(true);
+    });
+    expect(await screen.findByText('Tu plata este mes')).toBeOnTheScreen();
     await act(async () => {
       expect(atras()).toBe(false);
     });
@@ -75,10 +105,12 @@ describe('flujo de entrar, ver la seguridad, cambiar la contraseña y salir', ()
   it('desde PN-73 el Atrás vuelve a PN-71', async () => {
     instalarFetchFalso(
       respuestaJson(200, { estado: 'activa', token: 'tk-laura' }),
+      ...respuestasDeInicio(),
       respuestaJson(200, { ingreso_anterior: '2026-11-02T02:40:00Z' }),
     );
     await render(<Navegacion />);
     await entrarConLaura();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Perfil' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Cambiar mi contraseña' }));
     await buscarCampo('Tu contraseña de ahora');
     await act(async () => {
@@ -100,11 +132,13 @@ describe('flujo de entrar, ver la seguridad, cambiar la contraseña y salir', ()
   it('una sesión que se vence mientras se usa lleva a PN-60 con «Tu sesión se cerró»', async () => {
     instalarFetchFalso(
       respuestaJson(200, { estado: 'activa', token: 'tk-laura' }),
+      ...respuestasDeInicio(),
       respuestaJson(200, { ingreso_anterior: '2026-11-02T02:40:00Z' }),
       respuestaJson(401, { error: 'sin_sesion' }),
     );
     await render(<Navegacion />);
     await entrarConLaura();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Perfil' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Cambiar mi contraseña' }));
     await fireEvent.changeText(await buscarCampo('Tu contraseña de ahora'), 'x');
     await fireEvent.changeText(campo('Tu contraseña nueva'), 'y');

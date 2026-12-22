@@ -323,11 +323,11 @@ describe('PN-64 · Autorización de datos (E14-PCP 4.7)', () => {
       expect(screen.getByText(ERROR_TRANSMISION)).toBeOnTheScreen();
     });
 
-    it('con las dos casillas manda las tres necesarias y la versión del catálogo, sin accesorias; sigue a PN-71 sin volver a entrar', async () => {
+    it('con las dos casillas manda las tres necesarias y la versión del catálogo, sin accesorias; sigue a Inicio sin volver a entrar', async () => {
       const { pedidos, navegacion } = await mostrar(respuestaJson(200, { estado: 'autorizada' }));
       await marcarLasNecesarias();
       await fireEvent.press(boton('Autorizar y continuar'));
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
       expect(pedidos).toHaveLength(2);
       expect(pedidos[1]?.url).toBe('http://api.prueba:18090/api/v1/autorizaciones');
       expect(pedidos[1]?.init.method).toBe('POST');
@@ -475,10 +475,10 @@ describe('PN-64 · Autorización de datos (E14-PCP 4.7)', () => {
       expect(almacen.guardado.get('sesion')).toBe('tk-limitada');
     });
 
-    it('403 ya_autorizada (otro teléfono ya autorizó): no hay nada que borrar y sigue a PN-71', async () => {
+    it('403 ya_autorizada (otro teléfono ya autorizó): no hay nada que borrar y sigue a Inicio', async () => {
       const { navegacion } = await mostrar(respuestaJson(403, { error: 'ya_autorizada' }));
       await fireEvent.press(boton('No autorizo'));
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
       expect(almacen.guardado.get('sesion')).toBe('tk-limitada');
     });
 
@@ -603,11 +603,11 @@ describe('PN-64 · Autorización de datos (E14-PCP 4.7)', () => {
       expect(navegacion.dispatch).not.toHaveBeenCalled();
     });
 
-    it('al aceptar manda solo transmision_a_encargados con la versión del catálogo y llega a Inicio (PN-71)', async () => {
+    it('al aceptar manda solo transmision_a_encargados con la versión del catálogo y llega a Inicio', async () => {
       const { pedidos, navegacion } = await mostrarLimitada(respuestaJson(200, { estado: 'autorizada' }));
       await fireEvent.press(screen.getByLabelText(TRANSMISION));
       await fireEvent.press(boton('Autorizar y continuar'));
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
       expect(pedidos.map((p) => `${p.init.method} ${p.url}`)).toEqual([
         'GET http://api.prueba:18090/api/v1/autorizaciones',
         'POST http://api.prueba:18090/api/v1/autorizaciones',
@@ -690,11 +690,11 @@ describe('PN-64 · Autorización de datos (E14-PCP 4.7)', () => {
       expect(navegacion.dispatch).not.toHaveBeenCalled();
     });
 
-    it('al aceptar manda las tres necesarias, ninguna opcional, con la versión 1.2, y llega a Inicio (PN-71)', async () => {
+    it('al aceptar manda las tres necesarias, ninguna opcional, con la versión 1.2, y llega a Inicio', async () => {
       const { pedidos, navegacion } = await mostrarConLaVersionNueva(respuestaJson(200, { estado: 'autorizada' }));
       await marcarLasNecesarias();
       await fireEvent.press(boton('Autorizar y continuar'));
-      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('SeguridadDeLaCuenta')));
+      await waitFor(() => expect(navegacion.dispatch).toHaveBeenCalledWith(reinicio('ResumenDelMes')));
       expect(pedidos.map((p) => `${p.init.method} ${p.url}`)).toEqual([
         'GET http://api.prueba:18090/api/v1/autorizaciones',
         'POST http://api.prueba:18090/api/v1/autorizaciones',
