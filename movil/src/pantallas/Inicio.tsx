@@ -7,10 +7,11 @@ import { leerPulso, type Pulso } from '../api/pulso';
 import { listarPendientes, type Pendientes } from '../api/repeticiones';
 import { Aviso } from '../componentes/Aviso';
 import { Boton, BotonDeTexto } from '../componentes/Boton';
+import { Conversacion, CuadroDelChat, mandarAlChat } from '../componentes/Conversacion';
 import { GastoPorCategoria } from '../componentes/GastoPorCategoria';
 import { IconoPerfil } from '../componentes/Iconos';
 import { NavegacionInferior } from '../componentes/NavegacionInferior';
-import { Pantalla } from '../componentes/Pantalla';
+import { Pantalla, type ControlDePantalla } from '../componentes/Pantalla';
 import { Tarjeta } from '../componentes/Tarjeta';
 import { TarjetaDelPulso } from '../componentes/TarjetaDelPulso';
 import { Texto } from '../componentes/Texto';
@@ -36,8 +37,9 @@ const errorAlCargar: DatosDeAviso = {
 
 // Inicio, el «Resumen del mes» (E14-PPN 4.1 y 4.1.2) y la primera pantalla de quien entra con sesión y autorización. El
 // título es el mes de hoy en Colombia; de arriba abajo, el pulso «Tu plata este mes», «Por confirmar» si hay fechas que ya
-// llegaron, «Lo que has gastado este mes» y el saludo con el primer nombre de la cuenta (la primera palabra del nombre
-// guardado). Sin movimientos, el estado vacío en lugar del pulso y la barra. Qué cuenta el pulso y cómo se parte la barra
+// llegaron, «Lo que has gastado este mes» (con «Ver detalle», que pregunta al chat), el saludo con el primer nombre de la
+// cuenta (la primera palabra del nombre guardado) y la conversación, que se desplazan juntos; el cuadro de texto queda fijo
+// abajo, sobre la navegación. Sin movimientos, el estado vacío en lugar del pulso y la barra. Qué cuenta el pulso y cómo se parte la barra
 // lo decide el API (E17-ECO 4.7): aquí solo se muestra. Sin «Registrar» fijo en 360 px (4.1.2.9); la navegación inferior
 // lleva a Movimientos y Presupuesto y el ícono de arriba a la derecha abre PN-71 (E14-GDA 5), que es el Perfil hasta que
 // haya PN-66. Esta pantalla hace de sonda de la sesión: un 401 lleva a PN-60 y una cuenta sin autorización, a PN-63 o PN-64
@@ -46,6 +48,7 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
   const [estado, setEstado] = useState<Estado>({ fase: 'cargando' });
   const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
   const [nombre, setNombre] = useState<string | null>(null);
+  const pantalla = useRef<ControlDePantalla>(null);
 
   // Cada pedido lleva su número: solo el último pinta.
   const ultimo = useRef(0);
@@ -86,7 +89,7 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
   const periodo = listo?.pulso.periodo ?? hoyEnColombia().slice(0, 7);
   return (
     <View style={estilos.pantalla}>
-      <Pantalla estado={aviso}>
+      <Pantalla estado={aviso} ref={pantalla}>
         <View style={estilos.encabezado}>
           <Text accessibilityRole="header" style={estilos.titulo}>
             {mesEnPalabras(periodo) ?? ''}
@@ -128,17 +131,24 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
             refrescar={cargar}
           />
         )}
-        {listo?.pulso.con_movimientos && <GastoPorCategoria categorias={listo.pulso.categorias} />}
+        {listo?.pulso.con_movimientos && (
+          <GastoPorCategoria
+            categorias={listo.pulso.categorias}
+            alVerDetalle={() => mandarAlChat(navigation, textos.inicio.chat.sugerencia.gasto)}
+          />
+        )}
         {listo && !listo.pulso.con_movimientos && (
           <Tarjeta titulo={textos.movimientos.vacio.sinMovimientos}>
             <Texto>{textos.inicio.vacio.registraElPrimero}</Texto>
           </Tarjeta>
         )}
-        {nombre && <Text style={estilos.saludo}>{formatear(textos.inicio.chat.saludo, { nombre })}</Text>}
         <BotonDeTexto alTocar={() => navigation.navigate('InformacionDePrivacidad', { desdeElMenu: true })}>
           {textos.privacidad.titulo}
         </BotonDeTexto>
+        {nombre && <Text style={estilos.saludo}>{formatear(textos.inicio.chat.saludo, { nombre })}</Text>}
+        <Conversacion navegacion={navigation} pantalla={pantalla} />
       </Pantalla>
+      <CuadroDelChat navegacion={navigation} />
       <NavegacionInferior activo="inicio" navigation={navigation} />
     </View>
   );

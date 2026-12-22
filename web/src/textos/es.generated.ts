@@ -1335,6 +1335,12 @@ export const textos = {
         // E14-PPN 4.1.2.10 (inicio.chat.sugerencia.registrar); del dueño, 2026-12-10: solo llena el cuadro, no arma el borrador
         registrar: "almuerzo 22 mil hoy",
       },
+      error: {
+        // E14-PPN 4.1.2.10 (inicio.chat.error.texto: «texto» es palabra reservada de es.json); literal, aprobado el 2026-12-10
+        mensaje: "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+        // E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10
+        reintentar: "Intentar de nuevo",
+      },
       confirmacion: {
         // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.guardar); literal, aprobado el 2026-12-10
         guardar: "Guardar",
@@ -1345,12 +1351,6 @@ export const textos = {
       },
       // E14-PPN 4.1.2.10 (inicio.chat.ver_movimientos); literal, aprobado el 2026-12-10; 4.1.2.4, fila confirmacion: el borrador guardado lo conserva
       ver_movimientos: "Ver en Movimientos",
-      error: {
-        // E14-PPN 4.1.2.10 (inicio.chat.error.texto: «texto» es palabra reservada de es.json); literal, aprobado el 2026-12-10
-        mensaje: "No pudimos responder ahora. Lo que escribiste sigue ahí.",
-        // E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10
-        reintentar: "Intentar de nuevo",
-      },
       burbuja: {
         // E14-PPN 4.1.2.10 (inicio.chat.burbuja.abrir); aprobado el 2026-12-10
         abrir: "Abrir la conversación",
