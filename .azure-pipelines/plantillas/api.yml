@@ -81,13 +81,16 @@ jobs:
           fi
         displayName: Quitar el PostgreSQL que haya dejado una corrida cortada (por nombre)
 
+      # Listo es cuando acepta conexiones por TCP, como `migrar` y las pruebas. La imagen arranca primero un servidor temporal
+      # solo con el socket Unix (crea la base y el usuario), lo apaga y arranca el definitivo: un pg_isready sin --host da por
+      # bueno el temporal y `migrar` choca con el reinicio («connection reset by peer»). Lo prueba pruebas/filtros_regresion.py.
       - script: |
           set -eu
           docker run --detach --name pg-cobertura \
             --env POSTGRES_DB=alcanzamos --env POSTGRES_USER=alcanzamos --env POSTGRES_PASSWORD=solo-local \
             --publish 127.0.0.1:55432:5432 "$(POSTGRES_IMAGEN)"
           for i in $(seq 1 30); do
-            docker exec pg-cobertura pg_isready --username alcanzamos --dbname alcanzamos && exit 0
+            docker exec pg-cobertura pg_isready --host 127.0.0.1 --username alcanzamos --dbname alcanzamos && exit 0
             sleep 2
           done
           docker logs pg-cobertura
