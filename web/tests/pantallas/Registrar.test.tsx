@@ -348,6 +348,7 @@ describe("PN-01 · Formulario de registro (E14-PPN 3.1, D-164)", () => {
             fecha: "2026-10-26",
             categoria_id: 16,
             medio: "efectivo",
+            clave_idempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/),
           },
         },
       ]);
