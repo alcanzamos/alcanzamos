@@ -1,16 +1,22 @@
-# Pasos de la barrera de vulnerabilidades de api/ con la regla de los 7 días (D-201).
+# Pasos de la barrera de vulnerabilidades de los módulos de Go, api/ y web/servidor/, con la regla de los 7 días (D-201).
 # Los usan plantillas/api.yml (el pipeline api y la etapa api del control único) y revision-diaria.yml (la revisión
 # diaria sobre main): la barrera vive una sola vez, así que el PR y la revisión diaria dicen lo mismo. Necesitan Go
 # instalado antes (plantillas/pasos/go.yml) y el repositorio en la carpeta de trabajo por defecto (la raíz).
+# web/servidor es un módulo de Go aparte que web/Dockerfile compila en la imagen de ca-web: una vulnerabilidad de la
+# biblioteca estándar que su código alcanza llega a esa imagen (con Go 1.27.4, GO-2026-7038 y GO-2026-7052). Cada módulo
+# escribe su propio informe y cada informe pasa por la misma revisión. pruebas/filtros.py exige los dos pasos para cada
+# go.mod del repositorio, en el PR y en la revisión diaria.
 #
 # govulncheck está fijado como `tool` en api/go.mod (v1.9.0, con sus sumas en go.sum): no se instala nada aparte y no
-# entra en el binario. Por cada vulnerabilidad que el código alcanza (las que harían salir a govulncheck con código 3),
+# entra en el binario. web/servidor usa ese mismo govulncheck (`go -C ../../api tool -n govulncheck` da la ruta del
+# binario), sin sumarlo a su go.mod. Por cada vulnerabilidad que el código alcanza (las que harían salir a govulncheck con código 3),
 # pruebas/vulnerabilidades.py avisa si su arreglo tiene menos de 7 días (para Go, desde el final del día de publicación,
 # 00:00 UTC del día siguiente) y falla si tiene 7 o más, si no hay arreglo, si es solo una pseudo-versión o si no
 # obtiene la fecha.
 # Con -format json govulncheck sale con 0 aunque encuentre vulnerabilidades: el script es la única barrera, y se prueba
-# a sí mismo antes. Si govulncheck no termina (sin red, un paquete que no compila) sale con otro código y el paso falla.
-# Una vulnerabilidad solo de módulo (de un módulo que api requiere pero no llama) no cuenta. Así se informaba
+# a sí mismo antes. Si govulncheck no termina (sin red, un paquete que no compila) sale con otro código y el paso falla;
+# si deja el informe vacío o roto, `revisar` falla (vulnerabilidades.py lo prueba en `probar`).
+# Una vulnerabilidad solo de módulo (de un módulo que el código requiere pero no llama) no cuenta. Así se informaba
 # GO-2026-5932 (x/crypto/openpgp) hasta el 2026-12-22, cuando x/crypto v0.60.0 dejó de tenerla.
 # El aviso solo vale para fusionar: el despliegue (US-79) falla con cualquier vulnerabilidad alcanzada con arreglo.
 parameters:
@@ -34,11 +40,23 @@ steps:
       set -eu
       go tool govulncheck -format json ./... > "$(Agent.TempDirectory)/govulncheck.json"
     workingDirectory: api
-    displayName: Análisis de vulnerabilidades en JSON (govulncheck)
+    displayName: api, análisis de vulnerabilidades en JSON (govulncheck)
+
+  # El mismo govulncheck, en web/servidor/: `go -C ../../api tool -n govulncheck` compila el de api/go.mod y da su ruta.
+  # set -eu: si esa orden falla, el paso falla antes de analizar.
+  - script: |
+      set -eu
+      govulncheck="$(go -C ../../api tool -n govulncheck)"
+      "$govulncheck" -format json ./... > "$(Agent.TempDirectory)/govulncheck-web-servidor.json"
+    workingDirectory: web/servidor
+    displayName: web/servidor, análisis de vulnerabilidades en JSON (govulncheck)
 
   - ${{ if eq(parameters.avisoEnElResultado, false) }}:
       - script: python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck.json"
-        displayName: Vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)
+        displayName: api, vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)
+
+      - script: python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck-web-servidor.json"
+        displayName: web/servidor, vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)
 
   # El mismo comando; tee deja pasar al agente los avisos y errores del script, y pipefail conserva su código de salida.
   # Solo el script imprime líneas que empiezan con «##vso[»: el texto de afuera lo escapa (no deja «##» en lo impreso).
@@ -48,6 +66,15 @@ steps:
           salida="$(Agent.TempDirectory)/vulnerabilidades.txt"
           python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck.json" | tee "$salida"
           if grep -q '^##vso\[task\.logissue type=warning' "$salida"; then
-            echo "##vso[task.complete result=SucceededWithIssues;]Hay avisos que solo advierten: ver el registro de este paso"
+            echo "##vso[task.complete result=SucceededWithIssues;]Hay avisos de api que solo advierten: ver el registro de este paso"
           fi
-        displayName: Vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)
+        displayName: api, vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)
+
+      - script: |
+          set -eu -o pipefail
+          salida="$(Agent.TempDirectory)/vulnerabilidades-web-servidor.txt"
+          python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck-web-servidor.json" | tee "$salida"
+          if grep -q '^##vso\[task\.logissue type=warning' "$salida"; then
+            echo "##vso[task.complete result=SucceededWithIssues;]Hay avisos de web/servidor que solo advierten: ver el registro de este paso"
+          fi
+        displayName: web/servidor, vulnerabilidades alcanzadas con la regla de los 7 días (aviso si el arreglo es más nuevo, falla si no)

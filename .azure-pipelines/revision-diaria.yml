@@ -1,5 +1,6 @@
 # Revisión diaria de vulnerabilidades sobre main (D-201).
-# Cada mañana corre govulncheck en api/ y `npm audit` de producción en web/ y movil/, con las mismas versiones fijadas
+# Cada mañana corre govulncheck en los dos módulos de Go, api/ y web/servidor/ (el servidor de la imagen de ca-web), y
+# `npm audit` de producción en web/ y movil/, con las mismas versiones fijadas
 # (plantillas/pasos/) y los mismos comandos que los PR. Una vulnerabilidad se publica aunque el código no cambie: el PR
 # solo la ve si alguien abre uno; esta corrida la ve al día siguiente.
 # También corre gitleaks sobre TODO el historial de TODAS las ramas remotas (`refs/remotes/origin/*`): el PR revisa solo sus commits
@@ -9,7 +10,7 @@
 #
 # Resultado de la corrida, que es lo que dispara el correo (README, «Revisión diaria»):
 # - Failed: una revisión falla (lo mismo que haría fallar un PR: cualquier vulnerabilidad alta o crítica de npm, o una
-#   que el código de api/ alcanza con un arreglo de 7 días o más, sin arreglo o sin fecha), gitleaks encuentra un secreto
+#   que el código de api/ o de web/servidor/ alcanza con un arreglo de 7 días o más, sin arreglo o sin fecha), gitleaks encuentra un secreto
 #   en el historial de una rama de origin (o no puede revisarlo: clon superficial, sin ramas remotas, historial vacío, 0 commits revisados), o un paso de
 #   instalación falla.
 # - Partially succeeded: una revisión solo advierte. Un paso que imprime `##vso[task.logissue type=warning]…` y sale con 0
@@ -73,7 +74,7 @@ variables:
 
 jobs:
   - job: api
-    displayName: govulncheck (api/)
+    displayName: govulncheck (api/ y web/servidor/)
     timeoutInMinutes: 10
     # Espacio de trabajo limpio al empezar cada trabajo: `workspace: clean: all` («all: Delete the entire Pipeline.Workspace
     # directory before running a new job», «The workspace clean options are applicable only for self-hosted agents»,
@@ -89,8 +90,8 @@ jobs:
       # El mismo Go que el PR (plantillas/pasos/go.yml): govulncheck revisa la biblioteca estándar de esa versión.
       - template: plantillas/pasos/go.yml
 
-      # La misma barrera que el PR (plantillas/api.yml): el script se prueba a sí mismo, govulncheck escribe su JSON y el
-      # script aplica la regla de los 7 días (D-201). Con -format json govulncheck sale siempre con 0: el script es la
+      # La misma barrera que el PR (plantillas/api.yml): el script se prueba a sí mismo, govulncheck escribe un JSON por
+      # módulo (api/ y web/servidor/) y el script aplica la regla de los 7 días (D-201) a cada uno. Con -format json govulncheck sale siempre con 0: el script es la
       # única barrera. Con avisoEnElResultado, un arreglo de menos de 7 días (sale con 0 y avisa) deja la corrida en
       # Partially succeeded; todo lo demás sale con un código distinto de 0 y la deja en Failed.
       - template: plantillas/pasos/vulnerabilidades.yml

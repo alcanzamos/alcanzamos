@@ -2,8 +2,8 @@
 a partir de lo que halló un verificador independiente.
 
 Cada módulo de Go aparte (hoy web/servidor) debe correr de verdad, en su carpeta, `gofmt -l` con una prueba que falla,
-`go vet ./...`, `golangci-lint run` y `go test -race ./...`, y el filtro de la etapa api debe cubrir todo su código, no
-solo su go.mod. Los casos parten de una plantilla pequeña y cambian solo lo ejecutable (el comando, el `condition`, el
+`go vet ./...`, `golangci-lint run`, `go test -race ./...` y `govulncheck -format json ./...` hacia un informe propio que
+después lee `vulnerabilidades.py revisar`, y el filtro de la etapa api debe cubrir todo su código, no solo su go.mod. Los casos parten de una plantilla pequeña y cambian solo lo ejecutable (el comando, el `condition`, el
 `workingDirectory`) sin tocar los nombres ni los comentarios: así se prueba que la revisión lee lo que el agente
 ejecuta y no el texto suelto. Sin red ni dependencias. `pruebas/filtros.py` corre estas pruebas; también solas:
 
@@ -22,7 +22,8 @@ spec.loader.exec_module(filtros)
 MODULOS = ["api", "web/servidor"]
 FILTROS = ["web/*"]
 
-# Misma forma que plantillas/api.yml: los pasos de api y los cuatro de web/servidor.
+# Misma forma que plantillas/api.yml con plantillas/pasos/vulnerabilidades.yml incluida: los pasos de api, los cuatro de
+# web/servidor y su barrera de vulnerabilidades (govulncheck en su carpeta y la revisión de su informe).
 PLANTILLA = """jobs:
   - job: api
     steps:
@@ -53,6 +54,16 @@ PLANTILLA = """jobs:
       - script: go test -race ./...
         workingDirectory: web/servidor
         displayName: web/servidor, pruebas
+
+      - script: |
+          set -eu
+          govulncheck="$(go -C ../../api tool -n govulncheck)"
+          "$govulncheck" -format json ./... > "$(Agent.TempDirectory)/govulncheck-web-servidor.json"
+        workingDirectory: web/servidor
+        displayName: web/servidor, govulncheck
+
+      - script: python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck-web-servidor.json"
+        displayName: web/servidor, vulnerabilidades
 """
 
 FORMATO = '      - script: test -z "$(gofmt -l .)"\n        workingDirectory: web/servidor\n'
@@ -60,6 +71,18 @@ VET = "      - script: go vet ./...\n        workingDirectory: web/servidor\n"
 LINT = '          "$golangci_lint" run\n'
 CARRERAS = "      - script: go test -race ./...\n        workingDirectory: web/servidor\n"
 PRUEBAS = "workingDirectory: web/servidor\n        displayName: web/servidor, pruebas"
+DESCUBRE = '          golangci_lint="$(go -C ../../api tool -n golangci-lint)"\n'
+INFORME = '"$(Agent.TempDirectory)/govulncheck-web-servidor.json"'
+ANALISIS = '          "$govulncheck" -format json ./... > ' + INFORME + "\n"
+DESCUBRE_VULN = '          govulncheck="$(go -C ../../api tool -n govulncheck)"\n'
+PASO_ANALISIS = "      - script: |\n          set -eu\n" + DESCUBRE_VULN + ANALISIS + "        workingDirectory: web/servidor\n"
+REVISION = "      - script: python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar " + INFORME + "\n"
+# La forma de la revisión diaria (avisoEnElResultado: true): tee deja pasar los avisos y pipefail conserva el código.
+REVISION_CON_TEE = ("      - script: |\n          set -eu -o pipefail\n          salida=\"$(Agent.TempDirectory)/vulnerabilidades-web-servidor.txt\"\n"
+                    "          python3 -I -B .azure-pipelines/pruebas/vulnerabilidades.py revisar " + INFORME + ' | tee "$salida"\n'
+                    "          if grep -q '^##vso\\[task\\.logissue type=warning' \"$salida\"; then\n"
+                    '            echo "##vso[task.complete result=SucceededWithIssues;]Hay avisos de web/servidor"\n'
+                    "          fi\n")
 
 
 def cambiar(texto, viejo, nuevo):
@@ -131,12 +154,12 @@ class ModulosGo(unittest.TestCase):
 
     def test_el_comando_no_es_la_ultima_orden_o_sale_antes(self):
         self.rechaza(cambiar(PLANTILLA, LINT, LINT + "          true\n"), menciona="golangci-lint")
-        self.rechaza(cambiar(PLANTILLA, '          set -eu\n', '          set -eu\n          exit 0\n'), menciona="golangci-lint")
+        self.rechaza(cambiar(PLANTILLA, DESCUBRE, "          exit 0\n" + DESCUBRE), menciona="golangci-lint")
 
     def test_salida_exitosa_antes_del_lint(self):
         for orden in ("true && exit 0", "command exit 0"):
             with self.subTest(orden=orden):
-                self.rechaza(cambiar(PLANTILLA, "          set -eu\n", "          set -eu\n          " + orden + "\n"), menciona="golangci-lint")
+                self.rechaza(cambiar(PLANTILLA, DESCUBRE, "          " + orden + "\n" + DESCUBRE), menciona="golangci-lint")
 
     def test_variable_del_lint_sobrescrita(self):
         self.rechaza(cambiar(PLANTILLA, LINT, "          golangci_lint=true\n" + LINT), menciona="golangci-lint")
@@ -146,6 +169,52 @@ class ModulosGo(unittest.TestCase):
         propio = "      - script: go tool golangci-lint run\n        workingDirectory: web/servidor\n"
         self.assertEqual(self.revisar(PLANTILLA.replace(lint, propio)), [])
 
+    # govulncheck en el módulo aparte: web/Dockerfile compila web/servidor en la imagen de ca-web, así que una vulnerabilidad
+    # de la biblioteca estándar que ese código alcanza (GO-2026-7038 y GO-2026-7052 con Go 1.27.4) tiene que frenar el PR.
+    def test_sin_govulncheck_en_el_modulo(self):
+        self.rechaza(cambiar(PLANTILLA, PASO_ANALISIS, ""), menciona="govulncheck")
+
+    def test_govulncheck_que_no_corre_de_verdad(self):
+        for viejo, nuevo in ((ANALISIS, "          echo omitido\n"),
+                             (ANALISIS, ANALISIS.replace("> ", "|| true > ")),
+                             (ANALISIS, ANALISIS.replace("-format json ", "")),
+                             (ANALISIS, "          govulncheck=true\n" + ANALISIS),
+                             (ANALISIS, ANALISIS.replace("./...", "./internal/...")),
+                             (DESCUBRE_VULN, "          exit 0\n" + DESCUBRE_VULN),
+                             (PASO_ANALISIS, PASO_ANALISIS + "        condition: false\n"),
+                             (PASO_ANALISIS, PASO_ANALISIS + "        continueOnError: true\n"),
+                             (PASO_ANALISIS, PASO_ANALISIS.replace("workingDirectory: web/servidor", "workingDirectory: api"))):
+            with self.subTest(nuevo=nuevo):
+                self.rechaza(cambiar(PLANTILLA, viejo, nuevo), menciona="govulncheck")
+
+    def test_govulncheck_con_go_tool_en_el_propio_modulo(self):
+        propio = '      - script: go tool govulncheck -format json ./... > ' + INFORME + "\n        workingDirectory: web/servidor\n"
+        self.assertEqual(self.revisar(cambiar(PLANTILLA, PASO_ANALISIS, propio)), [])
+
+    def test_el_informe_no_se_revisa(self):
+        for nuevo in ("", REVISION.replace("python3 ", "echo python3 "), REVISION.rstrip("\n") + " || true\n",
+                      REVISION.replace("govulncheck-web-servidor.json", "govulncheck.json"),
+                      REVISION.replace("revisar ", "probar "), REVISION + "        condition: false\n"):
+            with self.subTest(nuevo=nuevo):
+                self.rechaza(cambiar(PLANTILLA, REVISION, nuevo), menciona="vulnerabilidades.py revisar")
+
+    def test_el_informe_se_revisa_antes_del_analisis(self):
+        plantilla = cambiar(cambiar(PLANTILLA, REVISION, ""), PASO_ANALISIS, REVISION + "\n" + PASO_ANALISIS)
+        self.rechaza(plantilla, menciona="vulnerabilidades.py revisar")
+
+    def test_revision_con_tee_y_pipefail(self):
+        self.assertEqual(self.revisar(cambiar(PLANTILLA, REVISION, REVISION_CON_TEE)), [])
+        for viejo, nuevo in (("set -eu -o pipefail", "set -eu"), ('| tee "$salida"', '| tee "$salida" || true'),
+                             ('| tee "$salida"', '| tee "$salida" | true')):
+            with self.subTest(nuevo=nuevo):
+                self.rechaza(cambiar(PLANTILLA, REVISION, REVISION_CON_TEE.replace(viejo, nuevo)), menciona="vulnerabilidades.py revisar")
+
+    def test_dos_modulos_no_comparten_informe(self):
+        otro = PASO_ANALISIS.replace("workingDirectory: web/servidor", "workingDirectory: herramientas")
+        fallas = filtros.revisar_modulos_go(cambiar(PLANTILLA, PASO_ANALISIS, PASO_ANALISIS + "\n" + otro), ["api", "web/servidor", "herramientas"],
+                                            ["web/*", "herramientas/*"])
+        self.assertIn("informe", "\n".join(fallas))
+
     # El caso del verificador (b): el filtro cubre el go.mod y no el código.
     def test_filtro_solo_con_el_go_mod(self):
         self.rechaza(filtros_api=["web/servidor/go.mod"], menciona="main.go")
@@ -154,6 +223,42 @@ class ModulosGo(unittest.TestCase):
         for filtro in (["web/servidor/internal/*"], ["web/servidor/go.mod", "web/servidor/main.go"], ["api/*"], []):
             with self.subTest(filtro=filtro):
                 self.rechaza(filtros_api=filtro)
+
+
+class VulnerabilidadesDeCadaModulo(unittest.TestCase):
+    """Los archivos reales: plantillas/api.yml (el PR) y revision-diaria.yml (con avisoEnElResultado: true), cada uno con
+    plantillas/pasos/vulnerabilidades.yml incluida, corren govulncheck en api y en web/servidor y revisan los dos informes."""
+
+    def leer(self, ruta):
+        return (filtros.CARPETA / ruta).read_text(encoding="utf-8")
+
+    def incluir(self, texto, vulnerabilidades=None):
+        pasos = {"vulnerabilidades.yml": vulnerabilidades} if vulnerabilidades is not None else {}
+        return filtros.con_pasos_incluidos(texto, lambda nombre: pasos.get(nombre) or self.leer(f"plantillas/pasos/{nombre}"))
+
+    def test_el_pr_y_la_revision_diaria_revisan_los_dos_modulos(self):
+        for ruta in ("plantillas/api.yml", "revision-diaria.yml"):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(filtros.revisar_vulnerabilidades_go(self.incluir(self.leer(ruta)), ["api", "web/servidor"], ruta), [])
+
+    def test_cada_rama_de_aviso_en_el_resultado(self):
+        pasos = self.leer("plantillas/pasos/vulnerabilidades.yml")
+        revision = 'vulnerabilidades.py revisar "$(Agent.TempDirectory)/govulncheck-web-servidor.json"'
+        self.assertEqual(pasos.count(revision), 2, "una revisión del informe de web/servidor en cada rama")
+        for ruta in ("plantillas/api.yml", "revision-diaria.yml"):
+            for n in range(2):
+                partes = pasos.split(revision)
+                roto = revision.join(partes[:n + 1]) + revision.replace("revisar", "probar") + revision.join(partes[n + 1:])
+                fallas = filtros.revisar_vulnerabilidades_go(self.incluir(self.leer(ruta), roto), ["api", "web/servidor"], ruta)
+                # La rama que usa cada archivo: false en el PR (la primera), true en la revisión diaria (la segunda).
+                usa = n == (1 if ruta == "revision-diaria.yml" else 0)
+                with self.subTest(ruta=ruta, rama=n):
+                    self.assertEqual(bool(fallas), usa, fallas)
+
+    def test_condicion_desconocida_no_cuenta(self):
+        pasos = "steps:\n  - ${{ if eq(variables.x, 'y') }}:\n      - script: go tool govulncheck -format json ./... > informe.json\n        workingDirectory: api\n"
+        texto = "jobs:\n  - job: api\n    steps:\n      - template: pasos/vulnerabilidades.yml\n"
+        self.assertNotIn("govulncheck", self.incluir(texto, pasos))
 
 
 class ImagenesDeCaWeb(unittest.TestCase):
