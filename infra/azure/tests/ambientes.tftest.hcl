@@ -10,6 +10,13 @@ mock_provider "azurerm" {
     }
   }
 
+  # El presupuesto del grupo valida la forma del ID del grupo.
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    }
+  }
+
   mock_data "azurerm_user_assigned_identity" {
     defaults = {
       id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
@@ -71,9 +78,12 @@ mock_provider "azurerm" {
 }
 
 variables {
-  subscription_id = "00000000-0000-0000-0000-000000000000"
-  imagen_api      = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-  ghcr_usuario    = "usuario-de-prueba"
+  subscription_id           = "00000000-0000-0000-0000-000000000000"
+  imagen_api                = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  ghcr_usuario              = "usuario-de-prueba"
+  imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  presupuesto_del_grupo_usd = 10
 }
 
 # Producción conserva los nombres aprobados (O-14, D-120) y los tamaños de ADR-006 §5.2.
@@ -82,6 +92,7 @@ run "produccion_conserva_nombres_y_tamanos" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -173,6 +184,7 @@ run "nombres_dentro_de_los_limites_de_azure" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -275,6 +287,7 @@ run "secretos_con_mas_de_90_dias_se_rechaza" {
 
   variables {
     ambiente                   = "produccion"
+    postgres_zona              = "1"
     dominio_de_correo          = "avisos.alcanzamos.co"
     secretos_dias_de_retencion = 91
   }
@@ -310,6 +323,7 @@ run "produccion_no_usa_otro_dominio" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos-uat.alcanzamos.co"
   }
 
