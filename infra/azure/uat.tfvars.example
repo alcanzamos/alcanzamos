@@ -1,5 +1,5 @@
-# UAT, en la suscripción de Azure for Students (D-200 (8)): datos financieros inventados y solo las cuentas y los
-# buzones del dueño. Copia como uat.tfvars; nunca se sube al repositorio.
+# UAT, en la misma suscripción de pago por uso que producción (D-205 (11)): datos financieros inventados y solo las
+# cuentas y los buzones del dueño. Copia como uat.tfvars; nunca se sube al repositorio.
 # Uso: tofu plan -var-file=uat.tfvars (el estado y el backend, en el README).
 ambiente                 = "uat"
 subscription_id          = "00000000-0000-0000-0000-000000000000"
@@ -7,12 +7,23 @@ dominio_de_correo        = "avisos-uat.alcanzamos.co"
 correo_remitente         = "no-responder@avisos-uat.alcanzamos.co"
 imagen_api               = "ghcr.io/alcanzamos/alcanzamos-api@sha256:<digest>" # solo por digest; la pasa el pipeline
 ghcr_usuario             = "<usuario de GitHub dueño del token read:packages>"
+imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>"  # solo por digest; la pasa el pipeline
+imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:<digest>" # la copia privada de PostgreSQL 18 (README, «caj-psql»)
+presupuesto_del_grupo_usd = "<monto mensual en USD que fija el dueño>"
+# dominio_de_la_web = "app-uat.alcanzamos.co" y dominio_del_api = "api-uat.alcanzamos.co" (por defecto en UAT).
+# dominios_propios = false (por defecto) en la primera aplicación; true cuando el CNAME y el TXT asuid de la salida registros_dns ya estén
+# en Cloudflare (README, «Orden de aplicación del dueño»).
+# correo_privacidad = "privacidad@alcanzamos.co" (por defecto): CORREO_PRIVACIDAD del API y de las tareas.
+# postgres_zona: sin valor. UAT va sin zona (decisión del dueño del 2026-12-22).
 # ghcr_nombre_del_secreto = "ghcr-lectura" (por defecto): el secreto del Key Vault con ese token (README).
 # correo_usuario = "emailapikey" y correo_nombre_del_secreto = "correo-contrasena" (por defecto): la contraseña de SMTP de Zoho CPaaS la carga el dueño en el Key Vault (README, «Correo por Zoho CPaaS»).
 # red_espacio_de_direcciones = "10.60.0.0/24" (por defecto): una /24 privada; de ahí salen la /27 del entorno y la /28 de PostgreSQL. UAT y producción no se emparejan.
 # Mismos tamaños que producción, para que el paso a producción sea transparente. Lo que cambia lo decidió el
 # dueño (D-200 (8), S11): el API se apaga sin tráfico, los registros duran 30 días y el Key Vault eliminado se
 # puede recuperar 7 días, con la misma protección contra el borrado que producción.
+# Lo mismo para la web, y el tope diario de Log Analytics de 0,2 GB (decisión del dueño del 2026-12-22).
 api_replicas_minimas        = 0
+web_replicas_minimas        = 0
 registros_dias_de_retencion = 30
+registros_tope_diario_gb    = 0.2
 secretos_dias_de_retencion  = 7

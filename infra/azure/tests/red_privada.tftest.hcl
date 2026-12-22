@@ -11,6 +11,13 @@ mock_provider "azurerm" {
     }
   }
 
+  # El presupuesto del grupo valida la forma del ID del grupo.
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    }
+  }
+
   mock_data "azurerm_user_assigned_identity" {
     defaults = {
       id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
@@ -130,11 +137,14 @@ override_resource {
 }
 
 variables {
-  subscription_id          = "00000000-0000-0000-0000-000000000000"
-  admin_postgres_object_id = "00000000-0000-0000-0000-000000000000"
-  admin_postgres_nombre    = "andres@alcanzamos.co"
-  imagen_api               = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-  ghcr_usuario             = "usuario-de-prueba"
+  subscription_id           = "00000000-0000-0000-0000-000000000000"
+  admin_postgres_object_id  = "00000000-0000-0000-0000-000000000000"
+  admin_postgres_nombre     = "andres@alcanzamos.co"
+  imagen_api                = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  ghcr_usuario              = "usuario-de-prueba"
+  imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  presupuesto_del_grupo_usd = 10
 }
 
 # --- La red ---------------------------------------------------------------------------------------------------------------------------
@@ -464,7 +474,7 @@ run "caj_tareas_usa_la_identidad_de_tareas_tambien_para_postgres" {
       alltrue([
         [for e in envs : e.value if e.name == "PGSSLMODE"] == ["verify-full"],
         length([for e in envs : e if e.name == "PGDATABASE" && e.value == "alcanzamos"]) == 1,
-        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE"]),
+        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE", "CORREO_PRIVACIDAD", "URL_PUBLICA"]),
       ])
     ])
     error_message = "ca-api y caj-tareas llevan las mismas variables, con PGSSLMODE = verify-full; solo cambian PGUSER y AZURE_CLIENT_ID."

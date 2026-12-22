@@ -24,13 +24,14 @@ data "azurerm_resource_group" "principal" {
 
 data "azurerm_client_config" "actual" {}
 
-# Registros de Container Apps y eventos de seguridad (RNF-025): 90 días en producción.
+# Registros de Container Apps y eventos de seguridad (RNF-025): 90 días en producción. Con tope diario de ingesta (alertas.tf avisa al 80 %).
 resource "azurerm_log_analytics_workspace" "registros" {
   name                = "log-${local.sufijo}"
   location            = data.azurerm_resource_group.principal.location
   resource_group_name = data.azurerm_resource_group.principal.name
   sku                 = "PerGB2018"
   retention_in_days   = var.registros_dias_de_retencion
+  daily_quota_gb      = var.registros_tope_diario_gb
   tags                = local.etiquetas
 }
 

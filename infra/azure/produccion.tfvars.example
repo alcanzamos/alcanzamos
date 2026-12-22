@@ -6,9 +6,16 @@ dominio_de_correo        = "avisos.alcanzamos.co"
 correo_remitente         = "no-responder@avisos.alcanzamos.co"
 imagen_api               = "ghcr.io/alcanzamos/alcanzamos-api@sha256:<digest>" # solo por digest: el probado en UAT; la pasa el pipeline
 ghcr_usuario             = "<usuario de GitHub dueño del token read:packages>"
+imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>"  # el probado en UAT; la pasa el pipeline
+imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:<digest>" # la probada en UAT
+presupuesto_del_grupo_usd = "<monto mensual en USD que fija el dueño>"
+# postgres_zona = "<1, 2 o 3>": la que muestre `az postgres flexible-server list-skus --location eastus2`, que corre el dueño antes de crear
+# el servidor. Si no muestra zonas, sin valor. Se fija al crear el servidor.
+# dominio_de_la_web = "app.alcanzamos.co" y dominio_del_api = "api.alcanzamos.co" (por defecto en producción); dominios_propios como en UAT.
 # ghcr_nombre_del_secreto = "ghcr-lectura" (por defecto): el secreto del Key Vault con ese token (README).
 # correo_usuario = "emailapikey" y correo_nombre_del_secreto = "correo-contrasena" (por defecto): la contraseña de SMTP de Zoho CPaaS la carga el dueño en el Key Vault (README, «Correo por Zoho CPaaS»).
 # red_espacio_de_direcciones = "10.60.0.0/24" (por defecto): una /24 privada; de ahí salen la /27 del entorno y la /28 de PostgreSQL. UAT y producción no se emparejan.
 # alerta_umbral, alerta_ventana y alerta_correo tienen los valores de O-5 (D-120).
-# Los tamaños (postgres_sku, postgres_almacenamiento_mb, registros_dias_de_retencion, secretos_dias_de_retencion,
-# api_replicas_minimas, contenedor_cpu y contenedor_memoria) tienen por defecto los de producción (ADR-006 §5.2).
+# Los tamaños (postgres_sku, postgres_almacenamiento_mb, registros_dias_de_retencion, registros_tope_diario_gb (1 GB),
+# secretos_dias_de_retencion, api_replicas_minimas, web_replicas_minimas, contenedor_cpu y contenedor_memoria) tienen por defecto los
+# de producción (ADR-006 §5.2, D-206).
