@@ -460,5 +460,21 @@ class FijacionesDeGo(unittest.TestCase):
         self.assertEqual(len(imagenes), 1, "los dos Dockerfile usan la misma imagen de Go, con el mismo digest")
 
 
+class EsperaDePostgres(unittest.TestCase):
+    """El PostgreSQL de la barrera de cobertura está listo cuando acepta conexiones por TCP, que es como conectan `migrar` y
+    las pruebas. La imagen oficial arranca primero un servidor temporal solo con el socket Unix (para crear la base y el
+    usuario), lo apaga y arranca el definitivo: un `pg_isready` sin `--host` ve el temporal, da el paso por bueno y
+    `migrar` choca con el reinicio («connection reset by peer»). Con `--host 127.0.0.1` el temporal no responde."""
+
+    RAIZ = pathlib.Path(__file__).resolve().parents[2]
+
+    def test_la_espera_pregunta_por_tcp(self):
+        texto = (self.RAIZ / ".azure-pipelines/plantillas/api.yml").read_text(encoding="utf-8")
+        esperas = [l.strip() for l in filtros.sin_comentarios(texto) if "pg_isready" in l]
+        self.assertTrue(esperas, "plantillas/api.yml espera a PostgreSQL con pg_isready")
+        for espera in esperas:
+            self.assertRegex(espera, r"^docker exec pg-cobertura pg_isready --host 127\.0\.0\.1 ", espera)
+
+
 if __name__ == "__main__":
     unittest.main()
