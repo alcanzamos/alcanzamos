@@ -40,7 +40,7 @@ export function Entrar({ navigation, route }: NativeStackScreenProps<Rutas, 'Ent
     if (respuesta.ok) {
       // Una cuenta sin verificar no entra (D-172): recibe el 401 de una contraseña errónea. Si no hay autorización,
       // la pantalla de destino lo descubre con el API y sigue a PN-63.
-      reemplazarPila(navigation, 'SeguridadDeLaCuenta');
+      reemplazarPila(navigation, 'ResumenDelMes');
       return;
     }
     const delCampo: Partial<Record<Campo, string>> = {};

@@ -354,10 +354,10 @@ export const textos = {
   pagina: {
     // E14-PCP 4.2 bis; E14-PCP 4.3 (PN-60); E14-PCP 4.4 bis; E14-PCP 4.6 (PN-63); E14-PCP 4.10 (PN-67); E14-PCP 4.11 (PN-68); E14-PCP 4.13 (PN-70); E14-PCP 4.16
     logo: "Alcanzamos",
-    // E14-IDV 3.1; E14-GDA v0.4, 13.1 (D-225)
-    promesa: "Llegar juntos a fin de mes, sin culpa.",
     // E14-GDA v0.4, 5 y 10 (P-6)
     perfil: "Perfil",
+    // E14-IDV 3.1; E14-GDA v0.4, 13.1 (D-225)
+    promesa: "Llegar juntos a fin de mes, sin culpa.",
     // E14-PCP 4.9 (PN-66), fila 1
     perfilYAjustes: "Perfil y ajustes",
     // E14-PCP 4.9 (PN-66), fila 5
@@ -1285,34 +1285,6 @@ export const textos = {
       yConsultas: "Política de tratamiento y consultas",
     },
   },
-  recuperar: {
-    // E14-PCP 4.5 (PN-62)
-    titulo: "Elige tu contraseña nueva",
-    // E14-PCP 4.5 (PN-62)
-    pedirOtro: "Pedir otro enlace",
-  },
-  textosDeRepeticion: {
-    // E14-PCP 4.5: la repetición solo existe en la pantalla de PN-62
-    vacia: "Falta repetir la contraseña.",
-    // E14-PCP 4.5: la repetición solo existe en la pantalla de PN-62
-    distinta: "Falta que las dos contraseñas sean iguales.",
-  },
-  eligeTuContrasena: {
-    // E14-PCP 4.2 ter (PN-74), fila 1, aprobado (D-176)
-    titulo: "Elige tu contraseña",
-    // E14-PCP 4.2 ter (PN-74), fila 2, aprobado (D-176)
-    intro: "Un último paso para crear tu cuenta. Elige tu contraseña y dinos cómo quieres que te llamemos.",
-    // E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino
-    pedirOtro: "Pedir otro enlace",
-  },
-  paginaNoEncontrada: {
-    // E14-PCP 4.17 (página que no existe), fila 1; aprobado por el dueño el 2026-12-11
-    titulo: "Esa página no está.",
-    // E14-PCP 4.17 (página que no existe), fila 2; aprobado por el dueño el 2026-12-11
-    mensaje: "Revisa la dirección o vuelve al inicio.",
-    // E14-PCP 4.17 (página que no existe), fila 3; aprobado por el dueño el 2026-12-11
-    irAlInicio: "Ir al inicio",
-  },
   inicio: {
     // E14-SDD 5.9 y 5.13: destino de la navegación; E14-PPN 4.1.2.9
     destino: "Inicio",
@@ -1400,6 +1372,34 @@ export const textos = {
       // E14-PPN 4.1, estado «Error de carga»
       mensaje: "Tus datos están a salvo. Intenta de nuevo.",
     },
+  },
+  recuperar: {
+    // E14-PCP 4.5 (PN-62)
+    titulo: "Elige tu contraseña nueva",
+    // E14-PCP 4.5 (PN-62)
+    pedirOtro: "Pedir otro enlace",
+  },
+  textosDeRepeticion: {
+    // E14-PCP 4.5: la repetición solo existe en la pantalla de PN-62
+    vacia: "Falta repetir la contraseña.",
+    // E14-PCP 4.5: la repetición solo existe en la pantalla de PN-62
+    distinta: "Falta que las dos contraseñas sean iguales.",
+  },
+  eligeTuContrasena: {
+    // E14-PCP 4.2 ter (PN-74), fila 1, aprobado (D-176)
+    titulo: "Elige tu contraseña",
+    // E14-PCP 4.2 ter (PN-74), fila 2, aprobado (D-176)
+    intro: "Un último paso para crear tu cuenta. Elige tu contraseña y dinos cómo quieres que te llamemos.",
+    // E14-PCP 4.2 ter (PN-74), estado «Enlace vencido o ya usado» (D-192); mismo botón que PN-62 (4.5), con otro destino
+    pedirOtro: "Pedir otro enlace",
+  },
+  paginaNoEncontrada: {
+    // E14-PCP 4.17 (página que no existe), fila 1; aprobado por el dueño el 2026-12-11
+    titulo: "Esa página no está.",
+    // E14-PCP 4.17 (página que no existe), fila 2; aprobado por el dueño el 2026-12-11
+    mensaje: "Revisa la dirección o vuelve al inicio.",
+    // E14-PCP 4.17 (página que no existe), fila 3; aprobado por el dueño el 2026-12-11
+    irAlInicio: "Ir al inicio",
   },
 } as const;
 

@@ -22,7 +22,7 @@ import { comprobarOcupado } from '../ayudas/ocupado';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const de = (pedidos: Pedido[], metodo: string) => pedidos.filter((p) => p.metodo === metodo);
 
 const recurrente = (vuelve: boolean) =>
@@ -31,8 +31,8 @@ const recurrente = (vuelve: boolean) =>
 // PN-71 → PN-01 → PN-02 del movimiento que se toca en la lista.
 async function abrirDetalle(m: Movimiento = gastoDeAyer, textoDeLaFila = 'Alimentación · Mercado') {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
   await fireEvent.press(await screen.findByText(textoDeLaFila, { exact: false }));
   await screen.findByText('De quién es');
   return m;
@@ -107,7 +107,7 @@ describe('PN-02 · Detalle de un movimiento, Android (E14-PRR 4.2)', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Corregir' })).not.toBeOnTheScreen());
       expect(screen.getByRole('button', { name: 'Registrar' })).toBeOnTheScreen();
       expect(await atras()).toBe(true);
-      await screen.findByText(PN71);
+      await screen.findByText(INICIO);
     });
   });
 

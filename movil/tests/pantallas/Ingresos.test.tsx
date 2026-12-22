@@ -21,7 +21,7 @@ import { comprobarOcupado } from '../ayudas/ocupado';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 // Los nombres de «Confirmar» y «Más» llevan el monto hablado (ACC-004, bug 231; D-187).
 const CONFIRMAR_SALARIO = 'Confirmar Salario de 1200000 pesos del 16 de noviembre de 2026';
 const MAS_SALARIO = 'Más opciones de Salario de 1200000 pesos del 16 de noviembre de 2026';
@@ -38,8 +38,8 @@ const conDosPorConfirmar = ingresosDe([
 
 async function abrirIngresos() {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Ver mis ingresos' }));
   await screen.findAllByRole('header', { name: /^(Entran|Entraron) este mes$/ });
 }
@@ -155,8 +155,8 @@ describe('PN-08 · Ingresos del periodo, Android (E14-PPA 4.3, US-77)', () => {
       ingresos: () => (++veces === 1 ? respuestaJson(500, { error: 'error_interno' }) : ingresosDe([fuente(17, [ingreso()])])),
     });
     await render(<Navegacion />);
-    await screen.findByText(PN71);
-    await fireEvent.press(screen.getByRole('button', { name: 'Presupuesto' }));
+    await screen.findByText(INICIO);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Ver mis ingresos' }));
     expect(await screen.findByText('No pudimos cargar tus ingresos.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
@@ -308,7 +308,8 @@ describe('PN-08 · Ingresos del periodo, Android (E14-PPA 4.3, US-77)', () => {
       await fireEvent.press(await screen.findByRole('button', { name: 'Guardar 2 movimientos' }));
       expect(await screen.findByText('No pudimos guardar tus movimientos.')).toBeOnTheScreen();
       await waitFor(() => expect(pedidosDeIngresos(pedidos).at(-1)?.ruta).toBe('/api/v1/ingresos?periodo=2026-11'));
-      expect(pedidos.some((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toBe(false);
+      // Solo el pedido de Inicio: PN-08 pide las fechas de su periodo con la lista de ingresos.
+      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(1);
     });
   });
 });
