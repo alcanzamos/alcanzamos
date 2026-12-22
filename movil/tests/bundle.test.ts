@@ -62,6 +62,50 @@ describe("marcas de argparse y caniuse-lite (D-182)", () => {
   });
 });
 
+describe("marcas de css-select y domutils (GHSA-42h4-gpjh-8xhf)", () => {
+  // Cadenas que salen del bytecode de Hermes de `expo export` con un `import` temporal de react-native-svg/css
+  // (2026-12-22).
+  const conCssSelect =
+    "throw new Error('Pseudo-elements are not supported by css-select');x._flexibleDescendant;'Unknown pseudo-class :'";
+  const conDomutils = "['managingEditor','lastBuildDate'];{samplingrate:1}";
+
+  it("encuentra las marcas de cada uno", () => {
+    expect(buscarMarcas(conCssSelect, MARCAS_POR_PAQUETE["css-select"])).toEqual([
+      "Pseudo-elements are not supported by css-select",
+      "Unknown pseudo-class",
+      "_flexibleDescendant",
+    ]);
+    expect(buscarMarcas(conDomutils, MARCAS_POR_PAQUETE.domutils)).toEqual([
+      "managingEditor",
+      "lastBuildDate",
+      "samplingrate",
+    ]);
+    expect(buscarMarcas("require('node_modules/css-select/lib/index.js')", MARCAS_POR_PAQUETE["css-select"])).toEqual([
+      "node_modules/css-select",
+    ]);
+    expect(buscarMarcas("require('node_modules/domutils/lib/index.js')", MARCAS_POR_PAQUETE.domutils)).toEqual([
+      "node_modules/domutils",
+    ]);
+  });
+
+  it("falla y nombra los dos paquetes si entran en el paquete de la app", () => {
+    const { fallas } = revisarArchivos([
+      { nombre: "a.hbc", contenido: "limpio" },
+      { nombre: "b.hbc", contenido: new TextEncoder().encode(`${conCssSelect} ${conDomutils}`) },
+    ]);
+    expect(fallas).toEqual([
+      "b.hbc contiene css-select (marcas: Pseudo-elements are not supported by css-select, Unknown pseudo-class, _flexibleDescendant)",
+      "b.hbc contiene domutils (marcas: managingEditor, lastBuildDate, samplingrate)",
+    ]);
+  });
+
+  it("pasa sin ellos, aunque la ruta temporal de la exportación lleve el nombre de domutils", () => {
+    // Hermes guarda la ruta del archivo de entrada, que vive en TMPDIR: el nombre suelto no sirve de marca.
+    const contenido = "/home/x/domutils-trabajo/tmp/expo-bundler-0.49/index.js DISCONNECTED compareDocumentPosition";
+    expect(revisarArchivos([{ nombre: "index.hbc", contenido }])).toEqual({ fallas: [], revisados: 1 });
+  });
+});
+
 describe("revisarArchivos", () => {
   it("pasa con paquetes limpios", () => {
     const r = revisarArchivos([{ nombre: "index.hbc", contenido: "limpio" }]);
