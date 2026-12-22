@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { instalarFetchFalso, respuestaJson } from '../ayudas/fetchFalso';
+import { respuestasDeInicio } from '../ayudas/pulsoFalso';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
@@ -21,12 +22,13 @@ describe('Navegacion: la primera pantalla', () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
-  it('con una sesión guardada en el Keystore es PN-71, que le pregunta al API si sigue valiendo', async () => {
+  it('con una sesión guardada en el Keystore es Inicio, que le pregunta al API si sigue valiendo al pedir el pulso', async () => {
     almacen.guardado.set('sesion', 'tk-guardado');
-    const { pedidos } = instalarFetchFalso(respuestaJson(200, { ingreso_anterior: null }));
+    const { pedidos } = instalarFetchFalso(...respuestasDeInicio());
     await render(<Navegacion />);
-    expect(await screen.findByText('Este es tu primer ingreso.')).toBeOnTheScreen();
-    expect(pedidos[0]?.url).toBe('http://api.prueba:18090/api/v1/cuenta/seguridad');
+    expect(await screen.findByText('Tu plata este mes')).toBeOnTheScreen();
+    expect(screen.queryByText('Este es tu primer ingreso.')).not.toBeOnTheScreen();
+    expect(pedidos[0]?.url).toBe('http://api.prueba:18090/api/v1/pulso');
     expect((pedidos[0]?.init.headers as Record<string, string>).Authorization).toBe('Bearer tk-guardado');
   });
 

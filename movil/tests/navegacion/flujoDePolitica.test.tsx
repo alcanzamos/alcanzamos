@@ -4,6 +4,7 @@ import { BackHandler } from 'react-native';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { buscarCampo, campo } from '../ayudas/campos';
 import { instalarFetchFalso, respuestaJson } from '../ayudas/fetchFalso';
+import { respuestasDeInicio, respuestasSinAutorizacion } from '../ayudas/pulsoFalso';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 
 jest.mock('@react-native-community/datetimepicker', () => ({ DateTimePickerAndroid: { open: jest.fn() } }));
@@ -90,7 +91,7 @@ describe('PN-68 · Política de tratamiento, con sus entradas (D-195, SC-E21-25)
   it('PN-63 en el primer uso la abre y su Atrás vuelve a PN-63; no se pierde «Continuar»', async () => {
     instalarFetchFalso(
       respuestaJson(200, { estado: 'ok', token: 'tk' }),
-      respuestaJson(403, { error: 'autorizacion_pendiente' }),
+      ...respuestasSinAutorizacion(),
       respuestaJson(200, catalogo),
     );
     await render(<Navegacion />);
@@ -111,7 +112,7 @@ describe('PN-68 · Política de tratamiento, con sus entradas (D-195, SC-E21-25)
     // El catálogo se pide dos veces: el acceso negado lo lee para elegir entre PN-63 y PN-64, y PN-64 lo pide al abrirse.
     const { pedidos } = instalarFetchFalso(
       respuestaJson(200, { estado: 'ok', token: 'tk' }),
-      respuestaJson(403, { error: 'autorizacion_pendiente' }),
+      ...respuestasSinAutorizacion(),
       respuestaJson(200, catalogo),
       respuestaJson(200, catalogo),
     );
@@ -132,7 +133,9 @@ describe('PN-68 · Política de tratamiento, con sus entradas (D-195, SC-E21-25)
     expect(screen.getByRole('checkbox', { name: 'Autorizo los avisos con la app cerrada.', checked: false })).toBeOnTheScreen();
     expect(pedidos.map(url)).toEqual([
       '/api/v1/sesiones',
-      '/api/v1/cuenta/seguridad',
+      '/api/v1/pulso',
+      '/api/v1/repeticiones/pendientes',
+      '/api/v1/cuenta',
       '/api/v1/autorizaciones',
       '/api/v1/autorizaciones',
     ]);
@@ -140,8 +143,9 @@ describe('PN-68 · Política de tratamiento, con sus entradas (D-195, SC-E21-25)
 
   it('PN-71 la abre con sesión y su Atrás vuelve a PN-71', async () => {
     almacen.guardado.set('sesion', 'tk-activa');
-    instalarFetchFalso(respuestaJson(200, { ingreso_anterior: null }));
+    instalarFetchFalso(...respuestasDeInicio(), respuestaJson(200, { ingreso_anterior: null }));
     await render(<Navegacion />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Perfil' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Política de tratamiento y consultas' }));
     expect(await screen.findByText('Quién responde por tus datos')).toBeOnTheScreen();
     await act(async () => {
@@ -152,8 +156,9 @@ describe('PN-68 · Política de tratamiento, con sus entradas (D-195, SC-E21-25)
 
   it('PN-63 desde el menú (PN-71) la abre y su Atrás vuelve a PN-63 y de ahí a PN-71', async () => {
     almacen.guardado.set('sesion', 'tk-activa');
-    instalarFetchFalso(respuestaJson(200, { ingreso_anterior: null }));
+    instalarFetchFalso(...respuestasDeInicio(), respuestaJson(200, { ingreso_anterior: null }));
     await render(<Navegacion />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Perfil' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Cómo cuidamos tus datos' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Leer la política completa' }));
     expect(await screen.findByText('Quién responde por tus datos')).toBeOnTheScreen();
@@ -184,26 +189,30 @@ describe('la cuenta de antes del cambio (SC-E21-25, sección 5)', () => {
 
   it('con la sesión abierta, el 403 la lleva a PN-64 en el modo limitado; al aceptar manda solo la transmisión y llega a PN-71', async () => {
     const { pedidos } = instalarFetchFalso(
-      respuestaJson(403, { error: 'autorizacion_pendiente' }),
+      ...respuestasSinAutorizacion(),
       respuestaJson(200, catalogoLimitado),
       respuestaJson(200, catalogoLimitado),
       respuestaJson(200, { estado: 'autorizada' }),
-      respuestaJson(200, { ingreso_anterior: '2026-11-10T14:00:00Z' }),
+      ...respuestasDeInicio(),
     );
     await render(<Navegacion />);
     await fireEvent.press(await screen.findByLabelText(TRANSMISION));
     expect(titulo('Cómo cuidamos tus datos')).not.toBeOnTheScreen();
     expect(screen.queryByLabelText(NECESARIAS)).not.toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Autorizar y continuar' }));
-    expect(await screen.findByText('Tu último ingreso')).toBeOnTheScreen();
+    expect(await screen.findByText('Tu plata este mes')).toBeOnTheScreen();
     expect(pedidos.map((p) => `${p.init.method} ${url(p)}`)).toEqual([
-      'GET /api/v1/cuenta/seguridad',
+      'GET /api/v1/pulso',
+      'GET /api/v1/repeticiones/pendientes',
+      'GET /api/v1/cuenta',
       'GET /api/v1/autorizaciones',
       'GET /api/v1/autorizaciones',
       'POST /api/v1/autorizaciones',
-      'GET /api/v1/cuenta/seguridad',
+      'GET /api/v1/pulso',
+      'GET /api/v1/repeticiones/pendientes',
+      'GET /api/v1/cuenta',
     ]);
-    expect(JSON.parse(String(pedidos[3]?.init.body))).toEqual({ finalidades: ['transmision_a_encargados'], version: '1.2' });
+    expect(JSON.parse(String(pedidos[5]?.init.body))).toEqual({ finalidades: ['transmision_a_encargados'], version: '1.2' });
     expect(almacen.guardado.get('sesion')).toBe('tk-de-antes');
     // Después de aceptar, el Atrás no vuelve a PN-64: sale de la app.
     await act(async () => {
@@ -213,7 +222,7 @@ describe('la cuenta de antes del cambio (SC-E21-25, sección 5)', () => {
 
   it('«No autorizo» abre la hoja de PN-54 y «Volver y decidir» la cierra: la cuenta y la sesión no cambian', async () => {
     const { pedidos } = instalarFetchFalso(
-      respuestaJson(403, { error: 'autorizacion_pendiente' }),
+      ...respuestasSinAutorizacion(),
       respuestaJson(200, catalogoLimitado),
       respuestaJson(200, catalogoLimitado),
       respuestaJson(200, { hogar: null, menores: [] }),
@@ -228,7 +237,9 @@ describe('la cuenta de antes del cambio (SC-E21-25, sección 5)', () => {
     await waitFor(() => expect(titulo('¿No autorizas?')).not.toBeOnTheScreen());
     expect(screen.getByLabelText(TRANSMISION)).toBeOnTheScreen();
     expect(pedidos.map((p) => `${p.init.method} ${url(p)}`)).toEqual([
-      'GET /api/v1/cuenta/seguridad',
+      'GET /api/v1/pulso',
+      'GET /api/v1/repeticiones/pendientes',
+      'GET /api/v1/cuenta',
       'GET /api/v1/autorizaciones',
       'GET /api/v1/autorizaciones',
       'GET /api/v1/cuenta/borrado',

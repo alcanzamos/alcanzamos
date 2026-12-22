@@ -4,6 +4,7 @@ import { cambiarBorrador, reiniciarBorrador, useBorrador } from '../../src/borra
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { arriendoDeEnero, gastoDeAyer, gastoDeHoy, listado, movimiento, pendientes } from '../ayudas/movimientosFalsos';
 import { respuestaJson } from '../ayudas/fetchFalso';
+import { cuentaDeLaura, pulso } from '../ayudas/pulsoFalso';
 import { fijarHoy } from '../ayudas/reloj';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 import { buscarCampo, quizasCampo } from '../ayudas/campos';
@@ -12,7 +13,7 @@ jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFa
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
 const BASE = 'http://api.prueba:18090';
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 
 // El Atrás de Android, como en flujoDeRegistro.test.tsx.
 const suscripciones = new Set<(evento: never) => boolean | null | undefined>();
@@ -25,6 +26,8 @@ function api(responder: Responder) {
   global.fetch = jest.fn(async (url: string) => {
     const ruta = url.replace(BASE, '');
     if (ruta.startsWith('/api/v1/cuenta/seguridad')) return respuestaJson(200, { ingreso_anterior: null });
+    if (ruta === '/api/v1/cuenta') return respuestaJson(200, cuentaDeLaura);
+    if (ruta === '/api/v1/pulso') return respuestaJson(200, pulso());
     if (ruta === '/api/v1/categorias') return respuestaJson(200, { gasto: [{ id: 1, nombre: 'x', general: false }], ingreso: [] });
     if (ruta === '/api/v1/repeticiones/pendientes') return respuestaJson(200, pendientes());
     lista.push(ruta);
@@ -36,8 +39,8 @@ const conLista = (datos = listado()) => api(() => respuestaJson(200, datos));
 
 async function abrirLista() {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
 }
 
 describe('PN-01 · Movimientos, Android (E14-PRR 4.1)', () => {
@@ -329,7 +332,7 @@ describe('PN-01 · Movimientos, Android (E14-PRR 4.1)', () => {
           <Espia />
         </>,
       );
-      await fireEvent.press(await screen.findByRole('button', { name: 'Movimientos' }));
+      await fireEvent.press(await screen.findByRole('tab', { name: 'Movimientos' }));
       await fireEvent.press(await screen.findByRole('radio', { name: 'Octubre' }));
       await waitFor(() => expect(pedidos.at(-1)).toBe('/api/v1/movimientos?periodo=2026-10'));
       await fireEvent.press(screen.getByRole('button', { name: 'Registrar' }));
@@ -345,12 +348,12 @@ describe('PN-01 · Movimientos, Android (E14-PRR 4.1)', () => {
     it('el Atrás de PN-01 vuelve a PN-71, donde «Movimientos» ocupa el lugar del botón provisional', async () => {
       conLista(listado({ meses: [] }));
       await render(<Navegacion />);
-      await screen.findByText(PN71);
+      await screen.findByText(INICIO);
       expect(screen.queryByRole('button', { name: 'Registrar un movimiento' })).not.toBeOnTheScreen();
-      await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+      await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
       await screen.findByText('Todavía no hay movimientos');
       await atras();
-      expect(await screen.findByText(PN71)).toBeOnTheScreen();
+      expect(await screen.findByText(INICIO)).toBeOnTheScreen();
     });
   });
 });

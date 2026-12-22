@@ -9,7 +9,6 @@ import { CampoDeContrasena } from '../componentes/CampoDeContrasena';
 import { Pantalla } from '../componentes/Pantalla';
 import { Texto } from '../componentes/Texto';
 import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
-import { reemplazarPila } from '../navegacion/llegada';
 import type { Rutas } from '../navegacion/rutas';
 import { avisoDeFallo, avisos, textoDeErrorDeCampo, type DatosDeAviso } from '../textos';
 import { textos } from '../textos/es.generated';
@@ -32,7 +31,8 @@ export function CambiarContrasena({ navigation }: NativeStackScreenProps<Rutas, 
     const respuesta = await cambiarContrasena({ contrasena_actual: actual, contrasena_nueva: nueva });
     setEnviando(false);
     // Las demás sesiones se cierran en el API; esta sigue abierta y el token del Keystore no cambia.
-    if (respuesta.ok) return reemplazarPila(navigation, 'SeguridadDeLaCuenta', { llegada: 'contrasena_cambiada' });
+    // PN-73 solo se abre desde PN-71, que sigue en la pila sobre Inicio: se vuelve a ella con el aviso y el Atrás de PN-71 va a Inicio.
+    if (respuesta.ok) return navigation.popTo('SeguridadDeLaCuenta', { llegada: 'contrasena_cambiada' }, { merge: true });
     if (seguirPorAccesoNegado(navigation, respuesta)) return;
     const delCampo: { actual?: string; nueva?: string } = {};
     if (respuesta.codigo === 'contrasena_actual_incorrecta')

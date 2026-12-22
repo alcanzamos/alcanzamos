@@ -5,6 +5,7 @@ import { reiniciarBorrador } from '../../src/borradorDeRegistro';
 import { Navegacion } from '../../src/navegacion/Navegacion';
 import { esperarAnuncio } from '../ayudas/anuncios';
 import { respuestaJson } from '../ayudas/fetchFalso';
+import { cuentaDeLaura, pulso } from '../ayudas/pulsoFalso';
 import { fijarHoy } from '../ayudas/reloj';
 import type { crearSecureStoreFalso } from '../ayudas/secureStoreFalso';
 import { buscarCampo, campo, quizasCampo } from '../ayudas/campos';
@@ -33,7 +34,7 @@ const catalogo = {
 };
 const creado = { movimiento_id: 'm1', recurrente_id: null, proximas: [], pendientes: [] };
 const lista = { periodo_actual: '2026-10', periodo: '2026-10', resumen: { movimientos: 0, total_centavos: null }, meses: [], categorias: [], movimientos: [] };
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const PN01 = 'Todavía no hay movimientos';
 
 type Pedido = { metodo: string; ruta: string; cuerpo?: string };
@@ -44,6 +45,9 @@ function api(proximas: string[] = []) {
     const ruta = url.replace(BASE, '');
     pedidos.push({ metodo: String(init.method), ruta, cuerpo: init.body as string | undefined });
     if (ruta.startsWith('/api/v1/cuenta/seguridad')) return respuestaJson(200, { ingreso_anterior: null });
+    if (ruta === '/api/v1/cuenta') return respuestaJson(200, cuentaDeLaura);
+    if (ruta === '/api/v1/pulso') return respuestaJson(200, pulso());
+    if (ruta === '/api/v1/repeticiones/pendientes') return respuestaJson(200, { pendientes: [], resumen: { total: 0, ingresos: 0, gastos: 0 } });
     if (ruta.startsWith('/api/v1/movimientos?')) return respuestaJson(200, lista);
     if (ruta === '/api/v1/categorias') return respuestaJson(200, catalogo);
     if (ruta.startsWith('/api/v1/repeticiones/proximas')) return respuestaJson(200, { proximas });
@@ -71,8 +75,8 @@ describe('flujo de registrar un movimiento en Android (PN-71 → PN-01 → Regis
 
   async function abrirPN01() {
     await render(<Navegacion />);
-    await screen.findByText(PN71);
-    await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+    await screen.findByText(INICIO);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
     await screen.findByText(PN01);
   }
 
@@ -149,7 +153,7 @@ describe('flujo de registrar un movimiento en Android (PN-71 → PN-01 → Regis
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await screen.findByText('Listo, registramos tu gasto de $45.000.');
     await tocarAtras(true);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
     expect(quizasCampo('Monto en pesos')).not.toBeOnTheScreen();
     await tocarAtras(false);
   });
@@ -158,7 +162,7 @@ describe('flujo de registrar un movimiento en Android (PN-71 → PN-01 → Regis
     api();
     await abrirPN01();
     await tocarAtras(true);
-    await screen.findByText(PN71);
+    await screen.findByText(INICIO);
   });
 
   it('PN-03: el Atrás vuelve al formulario sin cambiar nada y «Listo» deja «Se repite: Cada mes»', async () => {

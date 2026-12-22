@@ -13,7 +13,7 @@ import { comprobarOcupado } from '../ayudas/ocupado';
 jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFalso').crearSecureStoreFalso());
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
-const PN71 = 'Este es tu primer ingreso.';
+const INICIO = 'Tu plata este mes';
 const salario = pendiente({ fecha: '2026-12-01' });
 const arriendo = pendiente({
   recurrente_id: 'r-arriendo',
@@ -28,8 +28,8 @@ const resultado = (guardados: number, omitidas: number) =>
 
 async function abrirTodos() {
   await render(<Navegacion />);
-  await screen.findByText(PN71);
-  await fireEvent.press(screen.getByRole('button', { name: 'Movimientos' }));
+  await screen.findByText(INICIO);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Confirmar todos' }));
   await screen.findByText(/de \d+ marcados/);
 }
@@ -326,9 +326,9 @@ describe('«Confirmar todos», Android (E14-PRR 4.8, US-60)', () => {
       expect(await screen.findByText('Listo, guardamos 2 movimientos.')).toBeOnTheScreen();
       await waitFor(() => expect(screen.queryByRole('header', { name: 'Por confirmar' })).not.toBeOnTheScreen());
       expect(screen.getByRole('button', { name: 'Registrar' })).toBeOnTheScreen();
-      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(2);
+      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(3);
       expect(await atras()).toBe(true);
-      expect(await screen.findByText(PN71)).toBeOnTheScreen();
+      expect(await screen.findByText(INICIO)).toBeOnTheScreen();
     });
 
     it('mientras guarda no se toca dos veces', async () => {
@@ -393,7 +393,7 @@ describe('«Confirmar todos», Android (E14-PRR 4.8, US-60)', () => {
       await waitFor(() =>
         expect(screen.queryByRole('checkbox', { name: /^Servicios públicos/ })).not.toBeOnTheScreen(),
       );
-      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(2);
+      expect(pedidos.filter((p) => p.ruta === '/api/v1/repeticiones/pendientes')).toHaveLength(3);
       expect(screen.getByText('1 de 2 marcados')).toBeOnTheScreen();
       expect(casilla('Comunicaciones', { checked: false })).toBeOnTheScreen();
     });
@@ -402,7 +402,7 @@ describe('«Confirmar todos», Android (E14-PRR 4.8, US-60)', () => {
       let lecturas = 0;
       apiFalsa(respuestaJson, {
         pendientes: () => {
-          if (++lecturas > 1) throw new Error('sin red');
+          if (++lecturas > 2) throw new Error('sin red');
           return pendientes(energia, celular);
         },
         publicar: () => respuestaJson(409, { error: 'conflicto_concurrente' }),
