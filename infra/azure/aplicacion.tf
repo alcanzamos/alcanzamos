@@ -1,4 +1,4 @@
-# Container Apps de consumo: el API y el trabajo programado (E11-DAR §6.1, ADR-006 §5).
+# Container Apps de consumo: el API, la web y los trabajos de tareas, migraciones y acceso de emergencia (E11-DAR §6.1, ADR-006 §5, E11-INF 2.16).
 resource "azurerm_container_app_environment" "entorno" {
   name                       = "cae-${local.sufijo}"
   location                   = data.azurerm_resource_group.principal.location
@@ -28,6 +28,9 @@ locals {
     CORREO_SMTP      = "smtp.zeptomail.com:587"
     CORREO_USUARIO   = var.correo_usuario
     CORREO_REMITENTE = local.correo_remitente
+    # El pie de cada correo y el origen de la web: base de los enlaces de los correos, único origen con CORS y el que acepta la defensa contra CSRF.
+    CORREO_PRIVACIDAD = var.correo_privacidad
+    URL_PUBLICA       = "https://${local.dominio_de_la_web}"
   }
 
   # El trabajo de tareas se conecta con su propia identidad: cambian PGUSER y AZURE_CLIENT_ID; el resto es igual al del API.
@@ -52,8 +55,22 @@ locals {
     ROLES_DE_APLICACION = local.roles_de_aplicacion
   }
 
+  # caj-psql entra como el otro administrador de Entra, con su identidad: pide su token dentro del contenedor (IDENTITY_ENDPOINT), con
+  # AZURE_CLIENT_ID para elegir la identidad. Nadie le pasa un token (E11-INF 2.3 bis) y no recibe nada del correo.
+  variables_psql = {
+    PGHOST          = azurerm_postgresql_flexible_server.datos.fqdn
+    PGDATABASE      = azurerm_postgresql_flexible_server_database.alcanzamos.name
+    PGUSER          = data.azurerm_user_assigned_identity.psql.name
+    PGSSLMODE       = "verify-full"
+    AZURE_CLIENT_ID = data.azurerm_user_assigned_identity.psql.client_id
+  }
+
   # Remitente aprobado (D-120): no-responder@<dominio de correo del ambiente>, salvo que se pase otro del mismo dominio.
   correo_remitente = coalesce(var.correo_remitente, "no-responder@${var.dominio_de_correo}")
+
+  # Dominios propios (E11-INF 2.7): app y api en producción, app-uat y api-uat en UAT.
+  dominio_de_la_web = coalesce(var.dominio_de_la_web, var.ambiente == "produccion" ? "app.alcanzamos.co" : "app-uat.alcanzamos.co")
+  dominio_del_api   = coalesce(var.dominio_del_api, var.ambiente == "produccion" ? "api.alcanzamos.co" : "api-uat.alcanzamos.co")
 
   # Token read:packages de ghcr.io en el Key Vault del ambiente (D-200 (9)(a)). Sin versión: Container Apps toma la
   # última, así renovar el token es solo cargar una versión nueva. El dueño carga el valor; OpenTofu no lo conoce.
@@ -97,7 +114,7 @@ resource "azurerm_container_app" "api" {
   }
 
   template {
-    min_replicas = var.api_replicas_minimas
+    min_replicas = local.api_replicas_minimas
     max_replicas = 1
 
     container {
@@ -134,7 +151,112 @@ resource "azurerm_container_app" "api" {
   }
 }
 
-# Tareas programadas: la misma imagen con el comando «tareas», cada 15 minutos (UTC).
+# La web (E11-INF 2.16): un servidor de archivos estáticos con su propia imagen y su propia identidad, que solo lee ghcr-lectura (D-206 (7)).
+# Arma /config.json con API_URL al arrancar y no arranca sin ella; /salud responde sin tocar nada más.
+resource "azurerm_container_app" "web" {
+  name                         = "ca-web-${local.sufijo}"
+  container_app_environment_id = azurerm_container_app_environment.entorno.id
+  resource_group_name          = data.azurerm_resource_group.principal.name
+  revision_mode                = "Single"
+  workload_profile_name        = local.perfil_de_consumo
+  tags                         = local.etiquetas
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [data.azurerm_user_assigned_identity.web.id]
+  }
+
+  secret {
+    name                = var.ghcr_nombre_del_secreto
+    key_vault_secret_id = local.ghcr_secreto_en_key_vault
+    identity            = data.azurerm_user_assigned_identity.web.id
+  }
+
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_usuario
+    password_secret_name = var.ghcr_nombre_del_secreto
+  }
+
+  template {
+    min_replicas = local.web_replicas_minimas
+    # Como el API, una réplica como máximo: solo sirve archivos estáticos, y el tope limita el costo y el abuso. Se sube junto con el
+    # máximo del API cuando haya carga (decisión del dueño del 2026-12-22).
+    max_replicas = 1
+
+    container {
+      name   = "web"
+      image  = var.imagen_web
+      cpu    = var.contenedor_cpu
+      memory = var.contenedor_memoria
+
+      env {
+        name  = "API_URL"
+        value = "https://${local.dominio_del_api}"
+      }
+
+      startup_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/salud"
+      }
+
+      liveness_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/salud"
+      }
+
+      readiness_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/salud"
+      }
+    }
+  }
+
+  # Solo HTTPS: la entrada redirige HTTP a HTTPS (HSTS lo agrega el servidor de la web).
+  ingress {
+    external_enabled           = true
+    allow_insecure_connections = false
+    target_port                = 8080
+    transport                  = "auto"
+
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+}
+
+# Dominios propios con el certificado administrado de Azure (gratis). Azure valida el CNAME y el TXT asuid que el dueño carga en Cloudflare
+# con la salida registros_dns; por eso se crean solo con dominios_propios = true. OpenTofu crea el dominio y el certificado, pero no los
+# enlaza: en azurerm 5.11.0 el certificado administrado del dominio (container_app_environment_managed_certificate_id) es solo de lectura.
+# El enlace es un paso a mano obligatorio, `az containerapp hostname bind` para la web y para el API (README), y por eso esos dos campos no
+# se toman como un cambio. Para volver a dominios_propios = false, primero se quita el enlace (README): Azure no borra un certificado en uso.
+resource "azurerm_container_app_custom_domain" "propio" {
+  for_each = var.dominios_propios ? { web = local.dominio_de_la_web, api = local.dominio_del_api } : {}
+
+  name             = each.value
+  container_app_id = each.key == "web" ? azurerm_container_app.web.id : azurerm_container_app.api.id
+
+  lifecycle {
+    ignore_changes = [certificate_binding_type, container_app_environment_certificate_id]
+  }
+}
+
+resource "azurerm_container_app_environment_managed_certificate" "propio" {
+  for_each = azurerm_container_app_custom_domain.propio
+
+  name                         = "cert-${each.key}-${local.sufijo}"
+  container_app_environment_id = azurerm_container_app_environment.entorno.id
+  subject_name                 = each.value.name
+  domain_control_validation    = "CNAME"
+  tags                         = local.etiquetas
+}
+
+# Tareas: la misma imagen con el comando «tareas». En producción, cada 15 minutos (UTC); en UAT no hay cron y se corre solo a mano
+# (decisión del dueño del 2026-12-22): así no enciende PostgreSQL de UAT ni manda avisos cuando nadie prueba.
 resource "azurerm_container_app_job" "tareas" {
   name                         = "caj-tareas-${local.sufijo}"
   location                     = data.azurerm_resource_group.principal.location
@@ -168,8 +290,19 @@ resource "azurerm_container_app_job" "tareas" {
     password_secret_name = var.ghcr_nombre_del_secreto
   }
 
-  schedule_trigger_config {
-    cron_expression = "*/15 * * * *"
+  dynamic "schedule_trigger_config" {
+    for_each = var.ambiente == "produccion" ? ["*/15 * * * *"] : []
+    content {
+      cron_expression = schedule_trigger_config.value
+    }
+  }
+
+  dynamic "manual_trigger_config" {
+    for_each = var.ambiente == "produccion" ? [] : [1]
+    content {
+      parallelism              = 1
+      replica_completion_count = 1
+    }
   }
 
   template {
@@ -241,6 +374,63 @@ resource "azurerm_container_app_job" "migrar" {
 
       dynamic "env" {
         for_each = local.variables_migrar
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+    }
+  }
+}
+
+# Acceso de emergencia a la base (E11-INF 2.3 bis): un trabajo manual dentro de la red, con su propia identidad (la otra administradora de
+# Entra de PostgreSQL). Solo lee ghcr-lectura, para bajar su imagen. Lo arranca el dueño con el script versionado como argumento de la
+# ejecución; sin argumentos solo muestra la versión de psql. Cada arranque dispara una alerta (alertas.tf).
+resource "azurerm_container_app_job" "psql" {
+  name                         = "caj-psql-${local.sufijo}"
+  location                     = data.azurerm_resource_group.principal.location
+  resource_group_name          = data.azurerm_resource_group.principal.name
+  container_app_environment_id = azurerm_container_app_environment.entorno.id
+  replica_timeout_in_seconds   = 1800
+  replica_retry_limit          = 0
+  workload_profile_name        = local.perfil_de_consumo
+  tags                         = local.etiquetas
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [data.azurerm_user_assigned_identity.psql.id]
+  }
+
+  secret {
+    name                = var.ghcr_nombre_del_secreto
+    key_vault_secret_id = local.ghcr_secreto_en_key_vault
+    identity            = data.azurerm_user_assigned_identity.psql.id
+  }
+
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_usuario
+    password_secret_name = var.ghcr_nombre_del_secreto
+  }
+
+  manual_trigger_config {
+    parallelism              = 1
+    replica_completion_count = 1
+  }
+
+  template {
+    # Cómo pide el token de Entra y qué script corre lo define el pipeline de despliegue (decisión del dueño del 2026-12-22). Hasta
+    # entonces, solo muestra la versión de psql.
+    container {
+      name    = "psql"
+      image   = var.imagen_psql
+      command = ["psql"]
+      args    = ["--version"]
+      cpu     = var.contenedor_cpu
+      memory  = var.contenedor_memoria
+
+      dynamic "env" {
+        for_each = local.variables_psql
         content {
           name  = env.key
           value = env.value
