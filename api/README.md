@@ -1067,12 +1067,12 @@ Cuerpo: `{"texto": "gasté 15 mil en almuerzo ayer"}`. Hasta **280 caracteres** 
 
 ## Imagen
 
-- Dos etapas (la etapa de Node y la web embebida pasaron a la imagen de `ca-web`, ver [`web/README.md`](../web/README.md#imagen-de-ca-web)): `golang:1.27.4-alpine3.24` (digest `sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf`, índice multiarquitectura, resuelto el 2026-11-11; su imagen de linux/amd64 se publicó el 2026-11-10) compila un binario estático; `gcr.io/distroless/static-debian13:nonroot` lo ejecuta, fijada por digest `sha256:18f4cc26c9ffa7f20a359298be7deadac5c607c8e03a02b8119f1a5fc2f82c99` (índice multiarquitectura subido el 2026-10-23, D-161; se usa el más nuevo que cumple 7 días de antigüedad: el del 2026-11-12 todavía no los cumple).
+- Dos etapas (la etapa de Node y la web embebida pasaron a la imagen de `ca-web`, ver [`web/README.md`](../web/README.md#imagen-de-ca-web)): `golang:1.27.5-alpine3.24` (digest `sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868`, índice multiarquitectura, resuelto el 2026-12-22; el índice se publicó el 2026-12-11 a las 10:23 UTC y su imagen de linux/amd64, el 2026-12-08) compila un binario estático; `gcr.io/distroless/static-debian13:nonroot` lo ejecuta, fijada por digest `sha256:18f4cc26c9ffa7f20a359298be7deadac5c607c8e03a02b8119f1a5fc2f82c99` (índice multiarquitectura subido el 2026-10-23, D-161; se usa el más nuevo que cumple 7 días de antigüedad: el del 2026-11-12 todavía no los cumple).
 - **El binario no embebe la web:** no hay `src/web` ni `//go:embed` de archivos estáticos. La web real la sirve `ca-web`, en su propia imagen, y el API responde `404` a todo lo que no es `/salud` ni `/api/`.
 - El contexto es la raíz del monorepo; el `.dockerignore` de la raíz lo comparten las imágenes del API y de la web y deja pasar `api/`, `web/`, `diseno/` y el logo de `marca/`. La imagen del API solo copia `api/`. El pipeline (`plantillas/api.yml`) la construye sin publicarla, así que un `Dockerfile` roto falla el PR.
 - Distroless no trae shell, así que no hay `HEALTHCHECK` ni comandos en forma de shell; la salud se consulta por `/salud` desde fuera.
 - Corre como usuario 65532 (nonroot), sin root. El `ENTRYPOINT` es el binario.
-- Go 1.27.4 (go.dev, 2026-11-11; SHA-256 del tarball `7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840`, fijado en `.azure-pipelines/plantillas/pasos/go.yml`). Corrige GO-2026-6859 (net/http), que afectaba a 1.27.3.
+- Go 1.27.5 (go.dev, 2026-12-22; SHA-256 del tarball `174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91`, fijado en `.azure-pipelines/plantillas/pasos/go.yml`). Corrige GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 y GO-2026-7052 (encoding/json, mime/multipart, net/http, net/http/httputil), que afectaban a 1.27.4; GO-2026-7051 y GO-2026-7052 también se corrigen en `golang.org/x/net` v0.64.0 (ver [Dependencias](#dependencias)).
 
 ## Base de datos y migraciones
 
@@ -1245,6 +1245,8 @@ Con la salida de texto (`cd api && go tool govulncheck ./...`) se ven las trazas
 
 Hallazgo conocido y documentado: `GO-2026-5932` (el paquete `golang.org/x/crypto/openpgp` está sin mantenimiento y es inseguro por diseño; su único arreglo es la pseudo-versión `v0.58.1-0.20261009181718-2f1f834330b2`). Afecta al módulo `golang.org/x/crypto` que el API requiere, pero solo importa `x/crypto/argon2` y no llama a `openpgp`: govulncheck lo informa como «vulnerabilidad en módulos que requiere» y no cuenta. Si algún día el código llama a `openpgp`, el paso falla (el arreglo es solo una pseudo-versión).
 
+Desde 2026-12-22, con `golang.org/x/crypto` v0.60.0 (traída por la subida de `x/net` a v0.64.0), govulncheck ya no informa `GO-2026-5932`; el párrafo anterior queda como antecedente.
+
 ## Dependencias
 
 Últimas versiones estables, verificadas en `proxy.golang.org` el 2026-10-22.
@@ -1253,7 +1255,7 @@ Hallazgo conocido y documentado: `GO-2026-5932` (el paquete `golang.org/x/crypto
 |---|---|---|
 | `github.com/jackc/pgx/v5` | v5.11.0 (2026-09-07) | MIT |
 | `github.com/pressly/goose/v3` | v3.29.0 (2026-10-11) | MIT |
-| `golang.org/x/crypto` | v0.58.0 (2026-10-09) | BSD de 3 cláusulas |
+| `golang.org/x/crypto` | v0.60.0 (2026-12-04) | BSD de 3 cláusulas |
 
 Agregadas con la conexión por identidad administrada (D-204 (1), US-79; verificadas el 2026-11-17 en `proxy.golang.org` y con la marca de tiempo de `index.golang.org`, todas con más de 7 días, D-201):
 
@@ -1263,7 +1265,7 @@ Agregadas con la conexión por identidad administrada (D-204 (1), US-79; verific
 | `github.com/Azure/azure-sdk-for-go/sdk/azcore` | v1.23.3 (2026-10-06) | MIT |
 | `github.com/Azure/azure-sdk-for-go/sdk/internal` | v1.13.0 (2026-09-30) | MIT |
 | `github.com/AzureAD/microsoft-authentication-library-for-go` | v1.10.1 (2026-09-29) | MIT |
-| `golang.org/x/net` | v0.61.0 (2026-10-09) | BSD de 3 cláusulas |
+| `golang.org/x/net` | v0.64.0 (2026-12-08, 22:16 UTC) | BSD de 3 cláusulas |
 | `github.com/golang-jwt/jwt/v5` | v5.3.1 (2026-01-28) | MIT |
 | `github.com/google/uuid` | v1.6.0 (2024-01-23) | BSD de 3 cláusulas |
 | `github.com/pkg/browser` | v0.0.0-20240102092130-5ac0b6a4141c (2024-01-02) | BSD de 2 cláusulas |
@@ -1273,6 +1275,8 @@ Agregadas con la conexión por identidad administrada (D-204 (1), US-79; verific
 Herramienta (directiva `tool`): `golang.org/x/vuln` v1.9.0 (2026-10-11, BSD de 3 cláusulas), que sube `golang.org/x/mod` a v0.42.0 (2026-10-09) y `golang.org/x/tools` a v0.52.0 (2026-10-10) y suma `golang.org/x/telemetry` (2026-10-10), todos con más de 7 días.
 
 Indirectas: `pgpassfile`, `pgservicefile`, `puddle/v2`, `mfridman/interpolate`, `multierr` (MIT), `go-retry` (Apache-2.0), `x/sync` y `x/text` (BSD de 3 cláusulas). Todas son compatibles con la AGPLv3.
+
+Con Go 1.27.5 (2026-12-22): `golang.org/x/net` sube de v0.61.0 a v0.64.0 porque GO-2026-7051 (`x/net/idna`) y GO-2026-7052 (`x/net/http2`) también se corrigen ahí; el API llega a `x/net/http2` por `src/bd` → `azidentity` → `azure-sdk-for-go/sdk/internal/transport` (`go mod why -m golang.org/x/net`). El `go.mod` de `x/net` v0.64.0 sube `golang.org/x/crypto` de v0.58.0 a v0.60.0, `golang.org/x/text` de v0.43.0 a v0.44.0 y `golang.org/x/sys` de v0.49.0 a v0.50.0, y `go mod tidy` sube `golang.org/x/sync` de v0.24.0 a v0.25.0. Todas tienen más de 7 días según la marca de tiempo de `index.golang.org` (la más nueva, `x/net` v0.64.0, cumplió el 2026-12-15 a las 22:16 UTC) y la misma licencia (BSD de 3 cláusulas).
 
 ## Contraseñas (Argon2id)
 

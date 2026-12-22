@@ -7,12 +7,14 @@ parameters:
   # Cambiar la versión obliga a cambiar también la suma, api/Dockerfile, web/Dockerfile, api/go.mod y web/servidor/go.mod.
   - name: version
     type: string
-    default: 1.27.4
-  # SHA-256 fijado a mano desde https://go.dev/dl/?mode=json (consultado el 2026-11-11). 1.27.4 corrige GO-2026-6859
-  # (net/http) y GO-2026-6848 a GO-2026-6858 (toolchain); entra el día en que la imagen cumple 7 días (D-201).
+    default: 1.27.5
+  # SHA-256 fijado a mano desde https://go.dev/dl/?mode=json (consultado el 2026-12-22). 1.27.5 corrige GO-2026-7037,
+  # GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 y GO-2026-7052 (stdlib: encoding/json, mime/multipart,
+  # net/http, net/http/httputil; ninguna de toolchain); GO-2026-7051 y GO-2026-7052 también piden golang.org/x/net
+  # v0.64.0 en api/go.mod. La imagen cumplió 7 días el 2026-12-18 (D-201).
   - name: sha256
     type: string
-    default: 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+    default: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 
 steps:
   # Se descarga el tarball oficial y se verifica antes de descomprimirlo.
