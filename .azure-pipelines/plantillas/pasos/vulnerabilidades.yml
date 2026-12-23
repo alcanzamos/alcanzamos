@@ -10,7 +10,8 @@
 # obtiene la fecha.
 # Con -format json govulncheck sale con 0 aunque encuentre vulnerabilidades: el script es la única barrera, y se prueba
 # a sí mismo antes. Si govulncheck no termina (sin red, un paquete que no compila) sale con otro código y el paso falla.
-# Una vulnerabilidad solo de módulo (GO-2026-5932, x/crypto/openpgp; api no importa openpgp) no cuenta.
+# Una vulnerabilidad solo de módulo (de un módulo que api requiere pero no llama) no cuenta. Así se informaba
+# GO-2026-5932 (x/crypto/openpgp) hasta el 2026-12-22, cuando x/crypto v0.60.0 dejó de tenerla.
 # El aviso solo vale para fusionar: el despliegue (US-79) falla con cualquier vulnerabilidad alcanzada con arreglo.
 parameters:
   # true (la revisión diaria): si la revisión solo advierte (sale con 0 e imprime un `##vso[task.logissue

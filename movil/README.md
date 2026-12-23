@@ -551,7 +551,7 @@ Versiones fijadas sin `~` ni `^`, verificadas en el registro de npm el 2026-10-2
 
 ### Vulnerabilidades (`npm run auditoria`)
 
-**Desde D-182 (expo 58.0.22, `@expo/cli` 58.1.18) `zod` ya no llega por `expo`: `auditoria-excepciones.json` está vacío y la auditoría pasa sin excepciones. `npm ls zod` solo lo muestra por `eslint-plugin-react-hooks`, que es de desarrollo. Lo que sigue es la historia de la excepción.** Antes, `npm audit --omit=dev --audit-level=high` falla con el aviso de `zod` (abajo). En vez de silenciarlo para todo el proyecto, `scripts/auditoria.mjs` corre `npm audit --omit=dev --json` y falla con:
+**Desde D-182 (expo 58.0.22, `@expo/cli` 58.1.18) `zod` ya no llega por `expo`: `auditoria-excepciones.json` quedó vacío y la auditoría pasó sin excepciones hasta el 2026-12-22, cuando entró la de domutils (abajo). `npm ls zod` solo lo muestra por `eslint-plugin-react-hooks`, que es de desarrollo. Lo que sigue es la historia de la excepción.** Antes, `npm audit --omit=dev --audit-level=high` falla con el aviso de `zod` (abajo). En vez de silenciarlo para todo el proyecto, `scripts/auditoria.mjs` corre `npm audit --omit=dev --json` y falla con:
 
 - todo aviso alto o crítico que no esté en `auditoria-excepciones.json`;
 - toda excepción que ya no se reporta (quedó obsoleta: se quita);
@@ -567,14 +567,22 @@ Cada excepción trae el GHSA, el paquete, las rutas de dependencias (que muestra
 - **No entra en la app:** en el paquete de `npx expo export --platform android` no aparecen `Invalid binary plist`, `parseOpenStep`, `bplist00`, `simple-plist`, `pbxProject` ni `xmlbuilder` (revisado a mano; `comprobar-bundle` no busca `plist` porque no hay excepción que lo necesite).
 - **Cuándo se quita:** cuando `xcode`, `simple-plist` o `@expo/config-plugins` traigan `plist` 5.0.1 o posterior por su cuenta (o dejen de traerlo). Se revisa con `npm ls plist` al subir Expo; si el `overrides` sobra, se borra y se regenera el lockfile.
 
-### `node-forge`, `zod`, `argparse` y `caniuse-lite` no entran en la app (`npm run comprobar-bundle`)
+**domutils 3.2.2 (2026-12-22, hora de Bogotá), con excepción hasta el 2027-01-15.** `npm run auditoria` falló con GHSA-42h4-gpjh-8xhf (alto: `removeSubsets()` gasta CPU en proporción al cuadrado de los nodos con documentos muy anidados o anchos; afectadas `>= 1.3.0, <= 4.0.2`, corregida en 4.1.0; publicado el 2026-12-22), que llega por `react-native-svg > css-select > domutils`. No se puede hacer como con `plist`: no hay corrección para domutils 3, `css-select` 5.2.2 pide `domutils ^3.0.1` y ninguna versión de `react-native-svg` (la última, 15.16.2, pide `css-select ^5.1.0`) usa `css-select` 7, la primera con domutils 4; forzar la 4.1.0 sería un salto mayor fuera del rango (otro `domhandler`, solo ESM). Por decisión del dueño va como excepción en `auditoria-excepciones.json`, con `revisar_antes_de` **2027-01-15**, antes de la salida a producción del 2027-01-18.
 
-La excepción de `zod` (y, antes de D-166, la de `node-forge`) se apoya en que ningún archivo de la app los importa; el script sigue comprobando los dos. Desde D-182 también comprueba `argparse` y `caniuse-lite`: sus excepciones de licencia son permanentes y «no van en la app» lo prueba el pipeline. `scripts/comprobar-bundle.mjs` lo comprueba: corre `npx expo export --platform android` en una carpeta temporal fuera del repositorio y busca en el paquete de JavaScript el nombre y cadenas propias de cada paquete, porque Metro no deja las rutas de los módulos (`MARCAS_POR_PAQUETE` en `scripts/bundle-logica.mjs`):
+- **No entra en la app:** `css-select` solo lo carga el subpaquete `react-native-svg/css` (`SvgCss`), que la app no importa (usa `Svg`, `Circle`, `Path`, `Rect` y `SvgXml`); además ese subpaquete le pasa a `css-select` su propio `removeSubsets`. `npm run comprobar-bundle` busca las marcas de `css-select` y `domutils` (abajo) y falla si entran: probado con un `import` temporal de `react-native-svg/css` (falla por los dos) y otro solo de `domutils` (falla por domutils); sin ellos, pasa.
+- **Segundo aviso, el mismo día:** GHSA-67qx-9g9r-35qr (alto: `getFeed()`, el código de feeds de `feeds.js`, multiplica los objetos `media` con ítems anidados; afectadas `>= 2.8.0, <= 4.0.2`, corregida en 4.1.0; publicado el 2026-12-22 a las 14:48) tiene su propia excepción, con la misma cadena, la misma decisión del dueño y el mismo `revisar_antes_de` **2027-01-15**. `css-select` no llama a `getFeed()`, y las marcas de domutils de `comprobar-bundle` son justamente campos de feeds de `feeds.js`.
+- **Cuándo se quita:** cuando `react-native-svg` publique una versión con `css-select` 7 (y domutils 4.1.0 o posterior) que cumpla 7 días; se sube, se borra la excepción y la auditoría debe pasar sin ella. Si el 2027-01-15 sigue sin existir, el dueño decide antes de que venza.
+
+### `node-forge`, `zod`, `argparse`, `caniuse-lite`, `css-select` y `domutils` no entran en la app (`npm run comprobar-bundle`)
+
+La excepción de `zod` (y, antes de D-166, la de `node-forge`) se apoya en que ningún archivo de la app los importa; el script sigue comprobando los dos. Desde D-182 también comprueba `argparse` y `caniuse-lite`: sus excepciones de licencia son permanentes y «no van en la app» lo prueba el pipeline. Desde el 2026-12-22 comprueba `css-select` y `domutils`, en los que se apoya la excepción de GHSA-42h4-gpjh-8xhf (arriba). `scripts/comprobar-bundle.mjs` lo comprueba: corre `npx expo export --platform android` en una carpeta temporal fuera del repositorio y busca en el paquete de JavaScript el nombre y cadenas propias de cada paquete, porque Metro no deja las rutas de los módulos (`MARCAS_POR_PAQUETE` en `scripts/bundle-logica.mjs`):
 
 - `node-forge`: `RSASSA-PKCS1-V1_5` y el prefijo de OID `1.2.840.113549`.
 - `zod`: `ZodError`, `invalid_type`, `too_small` e `invalid_enum_value` (valores de datos, que sobreviven a la minificación y aparecen en el bytecode de Hermes).
 - `argparse`: `node_modules/argparse`, `ArgumentParser`, `ArgumentError` y `add_argument`.
 - `caniuse-lite`: `node_modules/caniuse-lite` y `caniuse-lite`.
+- `css-select`: `node_modules/css-select`, `Pseudo-elements are not supported by css-select`, `Unknown pseudo-class` y `_flexibleDescendant` (mensajes de error y una propiedad propia).
+- `domutils`: `node_modules/domutils`, `managingEditor`, `lastBuildDate` y `samplingrate` (campos de feeds RSS de su `feeds.js`). No se busca el nombre suelto: Hermes guarda la ruta del archivo de entrada, que vive en `TMPDIR`, y una carpeta temporal con «domutils» en el nombre dio un falso positivo.
 
 Falla, nombrando el paquete, si aparecen en algún archivo o si no se generó ningún paquete. Probado con un `import` temporal de cada paquete: falla; sin él, pasa (D-150, D-154).
 

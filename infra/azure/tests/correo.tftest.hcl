@@ -9,6 +9,13 @@ mock_provider "azurerm" {
     }
   }
 
+  # El presupuesto del grupo valida la forma del ID del grupo.
+  mock_data "azurerm_resource_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    }
+  }
+
   mock_data "azurerm_user_assigned_identity" {
     defaults = {
       id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id"
@@ -90,9 +97,12 @@ override_data {
 }
 
 variables {
-  subscription_id = "00000000-0000-0000-0000-000000000000"
-  imagen_api      = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-  ghcr_usuario    = "usuario-de-prueba"
+  subscription_id           = "00000000-0000-0000-0000-000000000000"
+  imagen_api                = "ghcr.io/alcanzamos/alcanzamos-api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  ghcr_usuario              = "usuario-de-prueba"
+  imagen_web                = "ghcr.io/alcanzamos/alcanzamos-web@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  imagen_psql               = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  presupuesto_del_grupo_usd = 10
 }
 
 # Azure Communication Services queda descartado (D-205 (6)): ningún .tf de la raíz declara sus recursos, ni CORREO_ENDPOINT, ni la
@@ -102,6 +112,7 @@ run "sin_acs_ni_correo_endpoint" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
@@ -123,15 +134,16 @@ run "produccion_api_y_tareas_con_cpaas" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
   }
 
   assert {
     condition = alltrue([
       for envs in [azurerm_container_app.api.template[0].container[0].env, azurerm_container_app_job.tareas.template[0].container[0].env] :
-      toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE"])
+      toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE", "CORREO_PRIVACIDAD", "URL_PUBLICA"])
     ])
-    error_message = "El API y caj-tareas llevan exactamente estas variables: las de la base, CORREO_SMTP, CORREO_USUARIO, CORREO_CONTRASENA y CORREO_REMITENTE. CORREO_ENDPOINT no existe."
+    error_message = "El API y caj-tareas llevan exactamente estas variables: las de la base, CORREO_SMTP, CORREO_USUARIO, CORREO_CONTRASENA, CORREO_REMITENTE, CORREO_PRIVACIDAD y URL_PUBLICA. CORREO_ENDPOINT no existe."
   }
 
   assert {
@@ -197,7 +209,7 @@ run "uat_api_y_tareas_con_cpaas" {
     condition = alltrue([
       for envs in [azurerm_container_app.api.template[0].container[0].env, azurerm_container_app_job.tareas.template[0].container[0].env] :
       alltrue([
-        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE"]),
+        toset([for e in envs : e.name]) == toset(["PGHOST", "PGDATABASE", "PGUSER", "PGSSLMODE", "AZURE_CLIENT_ID", "CORREO_SMTP", "CORREO_USUARIO", "CORREO_CONTRASENA", "CORREO_REMITENTE", "CORREO_PRIVACIDAD", "URL_PUBLICA"]),
         [for e in envs : e.value if e.name == "CORREO_SMTP"] == ["smtp.zeptomail.com:587"],
         [for e in envs : e.value if e.name == "CORREO_USUARIO"] == ["emailapikey"],
         [for e in envs : e.value if e.name == "CORREO_REMITENTE"] == ["no-responder@avisos-uat.alcanzamos.co"],
@@ -272,6 +284,7 @@ run "rechaza_remitente_sin_arroba" {
 
   variables {
     ambiente          = "produccion"
+    postgres_zona     = "1"
     dominio_de_correo = "avisos.alcanzamos.co"
     correo_remitente  = "no-responder"
   }

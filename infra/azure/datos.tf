@@ -11,7 +11,7 @@ resource "azurerm_postgresql_flexible_server" "datos" {
   public_network_access_enabled = false
   delegated_subnet_id           = azurerm_subnet.postgres.id
   private_dns_zone_id           = azurerm_private_dns_zone.postgres.id
-  zone                          = "1"
+  zone                          = var.postgres_zona
 
   # Respaldo en la región pareada (Central US) solo en producción (D-208). Azure solo deja activarlo al crear el servidor: si
   # producción se crea sin él, no se puede encender después sin recrear el servidor.
@@ -25,8 +25,13 @@ resource "azurerm_postgresql_flexible_server" "datos" {
 
   tags = local.etiquetas
 
-  # El servidor se crea con la zona ya enlazada a la red; si no, no resuelve su nombre.
+  # El servidor se crea con la zona DNS ya enlazada a la red; si no, no resuelve su nombre.
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
+
+  # La zona de disponibilidad se fija al crear el servidor. Sin zona (UAT), Azure asigna una, y no se toma como un cambio.
+  lifecycle {
+    ignore_changes = [zone]
+  }
 }
 
 # Administradores de Entra: el migrador (crea el esquema y el rol del API) y caj-psql (acceso manual con registro). Ni el dueño ni el API
