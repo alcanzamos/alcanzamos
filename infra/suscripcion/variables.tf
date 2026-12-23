@@ -1,5 +1,5 @@
 variable "subscription_id" {
-  description = "Suscripción de pago por uso, la misma para los dos ambientes (D-205 (11), E11-INF 2.17). Se pasa al aplicar."
+  description = "Suscripción que se prepara: la de pago por uso, de producción, o la Azure for Students del SENA, donde va UAT por ahora. Se pasa al aplicar."
   type        = string
 
   validation {
@@ -8,22 +8,70 @@ variable "subscription_id" {
   }
 }
 
-variable "correos_de_alerta" {
-  description = "Correos que reciben los avisos de los presupuestos de la suscripción (T9). Va al estado local del dueño y no se sube al repositorio."
-  type        = list(string)
+# Inquilino de Entra de la suscripción. Sin valor, el del inicio de sesión. Se pasa para que el proveedor no entre a otro inquilino por error.
+variable "tenant_id" {
+  description = "ID (GUID) del inquilino de Entra de la suscripción. Sin valor, el de la sesión de Azure."
+  type        = string
+  default     = null
 
   validation {
-    condition     = length(var.correos_de_alerta) > 0 && alltrue([for c in var.correos_de_alerta : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", c))])
+    condition     = var.tenant_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", coalesce(var.tenant_id, "-")))
+    error_message = "El inquilino es un GUID (8-4-4-4-12 hexadecimales), no un nombre de dominio."
+  }
+}
+
+# Qué suscripción es (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA). Cambia las regiones
+# permitidas, la ubicación de las identidades de la política y si lleva los presupuestos de la suscripción. Lo demás es igual.
+variable "oferta" {
+  description = "Oferta de la suscripción: «pago-por-uso» (producción, eastus2, con presupuestos) o «estudiante» (Azure for Students del SENA, UAT, mexicocentral, sin presupuestos de este código)."
+  type        = string
+  default     = "pago-por-uso"
+  nullable    = false
+
+  validation {
+    condition     = contains(["pago-por-uso", "estudiante"], var.oferta)
+    error_message = "La oferta es «pago-por-uso» o «estudiante»."
+  }
+}
+
+variable "correos_de_alerta" {
+  description = "Correos que reciben los avisos de los presupuestos de la suscripción de pago por uso (T9). Va al estado local del dueño y no se sube al repositorio. La de estudiante los rechaza."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.oferta != "pago-por-uso" || var.correos_de_alerta != null
+    error_message = "La suscripción de pago por uso necesita los correos de los avisos de sus presupuestos."
+  }
+
+  validation {
+    condition     = var.oferta == "pago-por-uso" || var.correos_de_alerta == null
+    error_message = "La suscripción de estudiante no lleva presupuestos de este código: no se pasan correos_de_alerta (el dueño ya tiene allí su presupuesto)."
+  }
+
+  validation {
+    condition     = try(length(var.correos_de_alerta) > 0 && alltrue([for c in var.correos_de_alerta : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", c))]), var.correos_de_alerta == null)
     error_message = "Hace falta al menos un correo, y cada uno debe tener la forma usuario@dominio."
   }
 }
 
 variable "presupuesto_inicio" {
-  description = "Inicio de los presupuestos: el primer día de un mes, en UTC, por ejemplo 2026-12-01T00:00:00Z. Azure lo pide así y no admite un mes ya pasado."
+  description = "Inicio de los presupuestos de la suscripción de pago por uso: el primer día de un mes, en UTC, por ejemplo 2026-12-01T00:00:00Z. Azure lo pide así y no admite un mes ya pasado. La de estudiante lo rechaza."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$", var.presupuesto_inicio))
+    condition     = var.oferta != "pago-por-uso" || var.presupuesto_inicio != null
+    error_message = "La suscripción de pago por uso necesita el inicio de sus presupuestos."
+  }
+
+  validation {
+    condition     = var.oferta == "pago-por-uso" || var.presupuesto_inicio == null
+    error_message = "La suscripción de estudiante no lleva presupuestos de este código: no se pasa presupuesto_inicio (el dueño ya tiene allí su presupuesto)."
+  }
+
+  validation {
+    condition     = var.presupuesto_inicio == null || can(regex("^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$", coalesce(var.presupuesto_inicio, "-")))
     error_message = "El inicio debe ser el primer día de un mes, con la forma AAAA-MM-01T00:00:00Z."
   }
 }
