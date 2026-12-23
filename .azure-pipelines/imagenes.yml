@@ -1,8 +1,9 @@
 # Pipeline de imágenes por digest: la primera de las tres partes del despliegue por etiqueta (E17-ECO 11.5; D-200 (8)(b) y (9);
 # D-205 (10); decisión «Partir el pipeline» de la sesión de arquitectura del 2026-12-22). Cuando el dueño crea una etiqueta `v*`,
-# construye una sola vez la imagen del API (api/Dockerfile) y la de la web (web/Dockerfile, ca-web), las sube a ghcr.io y deja sus
-# digests para la infraestructura. No despliega, no corre OpenTofu y no entra a Azure: eso lo hacen las partes siguientes, que leen
-# el artefacto de esta corrida.
+# construye una sola vez la imagen del API (api/Dockerfile) y la de la web (web/Dockerfile, ca-web), las sube a ghcr.io, copia a
+# ghcr.io la imagen oficial de PostgreSQL 18 de caj-psql (D-207, nota del 2026-11-20) y deja los tres digests para la
+# infraestructura. No despliega, no corre OpenTofu y no entra a Azure: eso lo hacen las partes siguientes, que leen el artefacto de
+# esta corrida.
 #
 # Disparo (D-200 (9)(c) y (10); E17-ECO 11.3 a 11.5):
 # - solo una etiqueta `v*`: ninguna rama (`branches: exclude: '*'`), ningún PR (`pr: none`) y ninguna programación;
@@ -26,39 +27,51 @@
 # solo si todas pasaron. pruebas/imagenes.py comprueba que estas etapas sigan siendo las del control y que cada etapa use solo su
 # plantilla, sin trabajos escritos aquí.
 #
-# Publicación (plantillas/imagenes/publicar.yml, construir.yml y subir.yml):
+# Publicación (plantillas/imagenes/publicar.yml, construir.yml, copiar.yml y subir.yml):
 # - `docker build` con el Dockerfile de siempre, con las bases fijadas por digest (regla de los 7 días, D-201), para linux/amd64,
 #   sin atestaciones (un solo manifiesto), con la etiqueta de Docker `alcanzamos.ci=imagenes` y las de OCI:
 #   `org.opencontainers.image.source` vincula el paquete a alcanzamos/alcanzamos. Se construyen las dos antes de subir ninguna;
 # - `docker push` a ghcr.io/alcanzamos/alcanzamos-api y ghcr.io/alcanzamos/alcanzamos-web con la versión como etiqueta. El digest
 #   sale de la salida de `docker push`;
-# - credencial: el token clásico con solo `write:packages` (D-200 (9)(a)), en la variable secreta GHCR_TOKEN_ESCRITURA del grupo
-#   de variables `ghcr-escritura` de la Library de Azure DevOps, y el usuario de GitHub en GHCR_USUARIO del mismo grupo. Solo la
-#   etapa `publicar` usa el grupo (`variables: - group:` en la etapa, no en el pipeline): los controles del grupo (Approvals and
-#   checks: Branch control sobre refs/tags/v* y un Approval del dueño) se evalúan antes de esa etapa y ninguna otra recibe el
-#   token. Si Branch control rechaza refs/tags/v* (no acepta etiquetas), el dueño lo quita y deja el Approval: el grupo sigue
-#   restringido por los permisos de pipeline (solo este pipeline lo usa). Lo que entra por el bloque `variables` del YAML no se
-#   cambia al encolar una corrida (el pipeline no define GHCR_* en su interfaz). El token entra solo al paso que sube, por `env`,
-#   y llega a `docker login --password-stdin` por la entrada estándar: nunca va en la línea de órdenes ni en el registro. La
-#   sesión de docker se guarda en una carpeta de $(Agent.TempDirectory) (DOCKER_CONFIG), no en la del usuario del agente; se cierra
-#   al terminar el paso y otra vez al final del trabajo, y el agente borra esa carpeta al terminar el trabajo.
+# - copia sin reconstruir a ghcr.io/alcanzamos/alcanzamos-psql, con la versión como etiqueta, del manifiesto linux/amd64 de
+#   postgres:18.6-alpine, la imagen fijada por digest con que se prueba el API (POSTGRES_IMAGEN de plantillas/api.yml). Va de
+#   registro a registro, por digest y tal cual (`docker buildx imagetools create --prefer-index=false`). Antes de entrar a ghcr.io
+#   comprueba los bytes del índice fijado, su única entrada linux/amd64, los bytes del manifiesto, la regla de los 7 días (la fecha
+#   de la imagen) y la copia en seco; después, que ghcr.io tenga ese mismo digest. Cualquier diferencia falla sin anotar
+#   imagen_psql. Se copia antes de subir las otras dos, y volver a copiar da el mismo digest. La copia no lleva la etiqueta OCI
+#   `source`, que cambiaría el digest: el dueño vincula el paquete a mano;
+# - credencial (la misma en subir.yml y en copiar.yml): el token clásico con solo `write:packages` (D-200 (9)(a)), en la variable
+#   secreta GHCR_TOKEN_ESCRITURA del grupo de variables `ghcr-escritura` de la Library de Azure DevOps, y el usuario de GitHub en
+#   GHCR_USUARIO del mismo grupo. Solo la etapa `publicar` usa el grupo (`variables: - group:` en la etapa, no en el pipeline):
+#   los controles del grupo (Approvals and checks: Branch control sobre refs/tags/v* y un Approval del dueño) se evalúan antes
+#   de esa etapa y ninguna otra recibe el token. Si Branch control rechaza refs/tags/v* (no acepta etiquetas), el dueño lo quita
+#   y deja el Approval: el grupo sigue restringido por los permisos de pipeline (solo este pipeline lo usa). Lo que entra por el
+#   bloque `variables` del YAML no se cambia al encolar una corrida (el pipeline no define GHCR_* en su interfaz). El token entra
+#   solo a los pasos que suben y que copian, por `env`, y llega a `docker login --password-stdin` por la entrada estándar: nunca
+#   va en la línea de órdenes ni en el registro. La sesión de docker se guarda en una carpeta de $(Agent.TempDirectory)
+#   (DOCKER_CONFIG), no en la del usuario del agente; se cierra al terminar cada paso y otra vez al final del trabajo, y el agente
+#   borra esa carpeta al terminar el trabajo.
 #   En el agente no puede haber un ayudante de credenciales de docker (docker-credential-pass ni docker-credential-secretservice en
 #   el PATH): con un DOCKER_CONFIG sin `credsStore`, docker usaría ese almacén y el token saldría de la carpeta temporal;
-# - artefacto `imagenes`: imagenes.tfvars (imagen_api e imagen_web, solo por digest, con la forma que valida infra/azure),
-#   imagenes.json (versión, commit y los dos digests) y resumen.md, que también se ve en la pestaña Extensions de la corrida;
+# - artefacto `imagenes`: imagenes.tfvars (imagen_api, imagen_web e imagen_psql, solo por digest, con la forma que valida
+#   infra/azure), imagenes.json (versión, commit y los tres digests) y resumen.md, que también se ve en la pestaña Extensions de
+#   la corrida. Si falta un digest, no hay artefacto;
 # - al final, con condition: always(), se quitan por nombre las dos imágenes de la corrida, solo si llevan la etiqueta
 #   `alcanzamos.ci=imagenes` (AGENTS.md: nunca prune). Las bases fijadas por digest quedan (mantenimiento mensual, D-213).
 # Volver a correr la misma etiqueta (o solo `publicar`) construye otra vez: la imagen nueva no tiene por qué dar el mismo digest, y
 # la etiqueta de la versión en ghcr.io pasa al digest nuevo. Por eso nada se despliega por la etiqueta: cada parte siguiente del
 # despliegue se ata al artefacto `imagenes` de una sola corrida (su id) y despliega esos digests, los mismos en UAT y en producción.
-# Si `docker push` del API pasa y el de la web falla, la imagen del API queda en ghcr.io con la etiqueta de la versión, pero la
-# corrida falla sin publicar el artefacto: no hay nada que desplegar hasta que una corrida suba las dos y deje sus digests.
+# Si `docker push` del API pasa y el de la web falla, la imagen del API (y la copia de PostgreSQL) quedan en ghcr.io con la etiqueta
+# de la versión, pero la corrida falla sin publicar el artefacto: no hay nada que desplegar hasta que una corrida suba las tres y
+# deje sus digests.
 #
 # Lo que hace el dueño antes de la primera etiqueta: crear este pipeline en Azure DevOps sobre este archivo; el grupo de variables
 # `ghcr-escritura` (GHCR_TOKEN_ESCRITURA secreta y GHCR_USUARIO) con permiso solo para este pipeline, con Branch control sobre
 # refs/tags/v* y con un Approval suyo (si Branch control rechaza refs/tags/v*, lo quita y deja el Approval); apagar en el pipeline
 # los PR de forks y los secretos para forks; permitir el pool `alcanzamos-local` en la primera corrida; y el ruleset de etiquetas
-# en GitHub. La fecha de vencimiento del token se anota como la del token de D-167.
+# en GitHub. La fecha de vencimiento del token se anota como la del token de D-167. Después de la primera corrida, en GitHub: dejar
+# los tres paquetes (alcanzamos-api, alcanzamos-web y alcanzamos-psql) en «Private» y vinculados a alcanzamos/alcanzamos; el de
+# PostgreSQL se vincula a mano, porque la copia no lleva la etiqueta OCI `source`.
 trigger:
   branches:
     exclude:
@@ -133,7 +146,7 @@ stages:
 
   # Solo si todas las barreras pasaron: una etapa que falla, se cancela o se salta deja la corrida sin publicar.
   - stage: publicar
-    displayName: Construir y subir las dos imágenes a ghcr.io y dejar sus digests
+    displayName: Construir y subir el API y la web, copiar PostgreSQL a ghcr.io y dejar los tres digests
     dependsOn:
       - etiqueta
       - comun
