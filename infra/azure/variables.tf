@@ -1,6 +1,18 @@
 variable "subscription_id" {
-  description = "Suscripción de pago por uso, la misma para los dos ambientes (D-205 (11), E11-INF 2.17). Se pasa al aplicar."
+  description = "Suscripción del ambiente: la de pago por uso en producción; en UAT, por ahora, la Azure for Students del SENA. Se pasa al aplicar."
   type        = string
+}
+
+# Inquilino de Entra de la suscripción. Sin valor, el del inicio de sesión. Se pasa para que el proveedor no entre a otro inquilino por error.
+variable "tenant_id" {
+  description = "ID (GUID) del inquilino de Entra de la suscripción del ambiente. Sin valor, el de la sesión de Azure o el de la conexión federada."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.tenant_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", coalesce(var.tenant_id, "-")))
+    error_message = "El inquilino es un GUID (8-4-4-4-12 hexadecimales), no un nombre de dominio."
+  }
 }
 
 # Solo por digest (D-200 (8)(b)): UAT despliega el digest que construyó el pipeline y producción, ese mismo digest.

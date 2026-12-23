@@ -1,18 +1,21 @@
-# Un bootstrap por ambiente, los dos en la misma suscripción de pago por uso, cada uno con su grupo, su estado
-# y su identidad de pipeline (D-205 (11), E11-INF 2.17): mismos nombres que infra/azure.
+# Un bootstrap por ambiente, en la suscripción de ese ambiente, cada uno con su grupo, su estado y su identidad de pipeline
+# (E11-INF 2.17): mismos nombres que infra/azure. Producción va en la de pago por uso, en eastus2; UAT, por ahora, en la Azure for
+# Students del SENA, en mexicocentral (decisión del dueño del 2026-12-22).
 locals {
   abreviatura = {
     uat        = "uat"
     produccion = "prod"
   }
-  # East US 2 (D-208): sufijo -eus2.
-  region = "eus2"
-  sufijo = "alcanzamos-${local.abreviatura[var.ambiente]}-${local.region}"
-  # Cuenta del estado: única en todo Azure, de 3 a 24 letras minúsculas y números.
-  cuenta_de_estado = {
-    uat        = "stalcanzamostfuateus2"
-    produccion = "stalcanzamostfeus2"
+  # Sufijo de la región en los nombres (Microsoft Cloud Adoption Framework): eus2 para East US 2 (D-208) y mxc para México Central.
+  abreviatura_de_region = {
+    eastus2       = "eus2"
+    mexicocentral = "mxc"
   }
+  region = local.abreviatura_de_region[var.ubicacion]
+  sufijo = "alcanzamos-${local.abreviatura[var.ambiente]}-${local.region}"
+  # Cuenta del estado: única en todo Azure, de 3 a 24 letras minúsculas y números. Producción conserva stalcanzamostfeus2; UAT agrega «uat»
+  # (stalcanzamostfuateus2 en eastus2, stalcanzamostfuatmxc en mexicocentral).
+  cuenta_de_estado = "stalcanzamostf${var.ambiente == "uat" ? "uat" : ""}${local.region}"
   etiquetas = {
     proyecto = "alcanzamos"
     ambiente = var.ambiente
@@ -28,7 +31,7 @@ resource "azurerm_resource_group" "principal" {
 
 # Estado remoto de OpenTofu, sin acceso por clave compartida.
 resource "azurerm_storage_account" "estado" {
-  name                            = local.cuenta_de_estado[var.ambiente]
+  name                            = local.cuenta_de_estado
   resource_group_name             = azurerm_resource_group.principal.name
   location                        = azurerm_resource_group.principal.location
   account_tier                    = "Standard"

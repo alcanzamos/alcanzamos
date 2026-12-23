@@ -1,5 +1,5 @@
 variable "ambiente" {
-  description = "Ambiente al que se asignan los roles: uat o produccion, los dos en la misma suscripción de pago por uso (D-205 (11)). Forma los nombres del Key Vault y de las identidades."
+  description = "Ambiente al que se asignan los roles: uat o produccion, cada uno en la suscripción que le toca. Forma los nombres del Key Vault y de las identidades."
   type        = string
 
   validation {
@@ -9,8 +9,39 @@ variable "ambiente" {
 }
 
 variable "subscription_id" {
-  description = "Suscripción de pago por uso, la misma para los dos ambientes (D-205 (11), E11-INF 2.17)."
+  description = "Suscripción del ambiente: la de pago por uso en producción; en UAT, por ahora, la Azure for Students del SENA."
   type        = string
+}
+
+# Inquilino de Entra de la suscripción. Sin valor, el del inicio de sesión. Se pasa para que el proveedor no entre a otro inquilino por error.
+variable "tenant_id" {
+  description = "ID (GUID) del inquilino de Entra de la suscripción del ambiente. Sin valor, el de la sesión de Azure."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.tenant_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", coalesce(var.tenant_id, "-")))
+    error_message = "El inquilino es un GUID (8-4-4-4-12 hexadecimales), no un nombre de dominio."
+  }
+}
+
+# Producción va en East US 2 (D-208). UAT va en mexicocentral mientras esté en la suscripción del SENA, cuya política solo permite cinco
+# regiones: es la permitida más cercana (decisión del dueño del 2026-12-22). La región forma el sufijo de los nombres: igual que en el bootstrap.
+variable "ubicacion" {
+  description = "Región del ambiente, la misma del bootstrap: eastus2 (sufijo eus2) o mexicocentral (sufijo mxc). Producción solo eastus2. UAT en la suscripción del SENA, mexicocentral."
+  type        = string
+  default     = "eastus2"
+  nullable    = false
+
+  validation {
+    condition     = contains(["eastus2", "mexicocentral"], var.ubicacion)
+    error_message = "La región es eastus2 o mexicocentral."
+  }
+
+  validation {
+    condition     = var.ambiente != "produccion" || var.ubicacion == "eastus2"
+    error_message = "Producción va en eastus2 (D-208): mexicocentral no tiene respaldo georredundante."
+  }
 }
 
 variable "dueno_object_id" {
