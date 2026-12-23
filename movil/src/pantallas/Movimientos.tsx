@@ -9,6 +9,7 @@ import { listarPendientes, type Pendientes } from '../api/repeticiones';
 import { reiniciarBorrador } from '../borradorDeRegistro';
 import { Aviso } from '../componentes/Aviso';
 import { Boton, BotonDeTexto } from '../componentes/Boton';
+import { ChatFlotante } from '../componentes/ChatFlotante';
 import { cifras } from '../componentes/Cifras';
 import { ChipsDeEleccion } from '../componentes/ChipsDeEleccion';
 import { HojaDeElecciones } from '../componentes/HojaDeElecciones';
@@ -124,105 +125,107 @@ export function Movimientos({ navigation, route }: NativeStackScreenProps<Rutas,
 
   return (
     <View style={estilos.pantalla}>
-      <Pantalla conBarra estado={route.params?.aviso}>
-        {estado.fase === 'error' && (
-          <>
-            <Aviso {...estado.aviso} />
-            <Boton
-              variante="secundario"
-              alTocar={() => {
-                setEstado({ fase: 'cargando' });
-                cargar();
-              }}
-            >
-              {textos.acciones.intentarDeNuevo}
-            </Boton>
-          </>
-        )}
-        {porConfirmar && porConfirmar.pendientes.length > 0 && !categoria && (
-          <PorConfirmar
-            datos={porConfirmar}
-            refDelTitulo={tituloDePorConfirmar}
-            navigation={navigation}
-            alEmpezar={() => navigation.setParams({ aviso: undefined })}
-            // Después de confirmar se vuelve a pedir lo pendiente y la lista, sin vaciar la pantalla. El foco va ya al título
-            // (la fila que se confirmó se va al recargar), y otra vez a la lista si con esta fecha se acabaron las pendientes.
-            alTerminar={(aviso) => {
-              navigation.setParams({ aviso });
-              despuesDeConfirmar.current = true;
-              cargar();
-              llevarFoco(tituloDePorConfirmar);
-            }}
-            refrescar={cargar}
-          />
-        )}
-        {datos && (
-          <>
-            <ChipsDeEleccion
-              ref={filtroDePeriodo}
-              etiqueta={m.periodo}
-              enFila
-              opciones={periodos.map((p) => ({ valor: p, etiqueta: mesEnPalabras(p) ?? p }))}
-              valor={periodoElegido}
-              alElegir={(p) => filtrar(p, categoria)}
-            />
-            <BotonDeTexto alTocar={() => setVerMeses(true)}>{m.otroMes}</BotonDeTexto>
-            <HojaDeElecciones
-              visible={verMeses}
-              alCerrar={() => setVerMeses(false)}
-              opciones={datos.meses.map((mes) => ({ valor: mes, etiqueta: mesEnPalabras(mes, true) ?? mes }))}
-              valor={periodoElegido}
-              alElegir={(mes) => filtrar(mes, categoria)}
-            />
-            <ChipsDeEleccion
-              etiqueta={textos.registro.categoria.etiqueta}
-              enFila
-              opciones={[{ valor: TODAS, etiqueta: m.todas }, ...chips.map((id) => ({ valor: id, etiqueta: nombreDeCategoria(id) }))]}
-              valor={categoria ?? TODAS}
-              alElegir={(id) => filtrar(periodoElegido, id === TODAS ? null : id)}
-            />
-            <BotonDeTexto alTocar={() => setVerTodas(true)}>{textos.registro.categoria.verTodas}</BotonDeTexto>
-            <HojaDeElecciones
-              visible={verTodas}
-              alCerrar={() => setVerTodas(false)}
-              opciones={datos.categorias.map((c) => ({ valor: c.categoria_id, etiqueta: nombreDeCategoria(c.categoria_id) }))}
-              valor={categoria}
-              alElegir={(id) => filtrar(periodoElegido, id)}
-            />
-            {datos.resumen.movimientos > 0 && (
-              <Texto
-                variante="ayuda"
-                etiqueta={categoria ? resumenDeCategoria(montoHablado(totalCentavos)) : undefined}
+      <ChatFlotante navegacion={navigation}>
+        <Pantalla conBarra estado={route.params?.aviso}>
+          {estado.fase === 'error' && (
+            <>
+              <Aviso {...estado.aviso} />
+              <Boton
+                variante="secundario"
+                alTocar={() => {
+                  setEstado({ fase: 'cargando' });
+                  cargar();
+                }}
               >
-                {categoria ? resumenDeCategoria(formatearPesos(totalCentavos)) : cuantos}
-              </Texto>
-            )}
-            {porDia(datos.movimientos).map(({ fecha, filas }) => (
-              <View key={fecha} style={estilos.dia}>
-                <Text accessibilityRole="header" style={estilos.tituloDelDia}>
-                  {cifras(tituloDelDia(fecha, hoy))}
-                </Text>
-                <View style={estilos.tarjeta}>
-                  {filas.map((fila) => (
-                    <Fila key={fila.id} fila={fila} alTocar={() => navigation.navigate('DetalleDeMovimiento', { movimiento: fila })} />
-                  ))}
+                {textos.acciones.intentarDeNuevo}
+              </Boton>
+            </>
+          )}
+          {porConfirmar && porConfirmar.pendientes.length > 0 && !categoria && (
+            <PorConfirmar
+              datos={porConfirmar}
+              refDelTitulo={tituloDePorConfirmar}
+              navigation={navigation}
+              alEmpezar={() => navigation.setParams({ aviso: undefined })}
+              // Después de confirmar se vuelve a pedir lo pendiente y la lista, sin vaciar la pantalla. El foco va ya al título
+              // (la fila que se confirmó se va al recargar), y otra vez a la lista si con esta fecha se acabaron las pendientes.
+              alTerminar={(aviso) => {
+                navigation.setParams({ aviso });
+                despuesDeConfirmar.current = true;
+                cargar();
+                llevarFoco(tituloDePorConfirmar);
+              }}
+              refrescar={cargar}
+            />
+          )}
+          {datos && (
+            <>
+              <ChipsDeEleccion
+                ref={filtroDePeriodo}
+                etiqueta={m.periodo}
+                enFila
+                opciones={periodos.map((p) => ({ valor: p, etiqueta: mesEnPalabras(p) ?? p }))}
+                valor={periodoElegido}
+                alElegir={(p) => filtrar(p, categoria)}
+              />
+              <BotonDeTexto alTocar={() => setVerMeses(true)}>{m.otroMes}</BotonDeTexto>
+              <HojaDeElecciones
+                visible={verMeses}
+                alCerrar={() => setVerMeses(false)}
+                opciones={datos.meses.map((mes) => ({ valor: mes, etiqueta: mesEnPalabras(mes, true) ?? mes }))}
+                valor={periodoElegido}
+                alElegir={(mes) => filtrar(mes, categoria)}
+              />
+              <ChipsDeEleccion
+                etiqueta={textos.registro.categoria.etiqueta}
+                enFila
+                opciones={[{ valor: TODAS, etiqueta: m.todas }, ...chips.map((id) => ({ valor: id, etiqueta: nombreDeCategoria(id) }))]}
+                valor={categoria ?? TODAS}
+                alElegir={(id) => filtrar(periodoElegido, id === TODAS ? null : id)}
+              />
+              <BotonDeTexto alTocar={() => setVerTodas(true)}>{textos.registro.categoria.verTodas}</BotonDeTexto>
+              <HojaDeElecciones
+                visible={verTodas}
+                alCerrar={() => setVerTodas(false)}
+                opciones={datos.categorias.map((c) => ({ valor: c.categoria_id, etiqueta: nombreDeCategoria(c.categoria_id) }))}
+                valor={categoria}
+                alElegir={(id) => filtrar(periodoElegido, id)}
+              />
+              {datos.resumen.movimientos > 0 && (
+                <Texto
+                  variante="ayuda"
+                  etiqueta={categoria ? resumenDeCategoria(montoHablado(totalCentavos)) : undefined}
+                >
+                  {categoria ? resumenDeCategoria(formatearPesos(totalCentavos)) : cuantos}
+                </Texto>
+              )}
+              {porDia(datos.movimientos).map(({ fecha, filas }) => (
+                <View key={fecha} style={estilos.dia}>
+                  <Text accessibilityRole="header" style={estilos.tituloDelDia}>
+                    {cifras(tituloDelDia(fecha, hoy))}
+                  </Text>
+                  <View style={estilos.tarjeta}>
+                    {filas.map((fila) => (
+                      <Fila key={fila.id} fila={fila} alTocar={() => navigation.navigate('DetalleDeMovimiento', { movimiento: fila })} />
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
-            {datos.resumen.movimientos === 0 &&
-              (datos.meses.length === 0 ? (
-                <Tarjeta titulo={m.vacio.sinMovimientos}>
-                  <Texto>{m.vacio.registraElPrimero}</Texto>
-                </Tarjeta>
-              ) : (
-                <Tarjeta titulo={m.vacio.sinResultados}>
-                  <Texto>{m.vacio.cambiarFiltro}</Texto>
-                  <BotonDeTexto alTocar={() => filtrar(null, null)}>{m.vacio.quitarFiltros}</BotonDeTexto>
-                </Tarjeta>
               ))}
-          </>
-        )}
-      </Pantalla>
+              {datos.resumen.movimientos === 0 &&
+                (datos.meses.length === 0 ? (
+                  <Tarjeta titulo={m.vacio.sinMovimientos}>
+                    <Texto>{m.vacio.registraElPrimero}</Texto>
+                  </Tarjeta>
+                ) : (
+                  <Tarjeta titulo={m.vacio.sinResultados}>
+                    <Texto>{m.vacio.cambiarFiltro}</Texto>
+                    <BotonDeTexto alTocar={() => filtrar(null, null)}>{m.vacio.quitarFiltros}</BotonDeTexto>
+                  </Tarjeta>
+                ))}
+            </>
+          )}
+        </Pantalla>
+      </ChatFlotante>
       <View style={[estilos.fijo, { paddingBottom: margenes.bottom + tokens.espacio['4'] }]}>
         <Boton
           alTocar={() => {
