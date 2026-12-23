@@ -1,0 +1,63 @@
+# Pipeline de despliegue: la última de las tres partes del despliegue por etiqueta (E17-ECO 11.5; D-200 (8)(b), (9) y (10);
+# D-231 (7), «Partir el pipeline»). Despliega los digests de una sola corrida del pipeline de imágenes (imagenes.yml): baja su
+# artefacto `imagenes` y aplica infra/azure con esos digests. No construye ni sube ninguna imagen.
+#
+# Disparo (D-200 (10)(c): solo una etiqueta; ni al fusionar ni a mano):
+# - `trigger: none` y `pr: none`: ninguna rama ni PR. Lo dispara solo el final con éxito de una corrida de `imagenes` sobre
+#   refs/tags/v* (`resources.pipelines`), y `imagenes` solo corre al crear una etiqueta v*; la corrida usa el mismo commit;
+# - el primer paso falla si no la disparó ese recurso (Build.Reason distinto de ResourceTrigger: una corrida a mano falla aunque
+#   elija la etiqueta y la corrida de imagenes), si la rama de la corrida de imagenes no es refs/tags/vMAYOR.MENOR.PARCHE o no es
+#   Build.SourceBranch, o si el artefacto no es de esa versión y del commit del checkout (imagenes.json).
+#
+# El digest que pasa a producción es el que se probó en UAT (D-200 (8)(b)). La etapa de producción, que todavía no existe, irá en
+# esta misma corrida, después de `uat`: la misma plantilla, con su conexión de servicio (identidad administrada con credencial
+# federada, como UAT), su grupo de variables, su archivo seguro y la aprobación del dueño en el environment `produccion`, y el
+# mismo artefacto de la misma corrida de imagenes, cuyo id queda en el resumen. Nunca se despliega por la etiqueta de la versión
+# en ghcr.io, que se mueve si se vuelve a correr `imagenes`.
+#
+# Cada ambiente (plantillas/despliegue/ambiente.yml, un trabajo de despliegue en el environment del mismo nombre):
+# 1. revisa la corrida y el artefacto;
+# 2. entra a Azure con la conexión de servicio del ambiente (sin secretos) y comprueba que la sesión es la suscripción y el
+#    inquilino del grupo de variables; inicia infra/azure con el estado del ambiente;
+# 3. en UAT, enciende PostgreSQL si está apagado (D-231 (4));
+# 4. tres planes guardados, cada uno se muestra y se aplica desde el mismo archivo (plantillas/despliegue/aplicar.yml): caj-migrar,
+#    que corre y se espera; ca-api; y todo lo demás, con ca-web (E11-INF 2.3 y 2.16: migraciones, API y web);
+# 5. comprueba el digest y la revisión lista de cada pieza y /salud del API y de la web;
+# 6. en UAT, si el pipeline encendió PostgreSQL, lo apaga, pase lo que pase; si ya estaba encendido, lo deja así (decisión del
+#    dueño del 2026-12-22, «Dejarla como estaba»).
+# Cualquier error detiene el despliegue. pruebas/despliegue.py corre estos pasos con un az y un tofu falsos.
+#
+# Lo que hace el dueño antes de la primera corrida está en el README de esta carpeta, «Despliegue».
+trigger: none
+# Sin `pr`, Azure corre un pipeline de GitHub en todo PR. Este no corre en ninguno.
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: imagenes
+      # El nombre del pipeline de imágenes en Azure DevOps.
+      source: imagenes
+      trigger:
+        branches:
+          include:
+            - refs/tags/v*
+
+# Dónde corre (D-213): el agente propio, como imagenes.yml. Un solo `pool` aquí, para todos los trabajos.
+pool:
+  name: alcanzamos-local
+
+# Dos corridas no despliegan a la vez: con el control «Exclusive lock» del environment, la segunda espera a que termine la primera.
+lockBehavior: sequential
+
+stages:
+  - stage: uat
+    displayName: UAT, con los digests de la corrida de imagenes
+    # AZURE_SUSCRIPCION, AZURE_INQUILINO, ESTADO_GRUPO y ESTADO_CUENTA de UAT; no son secretos.
+    variables:
+      - group: despliegue-uat
+    jobs:
+      - template: plantillas/despliegue/ambiente.yml
+        parameters:
+          ambiente: uat
+          conexion: sc-alcanzamos-uat-mxc
+          postgres_apagado: true

@@ -27,11 +27,14 @@ Un pipeline programado (con `schedules:`) se acepta solo si está en PROGRAMADOS
 propia regla: `trigger: none`, `pr: none` y una sola programación diaria sobre `main` con `always: true` (sin eso Azure
 no la corre si `main` no cambió). No entra en la simulación de los filtros: no corre en ningún PR.
 
-Un pipeline que dispara solo una etiqueta `v*` (POR_ETIQUETA: `imagenes.yml`, el de las imágenes por digest, E17-ECO 11.5) tampoco
-sigue D-183 ni entra en la simulación: no corre en ningún PR ni al fusionar. Sus plantillas viven en `plantillas/imagenes/` y su
-regla la revisa `pruebas/imagenes.py` (disparo, etapas del control, secreto solo por `env`, bases por digest y limpieza por nombre y
-etiqueta, con sus scripts corridos con un `docker` falso), que corre aquí. La regla del agente (pool una vez, espacio de trabajo
-limpio) y la de nunca `prune` también miran `plantillas/imagenes/`.
+Un pipeline que dispara solo una etiqueta `v*` (POR_ETIQUETA, E17-ECO 11.5) tampoco sigue D-183 ni entra en la simulación: no corre
+en ningún PR ni al fusionar. Son dos: `imagenes.yml`, el de las imágenes por digest, que dispara la etiqueta, y `despliegue.yml`,
+que dispara el final de una corrida de `imagenes` sobre refs/tags/v*. Las plantillas de cada uno viven en `plantillas/<nombre>/` y
+su regla la revisa `pruebas/<nombre>.py`, que corre aquí: `imagenes.py` (disparo, etapas del control, secreto solo por `env`, bases
+por digest y limpieza por nombre y etiqueta, con sus scripts corridos con un `docker` falso) y `despliegue.py` (disparo, OpenTofu
+fijado, los tres planes guardados y el token federado solo en una línea, con el trabajo corrido con un `az` y un `tofu` falsos). La
+regla del agente (pool una vez, espacio de trabajo limpio, también en un trabajo `- deployment:`) y la de nunca `prune` también
+miran esas plantillas.
 
 gitleaks por PR y por día: el PR revisa solo sus commits (`origin/<rama destino del PR>..HEAD`, con la rama de `System.PullRequest.TargetBranch`) y la revisión diaria revisa el historial
 completo de todas las ramas remotas (`RAMAS`: `HEAD` y `--remotes=origin`), con el mismo paso (`plantillas/pasos/gitleaks.yml`) y la misma imagen fijada por digest, definida
@@ -60,9 +63,10 @@ CONTROL = "control"
 # Pipelines programados aceptados a mano (revision-diaria.yml, D-201). No corren en ningún PR ni al fusionar; corren una
 # vez al día sobre main. Un `schedules:` en otro pipeline hace fallar la prueba.
 PROGRAMADOS = {"revision-diaria"}
-# Pipelines que dispara solo una etiqueta `v*` (D-200 (9)(c), E17-ECO 11.5). No corren en ningún PR ni al fusionar; su forma la
-# revisa pruebas/imagenes.py y sus plantillas van en plantillas/<nombre>/.
-POR_ETIQUETA = {"imagenes"}
+# Pipelines que dispara solo una etiqueta `v*` (D-200 (9)(c) y (10)(c), E17-ECO 11.5): `imagenes`, por la etiqueta, y `despliegue`,
+# por el final de la corrida de imagenes de esa etiqueta. No corren en ningún PR ni al fusionar; la forma de cada uno la revisa
+# pruebas/<nombre>.py y sus plantillas van en plantillas/<nombre>/.
+POR_ETIQUETA = {"imagenes", "despliegue"}
 
 # Archivo de ejemplo -> pipelines por carpeta que deben correr; las etapas del control único (`comun` más las de
 # pruebas/cambios.py) deben ser las mismas. Cuando llegue un pipeline nuevo, se agregan aquí sus casos.
@@ -137,6 +141,12 @@ ESPERADO = {
     ".azure-pipelines/plantillas/imagenes/publicar.yml": {"comun"},
     ".azure-pipelines/plantillas/imagenes/subir.yml": {"comun"},
     ".azure-pipelines/pruebas/imagenes.py": {"comun"},
+    # El pipeline de despliegue (lo dispara la corrida de imagenes de una etiqueta v*) y su prueba: tampoco corren en ningún PR;
+    # `comun` corre pruebas/despliegue.py.
+    ".azure-pipelines/despliegue.yml": {"comun"},
+    ".azure-pipelines/plantillas/despliegue/ambiente.yml": {"comun"},
+    ".azure-pipelines/plantillas/despliegue/aplicar.yml": {"comun"},
+    ".azure-pipelines/pruebas/despliegue.py": {"comun"},
     ".azure-pipelines/README.md": {"comun"},
     ".azure-pipelines/commitlint/package.json": {"comun"},
     ".azure-pipelines/commitlint/commitlint.config.mjs": {"comun"},
@@ -903,16 +913,17 @@ def nodo_de_pasos(texto):
 
 
 def trabajos_de(texto):
-    """Cada `- job:` de un YAML: {nombre: {clave: valor}} con las claves del trabajo (a la sangría del guion más 2) y, de
-    `workspace`, su subclave `clean` como «workspace.clean». Los pasos y los comentarios no cuentan."""
+    """Cada `- job:` o `- deployment:` (trabajo de despliegue) de un YAML: {nombre: {clave: valor}} con las claves del trabajo (a la
+    sangría del guion más 2) y, de `workspace`, su subclave `clean` como «workspace.clean». Los pasos y los comentarios no cuentan."""
     trabajos, actual, guion, sub = {}, None, None, None
     for linea in texto.splitlines():
         if not linea.strip() or linea.lstrip().startswith("#"):
             continue
         sangria, clave = len(linea) - len(linea.lstrip()), linea.strip()
-        if clave.startswith("- job:"):
+        inicio = re.match(r"- (job|deployment):", clave)
+        if inicio:
             actual, guion = {}, sangria
-            trabajos[clave[len("- job:"):].strip()] = actual
+            trabajos[clave[inicio.end():].strip()] = actual
         elif actual is not None and sangria <= guion:
             actual = None
         elif actual is not None and sangria == guion + 2:
@@ -979,6 +990,17 @@ def revisar_pipeline_de_imagenes():
     if not ruta.is_file():
         return ["falta pruebas/imagenes.py (la prueba del pipeline de imágenes)"]
     spec = importlib.util.spec_from_file_location("imagenes", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo.principal()
+
+
+def revisar_pipeline_de_despliegue():
+    """El pipeline de despliegue (despliegue.yml y plantillas/despliegue/, pruebas/despliegue.py). Devuelve la lista de fallas."""
+    ruta = CARPETA / "pruebas" / "despliegue.py"
+    if not ruta.is_file():
+        return ["falta pruebas/despliegue.py (la prueba del pipeline de despliegue)"]
+    spec = importlib.util.spec_from_file_location("despliegue", ruta)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo.principal()
@@ -1995,6 +2017,9 @@ def main():
     imagenes_por_etiqueta = revisar_pipeline_de_imagenes()
     print(f"{'ok' if not imagenes_por_etiqueta else 'FALLA':5} pipeline de imágenes (solo etiquetas v*): pruebas/imagenes.py")
     fallas += imagenes_por_etiqueta
+    despliegue = revisar_pipeline_de_despliegue()
+    print(f"{'ok' if not despliegue else 'FALLA':5} pipeline de despliegue (la corrida de imagenes de una etiqueta v*): pruebas/despliegue.py")
+    fallas += despliegue
     regresion = revisar_regresion()
     for falla in regresion:
         print(f"FALLA {falla}")
