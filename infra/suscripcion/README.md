@@ -9,7 +9,7 @@ Lo que es **de una suscripción y no de un ambiente** (E11-INF 2.17). Lo aplica 
 
 Los ID reales de las suscripciones y de los inquilinos no van en el repositorio: el dueño los pasa al aplicar. Lo demás (proveedores, etiquetas, copias de las definiciones y el rol de sus identidades) es igual en las dos.
 
-Nada de esto se aplica mientras siga la pausa de D-204.
+La pausa de D-204 se levantó solo para UAT (D-231): esta raíz se aplica en la suscripción de UAT. En la de pago por uso, nada se aplica mientras siga la pausa para producción.
 
 ## Qué lleva
 
@@ -34,18 +34,18 @@ Nada de esto se aplica mientras siga la pausa de D-204.
    | `alcanzamos-gratuitos` | 2 USD | 50 y 100 % del gasto real y 100 % del gasto previsto (`Forecasted`, avisa antes de que el gasto ocurra). Cualquier gasto comprueba que un servicio gratuito dejó de serlo |
    | `alcanzamos-tope` | 24 USD (tope del dueño) | 50, 75, 90 y 100 % del gasto real y 100 % del gasto previsto (cinco avisos, el máximo de Azure) |
 
-   El correo es la variable `correos_de_alerta` y el inicio, `presupuesto_inicio`: obligatorios en la de pago por uso, sin uso en la de estudiante. Los presupuestos por grupo de recursos van en `infra/azure` (T9), en los dos ambientes.
+   El correo es la variable `correos_de_alerta` y el inicio, `presupuesto_inicio`: obligatorios en la de pago por uso; en la de estudiante se rechazan, porque allí no hay presupuestos de este código. Los presupuestos por grupo de recursos van en `infra/azure` (T9), en los dos ambientes.
 
 ## Suscripción de estudiante (UAT, por ahora)
 
 UAT va en la suscripción Azure for Students del SENA mientras el dueño no decida otra cosa (decisión del 2026-12-22). Se aplica esta misma raíz con `oferta = "estudiante"`. Lo que encontró la revisión de solo lectura del 2026-12-22:
 
-- **Política del SENA.** Una asignación «Allowed resource deployment regions» solo permite `francecentral`, `spaincentral`, `chilecentral`, `switzerlandnorth` y `mexicocentral`. UAT va en `mexicocentral`, la permitida más cercana.
+- **Política de regiones asignada a la suscripción.** Una asignación «Allowed resource deployment regions», que no es de este código, solo permite `francecentral`, `spaincentral`, `chilecentral`, `switzerlandnorth` y `mexicocentral`. UAT va en `mexicocentral`, la permitida más cercana.
 - **Proveedores sin registrar:** `Microsoft.DBforPostgreSQL`, `Microsoft.KeyVault`, `Microsoft.Network` y `Microsoft.Storage`. Esta raíz los registra con los demás; no se registran a mano.
 - **Presupuesto del dueño:** ya existe `alcanzamos-credito-estudiante`, de 100 USD al año, y la oferta tiene límite de gasto. Esta raíz no crea presupuestos allí, para no duplicarlo. El presupuesto del grupo de UAT (10 USD al mes) sigue en `infra/azure`.
 - **El inquilino no deja crear registros de aplicación.** No hace falta: el pipeline entra con una identidad administrada y una credencial federada (ver `infra/bootstrap`).
 
-**Por qué se asigna igual la política propia de regiones.** La del SENA ya niega todo fuera de cinco regiones, pero la propia es más estricta: solo `mexicocentral` y `global`. Así ningún recurso de UAT queda en Europa o en Chile por un error de parámetros, y la regla no depende de que el SENA mantenga la suya. No cuesta nada y es el mismo código que en la de pago por uso. Las dos políticas se suman: un recurso tiene que cumplir las dos.
+**Por qué se asigna igual la política propia de regiones.** La política de regiones asignada a la suscripción ya niega todo fuera de cinco regiones, pero la propia es más estricta: solo `mexicocentral` y `global`. Así ningún recurso de UAT queda en Europa o en Chile por un error de parámetros, y la regla no depende de que esa asignación se mantenga. No cuesta nada y es el mismo código que en la de pago por uso. Las dos políticas se suman: un recurso tiene que cumplir las dos.
 
 4. **Identidades y rol de las asignaciones Modify** (cuatro `azurerm_role_assignment` de **Tag Contributor** en la suscripción, una por asignación de etiquetas; ninguna de Contributor): ver «Etiquetas: se agregan o se heredan».
 
@@ -127,7 +127,7 @@ Una por cada una de las cuatro asignaciones. Es opcional y se puede repetir; `az
 Cada asignación `Modify` tiene una **identidad administrada asignada por el sistema** (cuatro, con `location = eastus2` en la de pago por uso y `mexicocentral` en la de estudiante), y cada una tiene el rol **Tag Contributor** (`4a9ae827-6dc8-4573-8ac7-8239d42aa03f`, el de `roleDefinitionIds` de las dos copias) con alcance **toda la suscripción** (`azurerm_role_assignment.etiquetas`, `prevent_destroy`). Ya no hay ninguna asignación de **Contributor** en esta raíz (decisión del dueño, 2026-11-18; la prueba estática lo exige).
 
 - **Quién:** solo Azure Policy la usa, al aplicar `Modify` y en una tarea de reparación. Nadie tiene su credencial: no hay secreto, ni un pipeline ni un trabajo la usa.
-- **Qué puede hacer** (acciones de Tag Contributor, arriba), en los dos ambientes, porque el alcance es toda la suscripción:
+- **Qué puede hacer** (acciones de Tag Contributor, arriba), en todo lo que viva en esa suscripción (hoy, un ambiente en cada una), porque el alcance es toda la suscripción:
   - **Puede:** crear, cambiar y borrar etiquetas de cualquier recurso y grupo (`Microsoft.Resources/tags/*`; incluye **borrar** etiquetas, también la de `ambiente`); leer grupos de recursos y recursos; leer roles y asignaciones de roles; crear y gestionar despliegues de plantillas (`Microsoft.Resources/deployments/*`); crear y gestionar alertas clásicas de métricas (`Microsoft.Insights/alertRules/*`); crear y actualizar tickets de soporte (`Microsoft.Support/*`).
   - **No puede:** crear, cambiar ni borrar los recursos o los grupos del proyecto (no tiene `…/write` ni `…/delete` sobre ellos; las únicas escrituras que tiene son las de la lista de arriba: etiquetas, despliegues de plantillas, alertas clásicas y tickets de soporte); leer secretos ni datos (`DataActions` vacío: no entra a Key Vault, a la base ni a los blobs); asignar roles ni cambiar políticas (solo lee). Un despliegue de plantilla creado por esta identidad no podría crear recursos, porque no tiene permiso para escribirlos.
   - **Matiz:** cambiar etiquetas no es inocuo si algo decide por ellas (un presupuesto o una política por etiqueta). Hoy nada en el repositorio decide por etiquetas: la política solo las agrega.
@@ -223,7 +223,8 @@ Para volver a la de pago por uso: `tofu init -reconfigure` (sin `-backend-config
 
 Sin credenciales y sin aplicar. `tofu test` hace solo plan, con el proveedor simulado:
 
-- `tests/estudiante.tftest.hcl`: la suscripción del SENA, con `oferta = "estudiante"`: regiones `mexicocentral` y `global` con `Deny`, las cuatro asignaciones de etiquetas en `mexicocentral` con Tag Contributor, ningún presupuesto de la suscripción, los mismos diez proveedores, que el proveedor use la suscripción y el inquilino de las variables, y que se rechacen una oferta desconocida, un inquilino que no es un GUID y la de pago por uso sin correos ni inicio.
+- `tests/estudiante.tftest.hcl`: la suscripción del SENA, con `oferta = "estudiante"`: regiones `mexicocentral` y `global` con `Deny`, las cuatro asignaciones de etiquetas en `mexicocentral` con Tag Contributor, ningún presupuesto de la suscripción, los mismos diez proveedores, que el proveedor use la suscripción y el inquilino de las variables, y que se rechacen una oferta desconocida, un inquilino que no es un GUID, la de pago por uso sin correos ni inicio y la de estudiante con correos o con inicio.
+- `tests/verificador_estudiante.tftest.hcl`: pruebas de la verificación independiente de la suscripción de estudiante (lo mismo que la de pago por uso menos los presupuestos, los rechazos de correos e inicio y que ningún archivo lleve un GUID que no sea inventado o público).
 - `tests/suscripcion.tftest.hcl`: las asignaciones de regiones (siguen con `Deny` y con las definiciones integradas); las dos definiciones propias (copia exacta de `originales/` salvo `roleDefinitionIds` = Tag Contributor, nombre y descripción que dicen que son copias, SHA-256 de los originales); que la regla usa `add` y `exists: false` (una corrección a mano no se revierte); las asignaciones de etiquetas (usan las copias, parámetros exactos con `ambiente` = `sin-asignar`, identidad `SystemAssigned` con `location = eastus2`, ninguna con `effect` ni `Deny`); el rol de las cuatro identidades (Tag Contributor en la suscripción, nunca Contributor), los dos presupuestos (montos y avisos), la lista de proveedores y que se rechacen valores inválidos.
 - `tests/estatico.tftest.hcl`: lo que el plan no expone, leído de los archivos: sin recursos de registro de proveedores, `resource_provider_registrations = "none"` con `resource_providers_to_register`, `prevent_destroy` en cada recurso (cinco: regiones, definiciones propias, asignaciones de etiquetas, su rol y presupuestos), ninguna asignación ni `roleDefinitionIds` con Contributor en los `.tf`, ningún `addOrReplace`, `sin-asignar` y ni rastro del valor anterior de `ambiente`, el rol asignado al `principal_id` de la identidad de la asignación, las definiciones `Require a tag` (`Deny`) ausentes y sin `azuread`.
 

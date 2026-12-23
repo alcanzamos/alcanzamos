@@ -2,7 +2,7 @@
 
 El **segundo paso del bootstrap** (E11-INF 2.5 y 2.14; D-205 (5)): a cada identidad de carga le asigna el rol «Key Vault Secrets User» **sobre cada secreto que lee, y solo sobre ese**. No sobre el Key Vault ni sobre el grupo. Además le da **al dueño** el rol «Key Vault Secrets Officer» sobre el Key Vault del ambiente, para cargar y rotar los secretos (ver «Cargar y rotar secretos»). Lo aplica **el dueño, con su cuenta, una vez por ambiente**, después de que `infra/azure` cree el Key Vault. El pipeline no asigna roles: su identidad no puede (ver [`infra/bootstrap/`](../bootstrap/README.md)).
 
-Nada de esto se aplica mientras siga la pausa de D-204.
+La pausa de D-204 se levantó solo para UAT (D-231). En producción, nada de esto se aplica mientras siga la pausa.
 
 ## Por qué es una raíz aparte
 

@@ -5,7 +5,7 @@ Lo que se crea **una sola vez por ambiente, con la cuenta del dueño**, antes de
 | Ambiente | Suscripción e inquilino | Región (`ubicacion`) | Sufijo |
 |---|---|---|---|
 | `produccion` | Pago por uso, con su inquilino | `eastus2` (D-208), la única que acepta | `-prod-eus2` |
-| `uat` | Por ahora, Azure for Students del SENA, inquilino `soy.sena.edu.co` (decisión del dueño del 2026-12-22) | `mexicocentral`, la permitida más cercana por la política del SENA | `-uat-mxc` |
+| `uat` | Por ahora, Azure for Students del SENA, inquilino `soy.sena.edu.co` (decisión del dueño del 2026-12-22) | `mexicocentral`, la permitida más cercana por la política de regiones asignada a la suscripción | `-uat-mxc` |
 
 Los ID reales de la suscripción y del inquilino no van en el repositorio: el dueño los pasa al aplicar, desde sus archivos de variables locales, que no se suben. Si UAT vuelve a la suscripción de pago por uso, se aplica con `ubicacion = "eastus2"` y sus nombres pasan a `-uat-eus2`.
 

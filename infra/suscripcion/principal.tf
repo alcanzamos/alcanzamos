@@ -20,8 +20,9 @@ locals {
   # Lo que cambia según la suscripción (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA).
   #  - pago-por-uso, P1 (D-208): East US 2, Central US solo para restaurar el respaldo georredundante de PostgreSQL, y global. Lleva los
   #    presupuestos de la suscripción.
-  #  - estudiante: solo mexicocentral, la región de UAT, y global. La política del SENA ya permite cinco regiones; la propia se asigna igual,
-  #    porque es más estricta (UAT no puede quedar en Europa ni en Chile por error) y no depende de que el SENA mantenga la suya. No lleva
+  #  - estudiante: solo mexicocentral, la región de UAT, y global. La política de regiones asignada a la suscripción ya permite solo cinco; la propia
+  #    se asigna igual, porque es más estricta (UAT no puede quedar en Europa ni en Chile por error) y no depende de que esa asignación se
+  #    mantenga. No lleva
   #    presupuestos de la suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
   por_oferta = {
     "pago-por-uso" = {

@@ -38,8 +38,9 @@ variable "imagen_web" {
   }
 }
 
-# caj-psql usa la copia privada de la imagen oficial de PostgreSQL 18 en ghcr.io (E11-INF 2.3 bis, nota del 2026-11-20 de D-207). La sube
-# el pipeline de imágenes con la regla de los 7 días; mientras ese paso no exista, el paquete tampoco, y esta variable no tiene valor por defecto.
+# caj-psql usa la copia privada de la imagen oficial de PostgreSQL 18 en ghcr.io (E11-INF 2.3 bis, nota del 2026-11-20 de D-207). La publica
+# el pipeline de imágenes, por digest y con la regla de los 7 días, y escribe imagen_psql en su artefacto imagenes.tfvars. El despliegue toma
+# el valor de ese artefacto o del archivo de variables del dueño. No tiene valor por defecto.
 variable "imagen_psql" {
   description = "Imagen de caj-psql, la copia privada de PostgreSQL 18 en ghcr.io, solo por digest: ghcr.io/alcanzamos/alcanzamos-psql@sha256:<64 hex>."
   type        = string

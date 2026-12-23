@@ -35,7 +35,7 @@ variable "oferta" {
 }
 
 variable "correos_de_alerta" {
-  description = "Correos que reciben los avisos de los presupuestos de la suscripción de pago por uso (T9). Va al estado local del dueño y no se sube al repositorio. La de estudiante no los usa."
+  description = "Correos que reciben los avisos de los presupuestos de la suscripción de pago por uso (T9). Va al estado local del dueño y no se sube al repositorio. La de estudiante los rechaza."
   type        = list(string)
   default     = null
 
@@ -45,19 +45,29 @@ variable "correos_de_alerta" {
   }
 
   validation {
+    condition     = var.oferta == "pago-por-uso" || var.correos_de_alerta == null
+    error_message = "La suscripción de estudiante no lleva presupuestos de este código: no se pasan correos_de_alerta (el dueño ya tiene allí su presupuesto)."
+  }
+
+  validation {
     condition     = try(length(var.correos_de_alerta) > 0 && alltrue([for c in var.correos_de_alerta : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", c))]), var.correos_de_alerta == null)
     error_message = "Hace falta al menos un correo, y cada uno debe tener la forma usuario@dominio."
   }
 }
 
 variable "presupuesto_inicio" {
-  description = "Inicio de los presupuestos de la suscripción de pago por uso: el primer día de un mes, en UTC, por ejemplo 2026-12-01T00:00:00Z. Azure lo pide así y no admite un mes ya pasado. La de estudiante no lo usa."
+  description = "Inicio de los presupuestos de la suscripción de pago por uso: el primer día de un mes, en UTC, por ejemplo 2026-12-01T00:00:00Z. Azure lo pide así y no admite un mes ya pasado. La de estudiante lo rechaza."
   type        = string
   default     = null
 
   validation {
     condition     = var.oferta != "pago-por-uso" || var.presupuesto_inicio != null
     error_message = "La suscripción de pago por uso necesita el inicio de sus presupuestos."
+  }
+
+  validation {
+    condition     = var.oferta == "pago-por-uso" || var.presupuesto_inicio == null
+    error_message = "La suscripción de estudiante no lleva presupuestos de este código: no se pasa presupuesto_inicio (el dueño ya tiene allí su presupuesto)."
   }
 
   validation {

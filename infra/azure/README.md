@@ -198,7 +198,7 @@ El token lo crea el dueño (US-79 T3): un token clásico con **solo** `read:pack
 
 Primer despliegue de cada ambiente, en este orden: el bootstrap del ambiente, solo el Key Vault de esta raíz (`-target`), la carga de los secretos y sus roles con [`infra/secretos/`](../secretos/README.md) y, por último, esta raíz completa. Container Apps necesita leer el token al crear la app y el trabajo, así que el token va en el Key Vault, y los roles que lo leen asignados, antes. **Los pasos 1 y 4 son una corrida manual del dueño**, con su cuenta y desde su equipo, no el despliegue por etiqueta del pipeline:
 
-1. Crear solo el Key Vault. Con `-target` no se crea ninguna app ni trabajo, así que las imágenes no se usan, pero sus variables se validan igual. Como las imágenes todavía pueden no existir (la de `caj-psql` no existe aún), este paso usa un digest de relleno de 64 ceros. Solo en este paso: sin `-target`, crearía las apps con una imagen que no existe.
+1. Crear solo el Key Vault. Con `-target` no se crea ninguna app ni trabajo, así que las imágenes no se usan, pero sus variables se validan igual. Como las imágenes pueden no estar publicadas todavía (también la copia de `caj-psql`), este paso usa un digest de relleno de 64 ceros. Solo en este paso: sin `-target`, crearía las apps con una imagen que no existe.
 
    ```sh
    RELLENO=0000000000000000000000000000000000000000000000000000000000000000   # 64 ceros, solo para este paso
@@ -234,7 +234,7 @@ Con la red privada, ninguna persona llega a la base desde su equipo. `caj-psql` 
 - **Sin contraseña ni token en la plantilla.** Recibe `PGHOST`, `PGDATABASE`, `PGUSER` (el nombre de su identidad), `PGSSLMODE = verify-full` y `AZURE_CLIENT_ID`; el token de Entra lo pide adentro del contenedor, por `IDENTITY_ENDPOINT`. Nadie le pasa uno: quedaría legible en la plantilla de la ejecución.
 - **Qué corre.** Sin argumentos, solo `psql --version`. Cómo pide el token de Entra y qué script corre lo define el pipeline de despliegue (decisión del dueño del 2026-12-22). El script SQL versionado y revisado en un PR irá como argumento de la ejecución (`az containerapp job start`). Imprime solo conteos o identificadores internos, nunca datos personales: la salida va a Log Analytics.
 - **Cada arranque avisa al dueño** (alerta del registro de actividad) y se anota en el registro de incidentes, con la fecha, el motivo y el script.
-- **La imagen todavía no existe.** `ghcr.io/alcanzamos/alcanzamos-psql` es la copia privada, por digest, de la imagen oficial de PostgreSQL 18, que sube el pipeline de imágenes con la regla de los 7 días (D-207, nota del 2026-11-20). Ese paso no está todavía en el repositorio: hasta que lo esté, no hay digest real para `imagen_psql` y el paso 5 de «Orden de aplicación del dueño» espera, igual que con las imágenes del API y de la web. El paso 4 (solo el Key Vault) no espera: usa el digest de relleno (ver «Acceso a la imagen privada», paso 1).
+- **La imagen la publica el pipeline de imágenes.** `ghcr.io/alcanzamos/alcanzamos-psql` es la copia privada, por digest, de la imagen oficial de PostgreSQL 18. La publica el pipeline de imágenes con la regla de los 7 días (D-207, nota del 2026-11-20) y escribe `imagen_psql` en su artefacto `imagenes.tfvars`, junto con los digests del API y de la web. El despliegue toma `imagen_psql` de ese artefacto o del archivo de variables del dueño. Mientras no haya una corrida publicada, no hay digest real y el paso 6 de «Orden de aplicación del dueño» espera, igual que con las imágenes del API y de la web. El paso 5 (solo el Key Vault) no espera: usa el digest de relleno (ver «Acceso a la imagen privada», paso 1).
 
 ## Correo por Zoho CPaaS (D-205 (6), US-80)
 
@@ -283,7 +283,7 @@ La región es `eastus2` (sufijo `eus2`), con el respaldo georredundante de produ
 
 ### UAT: México Central (suscripción del SENA)
 
-La política del SENA solo permite `francecentral`, `spaincentral`, `chilecentral`, `switzerlandnorth` y `mexicocentral`; UAT va en la más cercana (decisión del dueño del 2026-12-22), con el sufijo `mxc`. Los datos de UAT quedan en México: son inventados, y las únicas cuentas son las del dueño.
+La política de regiones asignada a la suscripción solo permite `francecentral`, `spaincentral`, `chilecentral`, `switzerlandnorth` y `mexicocentral`; UAT va en la más cercana (decisión del dueño del 2026-12-22), con el sufijo `mxc`. Los datos de UAT quedan en México: son inventados, y las únicas cuentas son las del dueño.
 
 Lo que ya se sabe, de consultas de solo lectura en esta misma suscripción (E11-CYR, 2026-10-17, y ADR-006, 2026-10-19):
 
@@ -301,7 +301,7 @@ Antes del primer despliegue de UAT, el dueño corre estas consultas de solo lect
 | Container Apps | `az provider show -n Microsoft.App --subscription <id-de-la-suscripcion>` | `managedEnvironments`, `containerApps` y `jobs` en Mexico Central |
 | Alertas de consultas | `az provider show -n Microsoft.Insights --subscription <id-de-la-suscripcion>` | `scheduledQueryRules` en Mexico Central |
 | Cuota de Container Apps | `az rest --method get --url https://management.azure.com/subscriptions/<id-de-la-suscripcion>/providers/Microsoft.App/locations/mexicocentral/usages?api-version=2024-03-01` | Un entorno. Se repite después de que `infra/suscripcion` registre los proveedores |
-| Políticas | `az policy assignment list --subscription <id-de-la-suscripcion> --disable-scope-strict-match` | La del SENA (cinco regiones) y, después de `infra/suscripcion`, la propia: `mexicocentral` y `global` |
+| Políticas | `az policy assignment list --subscription <id-de-la-suscripcion> --disable-scope-strict-match` | La política de regiones asignada a la suscripción (cinco regiones) y, después de `infra/suscripcion`, la propia: `mexicocentral` y `global` |
 
 `list-skus` muestra el SKU sin restricción, pero una suscripción de estudiante puede rechazar un recurso por una restricción de la oferta que la consulta no muestra (ADR-006). Se sabe al crearlo: si pasa, se para y decide el dueño.
 

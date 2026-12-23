@@ -1,7 +1,7 @@
 # UAT, por ahora en la suscripción Azure for Students del SENA (decisión del dueño del 2026-12-22): datos financieros inventados y solo
 # las cuentas y los buzones del dueño. Copia como uat.tfvars; nunca se sube al repositorio.
 # Uso: tofu plan -var-file=uat.tfvars (el estado y el backend, en el README).
-# La suscripción y el inquilino del SENA (soy.sena.edu.co): sus ID reales van solo en uat.tfvars, que no se sube. La política del SENA solo permite cinco regiones: UAT va en mexicocentral, la
+# La suscripción y el inquilino del SENA (soy.sena.edu.co): sus ID reales van solo en uat.tfvars, que no se sube. La política de regiones asignada a la suscripción solo permite cinco regiones: UAT va en mexicocentral, la
 # permitida más cercana, con el sufijo -mxc. Si UAT vuelve a la suscripción de pago por uso, ubicacion = "eastus2" y sus ID.
 ambiente          = "uat"
 subscription_id   = "<id-de-la-suscripcion>"

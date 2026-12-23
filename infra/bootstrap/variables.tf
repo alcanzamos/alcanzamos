@@ -25,8 +25,8 @@ variable "tenant_id" {
   }
 }
 
-# Producción va en East US 2 (D-208). UAT va en mexicocentral mientras esté en la suscripción del SENA, cuya política solo permite cinco
-# regiones: es la permitida más cercana (decisión del dueño del 2026-12-22). La región forma el sufijo de los nombres.
+# Producción va en East US 2 (D-208). UAT va en mexicocentral mientras esté en la suscripción del SENA, donde la política de regiones asignada a la suscripción solo
+# permite cinco regiones: es la permitida más cercana (decisión del dueño del 2026-12-22). La región forma el sufijo de los nombres.
 variable "ubicacion" {
   description = "Región del ambiente: eastus2 (sufijo eus2) o mexicocentral (sufijo mxc). Producción solo eastus2. UAT en la suscripción del SENA, mexicocentral."
   type        = string
