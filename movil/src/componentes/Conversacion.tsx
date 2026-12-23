@@ -5,7 +5,6 @@ import { enviar, escribir, useChat, type Fallo } from '../chat';
 import { estiloDeTipografia } from '../fuentes';
 import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
 import type { Rutas } from '../navegacion/rutas';
-import { useTecladoAbiertoTrasEnter } from '../teclado';
 import { formatear, textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
 import { Avatar } from './Avatar';
@@ -107,13 +106,11 @@ export function Conversacion({
 }
 
 // El cuadro de texto, fijo abajo sobre la navegación (E14-PPN 4.1.2.1 y 4.1.2.7): hasta 280 caracteres; «Enviar» aparece
-// apenas hay algo escrito, y Enter también envía y deja el teclado abierto (sesión 8 del celular, `teclado.ts`). Vacío, no
-// envía y dice el error ya aprobado del cuadro de lenguaje natural (D-193), que con el teclado abierto queda encima de él.
-// Debajo, «Usar el formulario» abre el formulario de registro (D-224).
+// apenas hay algo escrito, y Enter también envía. Vacío, no envía y dice el error ya aprobado del cuadro de lenguaje natural
+// (D-193). Debajo, «Usar el formulario» abre el formulario de registro (D-224).
 export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; cuadro: RefObject<TextInputInstance | null> }) {
   const { escrito } = useChat();
   const [vacio, setVacio] = useState(false);
-  const trasEnter = useTecladoAbiertoTrasEnter(cuadro);
   const alEnviar = () => {
     setVacio(escrito.trim() === '');
     mandarAlChat(navegacion, escrito);
@@ -130,10 +127,7 @@ export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; 
             setVacio(false);
             escribir(texto);
           }}
-          onSubmitEditing={() => {
-            trasEnter();
-            alEnviar();
-          }}
+          onSubmitEditing={alEnviar}
           submitBehavior="submit"
           returnKeyType="send"
           placeholder={c.entrada.indicacion}

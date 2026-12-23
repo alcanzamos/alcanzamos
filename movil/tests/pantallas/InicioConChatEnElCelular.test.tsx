@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TestInstance } from 'test-renderer';
 import { reiniciarBorrador } from '../../src/borradorDeRegistro';
@@ -19,11 +19,10 @@ jest.mock('expo-secure-store', () => jest.requireActual('../ayudas/secureStoreFa
 const almacen = jest.requireMock('expo-secure-store') as ReturnType<typeof crearSecureStoreFalso>;
 
 // Lo que la sesión 8 del celular encontró en el chat de Inicio y en la hoja de la burbuja: la navegación inferior sobre el
-// teclado, Enter cierra el teclado, de la respuesta nueva solo se ve la primera línea y el contenido pasa por detrás de la
-// barra de estado. Las condiciones del dueño (2026-12-22) van citadas en cada grupo.
+// teclado, de la respuesta nueva solo se ve la primera línea y el contenido pasa por detrás de la barra de estado. Las
+// condiciones del dueño (2026-12-22) van citadas en cada grupo.
 const INDICACION = 'Registra o pregunta algo';
 const ERROR = 'No pudimos responder ahora. Lo que escribiste sigue ahí.';
-const SIN_TEXTO = 'Falta escribir el gasto o el ingreso.';
 const MARGEN = tokens.espacio['4'];
 
 let alChatear: () => Response | Promise<Response>;
@@ -39,7 +38,6 @@ async function abrir() {
 
 const cuadro = () => screen.getAllByPlaceholderText(INDICACION).at(-1)!;
 const escribir = (texto: string) => fireEvent.changeText(cuadro(), texto);
-const conEnter = () => fireEvent(cuadro(), 'submitEditing');
 const enviar = () => fireEvent.press(screen.getAllByRole('button', { name: 'Enviar' }).at(-1)!);
 const navegacion = () => screen.queryAllByRole('tab');
 
@@ -94,71 +92,6 @@ describe('la navegación inferior y el teclado', () => {
     expect(screen.getByRole('button', { name: 'Usar el formulario' })).toBeOnTheScreen();
     await cerrarTeclado();
     expect(navegacion().map((t) => t.props.accessibilityState?.selected)).toEqual([true, false, false]);
-  });
-});
-
-describe('Enter envía y deja el teclado abierto', () => {
-  // En un cuadro de una línea, Android cierra el teclado al soltar la tecla Enter (`ReactEditText.onKeyUp`) aunque el
-  // cuadro siga con el foco. Si eso pasa justo después de enviar con Enter, el cuadro lo vuelve a abrir.
-  it('si el teclado se cierra justo después de enviar con Enter, el cuadro lo vuelve a pedir; la navegación sigue oculta', async () => {
-    await abrir();
-    const foco = jest.mocked(TextInput.prototype.focus);
-    const quitar = jest.mocked(TextInput.prototype.blur);
-    jest.mocked(TextInput.prototype.isFocused).mockReturnValue(true);
-    await abrirTeclado();
-    await escribir('hola');
-    foco.mockClear();
-    quitar.mockClear();
-    await conEnter();
-    await screen.findByText(/Lo que más pesa/);
-    await cerrarTeclado();
-    expect(quitar.mock.contexts.map((c: { props: { placeholder?: string } }) => c.props.placeholder)).toEqual([INDICACION]);
-    expect(foco.mock.contexts.map((c: { props: { placeholder?: string } }) => c.props.placeholder)).toEqual([INDICACION]);
-    expect(quitar.mock.invocationCallOrder[0]).toBeLessThan(foco.mock.invocationCallOrder[0]);
-  });
-
-  it('con el cuadro vacío, Enter no envía y el error queda en el cuadro, sobre el teclado, con el teclado abierto', async () => {
-    await abrir();
-    const foco = jest.mocked(TextInput.prototype.focus);
-    jest.mocked(TextInput.prototype.isFocused).mockReturnValue(true);
-    await abrirTeclado();
-    foco.mockClear();
-    await conEnter();
-    await cerrarTeclado();
-    expect(await screen.findByText(SIN_TEXTO)).toBeOnTheScreen();
-    expect(foco).toHaveBeenCalledTimes(1);
-    await abrirTeclado();
-    // El error va en el pie del cuadro (lo que queda sobre el teclado), no en la conversación, y la navegación no está.
-    expect(navegacion()).toHaveLength(0);
-    expect(screen.getByText(SIN_TEXTO)).toBeOnTheScreen();
-  });
-
-  it('cerrar el teclado sin haber enviado con Enter (el Atrás de Android) no lo vuelve a abrir', async () => {
-    await abrir();
-    const foco = jest.mocked(TextInput.prototype.focus);
-    jest.mocked(TextInput.prototype.isFocused).mockReturnValue(true);
-    await abrirTeclado();
-    await escribir('hola');
-    await enviar();
-    await screen.findByText(/Lo que más pesa/);
-    foco.mockClear();
-    await cerrarTeclado();
-    expect(foco).not.toHaveBeenCalled();
-    expect(navegacion()).toHaveLength(3);
-  });
-
-  it('un cierre que llega más de un segundo después del Enter tampoco lo abre', async () => {
-    await abrir();
-    const foco = jest.mocked(TextInput.prototype.focus);
-    jest.mocked(TextInput.prototype.isFocused).mockReturnValue(true);
-    await abrirTeclado();
-    await escribir('hola');
-    await conEnter();
-    await screen.findByText(/Lo que más pesa/);
-    jest.setSystemTime(new Date('2026-12-14T15:00:01.100Z'));
-    foco.mockClear();
-    await cerrarTeclado();
-    expect(foco).not.toHaveBeenCalled();
   });
 });
 
