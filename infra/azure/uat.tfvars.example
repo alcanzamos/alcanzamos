@@ -10,7 +10,8 @@ ubicacion         = "mexicocentral"
 dominio_de_correo = "avisos-uat.alcanzamos.co"
 correo_remitente  = "no-responder@avisos-uat.alcanzamos.co"
 ghcr_usuario      = "<usuario de GitHub dueño del token read:packages>"
-# Los tres digests los pasará el pipeline de despliegue, que todavía no existe; mientras tanto, el dueño los pasa con -var (README).
+# En la primera aplicación, a mano, el dueño pasa los tres digests con -var (README). Después los pasa el pipeline despliegue, del artefacto
+# imagenes de la corrida que lo disparó. El archivo seguro uat.tfvars del pipeline va sin estas tres líneas: si trae una, el pipeline falla.
 imagen_api  = "ghcr.io/alcanzamos/alcanzamos-api@sha256:<digest>"  # solo por digest
 imagen_web  = "ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>"  # solo por digest
 imagen_psql = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:<digest>" # la copia privada de PostgreSQL 18 (README, «caj-psql»)
