@@ -34,11 +34,13 @@ export async function descargarMisDatos(): Promise<ResultadoDeDescarga> {
   const base = urlDelApi();
   if (!base) return fallo(0, SIN_CONFIGURACION);
   let respuesta: Response;
+  let token: string | null;
   try {
+    token = await leerToken();
     respuesta = await fetch(`${base}/api/v1/cuenta/datos`, {
       method: 'GET',
       headers: {
-        ...cabeceras(await leerToken(), false),
+        ...cabeceras(token, false),
         Accept: 'application/zip',
       },
     });
@@ -48,8 +50,9 @@ export async function descargarMisDatos(): Promise<ResultadoDeDescarga> {
   if (!respuesta.ok) {
     const cuerpo = await leerJson(respuesta);
     const codigo = typeof cuerpo === 'object' && cuerpo !== null ? (cuerpo as { error?: unknown }).error : undefined;
-    // Como en `pedir` (cliente.ts): un `401 sin_sesion` es que el token ya no sirve.
-    if (respuesta.status === 401 && codigo === 'sin_sesion') await borrarToken();
+    // Como en `pedir` (cliente.ts): un `401 sin_sesion` es que el token ya no sirve, y se borra solo si es el que se mandó.
+    // Uno que llega tarde, después de salir o de entrar con otra cuenta, no borra el de ahora.
+    if (respuesta.status === 401 && codigo === 'sin_sesion' && (await leerToken()) === token) await borrarToken();
     return fallo(respuesta.status, typeof codigo === 'string' ? codigo : 'desconocido');
   }
   const archivo = new File(Paths.cache, NOMBRE_DEL_ZIP);
