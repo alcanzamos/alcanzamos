@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TestInstance } from 'test-renderer';
@@ -43,16 +43,35 @@ const navegacion = () => screen.queryAllByRole('tab');
 
 // La lista que se desplaza: la de Inicio o, con la hoja abierta, la de la hoja (la última).
 const desplazable = () => screen.getAllByTestId('desplazable').at(-1)!;
-/** Lo que Android informa de la lista: el alto que se ve y el alto de todo lo que lleva. */
+/**
+ * Lo que Android informa de la lista: el alto que se ve y el alto de todo lo que lleva. Como en el celular, la lista toma
+ * ese alto recién después de avisarlo: un `scrollTo` pedido al recibir el aviso se corta en el alto viejo.
+ */
 async function medidas(lista: TestInstance, visible: number, contenido: number) {
   const layout = { x: 0, y: 0, width: 360, height: visible };
   await fireEvent(lista, 'layout', { nativeEvent: { layout }, persist: () => undefined });
   await fireEvent(lista, 'contentSizeChange', 360, contenido);
+  nativo = { visible, contenido };
 }
 
+/** Deja pasar el tiempo con `setTimeout` falso, sin esperarlo. */
+function conTiempoFalso() {
+  jest.useFakeTimers({
+    now: new Date('2026-12-14T15:00:00Z'),
+    doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  });
+}
+const pasar = (ms: number) =>
+  act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+
 // Los métodos del ScrollView y de la vista son `jest.fn` del preset: aquí `measureLayout` dice dónde empieza lo último
-// que llegó y `scrollTo` anota cada desplazamiento de la lista que se mira.
+// que llegó y `scrollTo` anota cada desplazamiento de la lista que se mira; `posicion` es donde de verdad queda, cortada
+// en el alto que la lista tiene en ese momento (las pruebas que la miran usan una sola lista).
 let comienzo = 0;
+let nativo = { visible: 0, contenido: 0 };
+let posicion = 0;
 let desplazar: jest.SpyInstance;
 const desplazamientos = (lista: TestInstance) =>
   desplazar.mock.calls
@@ -70,7 +89,11 @@ beforeEach(() => {
   alChatear = () => respuestaJson(200, d.desglose);
   jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 24, left: 0, right: 0, bottom: 16 });
   comienzo = 0;
-  desplazar = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  nativo = { visible: 0, contenido: 0 };
+  posicion = 0;
+  desplazar = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(((destino: { y: number }) => {
+    posicion = Math.max(0, Math.min(destino.y, nativo.contenido - nativo.visible));
+  }) as never);
   jest.spyOn(ScrollView.prototype, 'getInnerViewRef').mockReturnValue({} as never);
   jest.spyOn(View.prototype, 'measureLayout').mockImplementation(((_relativa: unknown, alMedir: (...m: number[]) => void) =>
     alMedir(0, comienzo, 328, 120)) as never);
@@ -157,6 +180,59 @@ describe('al llegar una respuesta se ve su comienzo sobre el cuadro, como en la 
     await screen.findByText('Este mes te quedan $350.000.');
     await medidas(lista, 500, 1600);
     expect(desplazamientos(lista).at(-1)).toEqual({ y: 1600 - 500, animated: false });
+  });
+
+  it('aunque Android le dé a la lista su alto nuevo después del aviso, la respuesta alta queda con su comienzo arriba', async () => {
+    conTiempoFalso();
+    await abrir();
+    const lista = desplazable();
+    await medidas(lista, 600, 900);
+    comienzo = 1000;
+    await escribir('¿En qué se me fue la plata?');
+    await enviar();
+    await screen.findByText(/Lo que más pesa/);
+    await medidas(lista, 600, 2600);
+    await pasar(500);
+    expect(posicion).toBe(1000 - MARGEN);
+  });
+
+  it('aunque Android le dé a la lista su alto nuevo después del aviso, el error y su «Intentar de nuevo» quedan sobre el cuadro', async () => {
+    conTiempoFalso();
+    await abrir();
+    const lista = desplazable();
+    await medidas(lista, 600, 900);
+    alChatear = () => respuestaJson(500, { error: 'interno' });
+    comienzo = 1000;
+    await escribir('¿Cuánto me queda este mes?');
+    await enviar();
+    await screen.findByText(ERROR);
+    await medidas(lista, 600, 1300);
+    await pasar(500);
+    // La lista queda en su final: lo último, «Intentar de nuevo», termina justo encima del cuadro.
+    expect(posicion).toBe(1300 - 600);
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+  });
+
+  it('ya acomodada la respuesta, lo que cambia arriba (el resumen que se recarga) no baja la lista; el teclado, sí', async () => {
+    conTiempoFalso();
+    await abrir();
+    const lista = desplazable();
+    await medidas(lista, 600, 900);
+    comienzo = 1000;
+    await escribir('hola');
+    await enviar();
+    await screen.findByText(/Lo que más pesa/);
+    await medidas(lista, 600, 1300);
+    await pasar(3000);
+    const antes = desplazamientos(lista).length;
+    comienzo = 1400;
+    await fireEvent(lista, 'contentSizeChange', 360, 1700);
+    nativo = { visible: 600, contenido: 1700 };
+    await pasar(3000);
+    expect(desplazamientos(lista)).toHaveLength(antes);
+    await medidas(lista, 400, 1700);
+    await pasar(500);
+    expect(posicion).toBe(1700 - 400);
   });
 });
 
