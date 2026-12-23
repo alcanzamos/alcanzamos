@@ -1,7 +1,8 @@
 """Prueba del pipeline de imágenes por digest (`imagenes.yml` y `plantillas/imagenes/`).
 
 El pipeline construye una sola vez las imágenes del API y de la web al crear una etiqueta `v*`, las sube a ghcr.io con el token de
-escritura y deja sus digests en el artefacto `imagenes` (D-200 (8)(b) y (9), E17-ECO 11.5). No corre en ningún PR, así que esta
+escritura, copia por digest a ghcr.io la imagen oficial de PostgreSQL de `caj-psql` (D-207, nota del 2026-11-20) y deja los tres
+digests en el artefacto `imagenes` (D-200 (8)(b) y (9), E17-ECO 11.5). No corre en ningún PR, así que esta
 prueba es lo único que lo revisa antes de la primera etiqueta. Corre en `comun` (siempre) dentro de `pruebas/filtros.py`, y sola:
 
     python3 -I -B .azure-pipelines/pruebas/imagenes.py
@@ -11,14 +12,17 @@ Qué comprueba, leyendo los YAML (sin dependencias: el formato de esta carpeta e
 - etapas: `etiqueta` primero; después `comun`, las mismas etapas por carpeta del control (`pruebas/cambios.py`), cada una con su
   plantilla de siempre y ningún trabajo escrito en la etapa, y `vulnerabilidades`; `publicar` depende de todas y corre solo si
   todas quedaron Succeeded o SucceededWithIssues (nunca si una se saltó, falló o se canceló);
-- secretos: GHCR_TOKEN_ESCRITURA aparece en dos líneas de todos los YAML, las dos en el paso que sube: su `env` y el mensaje si
-  falta. Ningún script lo usa con la macro de Azure, ninguno tiene `set -x`, y el token solo se usa en tres líneas exactas
+- secretos: GHCR_TOKEN_ESCRITURA aparece en cuatro líneas de todos los YAML: en el paso que sube y en el que copia, su `env` y el
+  mensaje si falta. Ningún script lo usa con la macro de Azure, ninguno tiene `set -x`, y el token solo se usa en tres líneas exactas
   (comprobar que existe, pasarlo a una variable de la shell y mandarlo por la entrada estándar a `docker login --password-stdin`).
   El grupo de variables `ghcr-escritura`, que lo trae, solo lo usa la etapa `publicar`;
 - vulnerabilidades: la regla del despliegue analiza cada módulo de Go que compila un Dockerfile publicado (lo lee de los
   Dockerfile: cada etapa con `go build` y la carpeta con go.mod que copia);
 - imágenes fijadas: cada `FROM` de api/Dockerfile y web/Dockerfile va por digest, y el pipeline no baja ni corre otra imagen
   (`docker pull`, `docker run`, `container:`);
+- la copia de PostgreSQL (copiar.yml): copia de registro a registro la imagen fijada en POSTGRES_IMAGEN de plantillas/api.yml (la
+  misma etiqueta y el mismo digest, PostgreSQL 18), con su manifiesto linux/amd64 fijado en DIGEST_AMD64, y sin construir, bajar
+  ni subir con docker push;
 - limpieza: al final, con `condition: always()`, se quitan por nombre las imágenes de la versión, solo si llevan la etiqueta
   `alcanzamos.ci=imagenes`, la misma con que se construyen y se suben; nunca `prune`.
 
@@ -26,9 +30,13 @@ Y corre los scripts de verdad con un `docker` falso (y, para `etiqueta`, con rep
 despliegue, con un `go` y un `govulncheck` falsos): qué etiquetas, qué motivos y qué ramas acepta la primera etapa (también con
 una etiqueta anotada), los argumentos de `docker build`, que el token no salga en ningún argumento, en el entorno de ningún
 proceso hijo ni en la salida, que la sesión vaya a la carpeta temporal y se cierre (también si `docker login` falla), el digest
-que se anota, el resumen, la limpieza y que govulncheck corra en cada módulo. Después rompe los YAML a propósito (MUTACIONES) y
-comprueba que la prueba lo note.
+que se anota, el resumen, la limpieza y que govulncheck corra en cada módulo. La copia de PostgreSQL corre con índices y
+manifiestos de ejemplo (sus digests son los de sus bytes): falla cerrada, sin anotar imagen_psql, con cualquier digest que no
+coincida (el índice, su entrada linux/amd64, el manifiesto, la copia en seco o la copia en ghcr.io) y con una imagen de menos de 7
+días o sin fecha. Después rompe los YAML a propósito (MUTACIONES) y comprueba que la prueba lo note.
 """
+import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -58,13 +66,21 @@ USOS_DEL_TOKEN = {
 }
 NOMBRA_EL_TOKEN = re.compile(r"\$\{?(GHCR_TOKEN|token)\b")
 # Las únicas líneas (sin comentarios) de todos los YAML que nombran la variable secreta, de cualquier forma ($(…), $[variables…],
-# ${{ variables… }} o suelta): el env del paso que sube y su mensaje si falta, las dos en subir.yml.
+# ${{ variables… }} o suelta): el env de cada paso que entra a ghcr.io (subir.yml y copiar.yml) y su mensaje si falta.
 VARIABLE_SECRETA = "GHCR_TOKEN_ESCRITURA"
-NOMBRAN_LA_VARIABLE = sorted([
-    (f"{PLANTILLAS}/subir.yml", "GHCR_TOKEN: $(GHCR_TOKEN_ESCRITURA)"),
-    (f"{PLANTILLAS}/subir.yml", "''|'$('*) fallo \"falta la variable secreta GHCR_TOKEN_ESCRITURA del grupo ghcr-escritura "
-                                "(token clásico con solo write:packages)\" ;;"),
-])
+NOMBRAN_LA_VARIABLE = sorted(
+    (f"{PLANTILLAS}/{archivo}", linea) for archivo in ("subir.yml", "copiar.yml") for linea in (
+        "GHCR_TOKEN: $(GHCR_TOKEN_ESCRITURA)",
+        "''|'$('*) fallo \"falta la variable secreta GHCR_TOKEN_ESCRITURA del grupo ghcr-escritura (token clásico con solo write:packages)\" ;;",
+    ))
+# La copia de PostgreSQL para caj-psql (copiar.yml): el origen es la imagen fijada de la barrera de cobertura del API
+# (POSTGRES_IMAGEN de plantillas/api.yml), PostgreSQL 18 por etiqueta y digest, y el destino, el paquete privado de ghcr.io.
+IMAGEN_PSQL = "ghcr.io/alcanzamos/alcanzamos-psql"
+PLANTILLA_POSTGRES = "plantillas/api.yml"
+POSTGRES_IMAGEN = re.compile(r"^\s+POSTGRES_IMAGEN:\s*(\S+)\s*$", re.M)
+ORIGEN_FIJADO = re.compile(r"postgres:18\.[0-9]+-alpine@sha256:[0-9a-f]{64}")
+MANIFIESTO_OCI = "application/vnd.oci.image.manifest.v1+json"
+INDICE_OCI = "application/vnd.oci.image.index.v1+json"
 # El grupo de variables de la Library con el token; solo lo usa la etapa `publicar`, para que sus controles la cubran solo a ella.
 GRUPO = "ghcr-escritura"
 # Cualquier forma de nombrarlo: `- group: …`, en línea (`[{group: …}]`, `- {group: …}`) o con la clave entre comillas.
@@ -272,6 +288,38 @@ def revisar_trabajo_sin_apagar(ruta, texto):
     return []
 
 
+def postgres_del_api(otros):
+    """POSTGRES_IMAGEN de plantillas/api.yml (la imagen fijada con que se prueba el API), o None."""
+    hallados = POSTGRES_IMAGEN.findall("\n".join(sin_comentarios(otros.get(PLANTILLA_POSTGRES, ""))))
+    return hallados[0] if len(hallados) == 1 else None
+
+
+def revisar_copia(textos, origen):
+    """copiar.yml: un solo script que copia `origen` (POSTGRES_IMAGEN del API) a ghcr.io/alcanzamos/alcanzamos-psql."""
+    fallas = []
+    ruta = f"{PLANTILLAS}/copiar.yml"
+    texto = textos.get(ruta, "")
+    if origen is None or not ORIGEN_FIJADO.fullmatch(origen):
+        fallas.append(f"{PLANTILLA_POSTGRES}: POSTGRES_IMAGEN debe ser una sola, PostgreSQL 18 por etiqueta y digest "
+                      f"(postgres:18.<n>-alpine@sha256:<64 hex>); es {origen}")
+    p = pasos(texto)
+    if re.search(r"^parameters\s*:", texto, re.M) or len(p) != 1 or "script" not in p[0] or not paso_que_corre(p[0]):
+        return fallas + [f"{ruta}: debe ser un solo script, sin parámetros, condition, enabled ni continueOnError"]
+    env = dict(p[0]["env"])
+    amd64 = env.pop("DIGEST_AMD64", "")
+    esperado = {"GHCR_TOKEN": "$(GHCR_TOKEN_ESCRITURA)", "GHCR_USUARIO": "$(GHCR_USUARIO)", "RAMA": "$(Build.SourceBranch)",
+                "ORIGEN": origen, "IMAGEN": IMAGEN_PSQL, "CONFIG_DOCKER": "$(Agent.TempDirectory)/docker-ghcr",
+                "DIGESTS": "$(Agent.TempDirectory)/digests", "TEMPORAL": "$(Agent.TempDirectory)"}
+    if env != esperado:
+        fallas.append(f"{ruta}: env debe ser {esperado} más DIGEST_AMD64 (el origen es POSTGRES_IMAGEN de {PLANTILLA_POSTGRES}, la sesión "
+                      f"va a la carpeta temporal que cierra la limpieza y el token entra solo por env); es {p[0]['env']}")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", amd64):
+        fallas.append(f"{ruta}: DIGEST_AMD64 es el digest del manifiesto linux/amd64 del índice fijado (sha256:<64 hex>); es {amd64!r}")
+    if re.search(r"docker\s+(push|pull|tag|build|save|load)\b", p[0]["script"]):
+        fallas.append(f"{ruta}: la copia no construye, no baja la imagen al demonio ni sube con docker push: solo docker buildx imagetools")
+    return fallas
+
+
 def revisar_plantillas(textos):
     fallas = []
     ruta = f"{PLANTILLAS}/etiqueta.yml"
@@ -337,9 +385,10 @@ def revisar_plantillas(textos):
     p = pasos(texto)
     fallas += revisar_trabajo_sin_apagar(ruta, texto)
     orden = [(x.get("tipo"), x.get("template"), x["parametros"].get("nombre")) for x in p if x.get("tipo") == "template"]
-    if orden != [("template", "construir.yml", "api"), ("template", "construir.yml", "web"),
+    if orden != [("template", "construir.yml", "api"), ("template", "construir.yml", "web"), ("template", "copiar.yml", None),
                  ("template", "subir.yml", "api"), ("template", "subir.yml", "web")]:
-        fallas.append(f"{ruta}: se construyen las dos imágenes (construir.yml api y web) antes de subir ninguna (subir.yml api y web); es {orden}")
+        fallas.append(f"{ruta}: se construyen las dos imágenes (construir.yml api y web) y se copia la de PostgreSQL (copiar.yml) antes de "
+                      f"subir ninguna (subir.yml api y web); es {orden}")
     publica = [x for x in p if x.get("tipo") == "publish"]
     if len(publica) != 1 or publica[0].get("publish") != "$(Agent.TempDirectory)/imagenes" or publica[0].get("artifact") != "imagenes" \
             or not paso_que_corre(publica[0]):
@@ -366,8 +415,8 @@ def revisar_secretos(textos, otros):
     todos = {**otros, **textos}
     apariciones = sorted((r, l.strip()) for r, t in todos.items() for l in sin_comentarios(t) if VARIABLE_SECRETA in l)
     if apariciones != NOMBRAN_LA_VARIABLE:
-        fallas.append(f"{VARIABLE_SECRETA} aparece solo en dos líneas de todos los YAML, las dos en {PLANTILLAS}/subir.yml (el env y el "
-                      f"mensaje si falta): {NOMBRAN_LA_VARIABLE}; aparece en {apariciones}")
+        fallas.append(f"{VARIABLE_SECRETA} aparece solo en cuatro líneas de todos los YAML, el env y el mensaje si falta de "
+                      f"{PLANTILLAS}/subir.yml y de {PLANTILLAS}/copiar.yml: {NOMBRAN_LA_VARIABLE}; aparece en {apariciones}")
     grupos = [(r, l.strip()) for r, t in todos.items() for l in sin_comentarios(t) if USA_EL_GRUPO.search(l)]
     if grupos != [(PIPELINE, f"- group: {GRUPO}")]:
         fallas.append(f"el grupo {GRUPO} (el del token) se usa una sola vez, en la etapa `{ULTIMA}` de {PIPELINE}; se usa en {grupos}")
@@ -482,7 +531,7 @@ def revisar_forma(textos, dockerfiles, otros, carpetas):
         return [f"falta {PIPELINE}"]
     existe = lambda ruta: ruta in textos or (CARPETA / ruta).is_file()
     return (revisar_disparo(textos[PIPELINE]) + revisar_etapas(textos[PIPELINE], carpetas, existe) + revisar_plantillas(textos)
-            + revisar_secretos(textos, otros) + revisar_imagenes_fijadas(textos, dockerfiles)
+            + revisar_copia(textos, postgres_del_api(otros)) + revisar_secretos(textos, otros) + revisar_imagenes_fijadas(textos, dockerfiles)
             + revisar_modulos(textos, dockerfiles, es_modulo_del_repositorio) + revisar_limpieza(textos))
 
 
@@ -490,7 +539,10 @@ def revisar_forma(textos, dockerfiles, otros, carpetas):
 # Anota cada llamada con su entorno (DOCKER_CONFIG, DOCKER_HOST y si heredó GHCR_TOKEN) en $DOCKER_LLAMADAS y su entorno completo
 # en $DOCKER_ENTORNOS; `login` guarda su entrada estándar en $DOCKER_ENTRADA y sale con $FALSO_LOGIN_CODIGO; `build` guarda sus
 # argumentos en $DOCKER_ARGS; `push` imprime $FALSO_PUSH con el código $FALSO_PUSH_CODIGO; `image ls --quiet` imprime
-# $FALSO_IMAGEN; `rmi` sale con $FALSO_RMI_CODIGO.
+# $FALSO_IMAGEN; `rmi` sale con $FALSO_RMI_CODIGO. `buildx imagetools inspect --raw <ref>` imprime los bytes de $FALSO_COPIA (una
+# referencia de ghcr.io), $FALSO_AMD64 (postgres@<digest>) o $FALSO_INDICE (la etiqueta fijada), y falla si el archivo no está;
+# `buildx imagetools create --dry-run` imprime $FALSO_SECO con --prefer-index=false y un índice nuevo sin él (como buildx); sin
+# --dry-run guarda sus argumentos en $DOCKER_ARGS y sale con $FALSO_CREATE_CODIGO.
 DOCKER_FALSO = """#!/usr/bin/env bash
 printf '%s\\n' "docker $* || DOCKER_CONFIG=${DOCKER_CONFIG:-} DOCKER_HOST=${DOCKER_HOST:-} GHCR_TOKEN=${GHCR_TOKEN:-}" >> "$DOCKER_LLAMADAS"
 env >> "$DOCKER_ENTORNOS"
@@ -505,6 +557,26 @@ case "$1" in
   push) printf '%s\\n' "$FALSO_PUSH"; exit "${FALSO_PUSH_CODIGO:-0}" ;;
   image) case "$*" in *--quiet*) if [ -n "${FALSO_IMAGEN:-}" ]; then echo "$FALSO_IMAGEN"; fi ;; *) echo "REPOSITORY TAG IMAGE ID" ;; esac ;;
   rmi) echo "Untagged: $2"; exit "${FALSO_RMI_CODIGO:-0}" ;;
+  buildx)
+    case "$2 $3" in
+      "imagetools inspect")
+        for ref in "$@"; do :; done
+        case "$ref" in
+          ghcr.io/*) archivo="${FALSO_COPIA:-}" ;;
+          */postgres@*) archivo="${FALSO_AMD64:-}" ;;
+          *) archivo="${FALSO_INDICE:-}" ;;
+        esac
+        if [ -n "$archivo" ] && [ -f "$archivo" ]; then cat "$archivo"; else echo "ERROR: $ref: not found" >&2; exit 1; fi ;;
+      "imagetools create")
+        case " $* " in
+          *" --dry-run "*)
+            case " $* " in
+              *" --prefer-index=false "*) cat "$FALSO_SECO" ;;
+              *) printf '{"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json", "manifests": []}\\n' ;;
+            esac ;;
+          *) printf '%s\\n' "$@" > "$DOCKER_ARGS"; exit "${FALSO_CREATE_CODIGO:-0}" ;;
+        esac ;;
+    esac ;;
 esac
 exit 0
 """
@@ -535,6 +607,31 @@ if any(modulo.endswith("/" + m) for m in os.environ.get("FALSO_MODULOS", "").spl
 print("El código no alcanza ninguna vulnerabilidad conocida.")
 """
 MODULOS_DE_PRUEBA = ("api", "web/servidor")
+
+
+# Índices y manifiestos de ejemplo para la copia de PostgreSQL: su digest es el de sus bytes, como en un registro.
+def digest_de(datos):
+    return "sha256:" + hashlib.sha256(datos).hexdigest()
+
+
+def fecha_hace(**delta):
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def manifiesto_de_prueba(creado, tipo=MANIFIESTO_OCI, config="aa"):
+    anotaciones = {"org.opencontainers.image.version": "18.6-alpine3.24"}
+    if creado is not None:
+        anotaciones["org.opencontainers.image.created"] = creado
+    return json.dumps({"schemaVersion": 2, "mediaType": tipo,
+                       "config": {"mediaType": "application/vnd.oci.image.config.v1+json", "digest": "sha256:" + config * 32, "size": 1},
+                       "layers": [], "annotations": anotaciones}, indent=3).encode()
+
+
+def indice_de_prueba(*entradas):
+    """`entradas`: (digest, arquitectura, sistema, tipo)."""
+    return json.dumps({"schemaVersion": 2, "mediaType": INDICE_OCI,
+                       "manifests": [{"mediaType": t, "digest": d, "size": 1, "platform": {"architecture": a, "os": s}}
+                                     for d, a, s, t in entradas]}, indent=3).encode()
 
 
 def git(cwd, *args):
@@ -781,7 +878,119 @@ def probar_scripts(textos, banco, callar=False, solo=None):
              and llamadas[-1].startswith("docker logout ghcr.io") and FALSO not in salida
              and not (carpeta / "digests" / "imagen_api").exists())
 
-    # Resumen: imagenes.tfvars, imagenes.json y resumen.md con las dos referencias por digest.
+    # Copiar: la imagen oficial de PostgreSQL, tal cual y por digest, solo si cada digest coincide; el token, como en subir.
+    copiar = script_de(f"{PLANTILLAS}/copiar.yml", "imagetools create")
+    if not toca(f"{PLANTILLAS}/copiar.yml"):
+        pass
+    elif copiar is None:
+        caso("copiar.yml tiene la copia con docker buildx imagetools create", False)
+    else:
+        bueno = manifiesto_de_prueba(fecha_hace(days=30))
+        d_bueno = digest_de(bueno)
+        otros_manifiestos = [(digest_de(b"arm64"), "arm64", "linux", MANIFIESTO_OCI),
+                             (digest_de(b"atestacion"), "unknown", "unknown", MANIFIESTO_OCI)]
+
+        def con_psql(amd64=bueno, indice=None, servido=None, copia=None, seco=None, digest_indice=None, digest_amd64=None):
+            """El entorno de copiar.yml con los archivos que da el docker falso. `amd64`: el manifiesto que nombra el índice;
+            `servido`: lo que da el registro por su digest (si no, `amd64`)."""
+            if indice is None:
+                indice = indice_de_prueba((digest_de(amd64), "amd64", "linux", MANIFIESTO_OCI), *otros_manifiestos)
+            servido = amd64 if servido is None else servido
+            carpeta = pathlib.Path(tempfile.mkdtemp(prefix="psql-", dir=banco.tmp))
+            entorno = {}
+            for nombre, datos in (("FALSO_INDICE", indice), ("FALSO_AMD64", servido), ("FALSO_COPIA", servido if copia is None else copia),
+                                  ("FALSO_SECO", (json.dumps(json.loads(servido), indent=2) + "\n").encode() if seco is None else seco)):
+                (carpeta / nombre).write_bytes(datos)
+                entorno[nombre] = str(carpeta / nombre)
+            return {"GHCR_TOKEN": FALSO, "GHCR_USUARIO": "usuario-falso", "RAMA": "refs/tags/v1.2.3",
+                    "ORIGEN": f"postgres:18.6-alpine@{digest_de(indice) if digest_indice is None else digest_indice}",
+                    "DIGEST_AMD64": digest_de(amd64) if digest_amd64 is None else digest_amd64, "IMAGEN": IMAGEN_PSQL,
+                    "CONFIG_DOCKER": "{caso}/docker-ghcr", "DIGESTS": "{caso}/digests", "DOCKER_HOST": None, **entorno}
+
+        copia_real = lambda llamadas: any(l.startswith("docker buildx imagetools create --prefer-index") for l in llamadas)
+        sin_anotar = lambda carpeta: not (carpeta / "digests" / "imagen_psql").exists()
+        entorno = con_psql()
+        indice_bueno = entorno["ORIGEN"].partition("@")[2]
+        codigo, salida, llamadas, entrada, args, carpeta = banco.correr(copiar, entorno)
+        ordenes = [l.split(" || ")[0] for l in llamadas]
+        anotado = carpeta / "digests" / "imagen_psql"
+        caso("copiar: pasa y anota ghcr.io/alcanzamos/alcanzamos-psql@<digest del manifiesto linux/amd64> en imagen_psql",
+             codigo == 0 and anotado.is_file() and anotado.read_text() == f"{IMAGEN_PSQL}@{d_bueno}\n")
+        caso("copiar: copia de registro a registro el manifiesto linux/amd64 por digest, tal cual (--prefer-index=false), con la versión",
+             args == ["buildx", "imagetools", "create", "--prefer-index=false", "--tag", f"{IMAGEN_PSQL}:v1.2.3",
+                      f"docker.io/library/postgres@{d_bueno}"])
+        caso("copiar: lee el índice fijado y el manifiesto, copia en seco, entra, copia, relee la copia y cierra la sesión, en ese orden",
+             ordenes == ["docker context inspect --format {{.Endpoints.docker.Host}}",
+                         f"docker buildx imagetools inspect --raw docker.io/library/postgres:18.6-alpine@{indice_bueno}",
+                         f"docker buildx imagetools inspect --raw docker.io/library/postgres@{d_bueno}",
+                         f"docker buildx imagetools create --dry-run --prefer-index=false --tag {IMAGEN_PSQL}:v1.2.3 docker.io/library/postgres@{d_bueno}",
+                         "docker login ghcr.io --username usuario-falso --password-stdin",
+                         f"docker buildx imagetools create --prefer-index=false --tag {IMAGEN_PSQL}:v1.2.3 docker.io/library/postgres@{d_bueno}",
+                         f"docker buildx imagetools inspect --raw {IMAGEN_PSQL}:v1.2.3", "docker logout ghcr.io"])
+        caso("copiar: el token llega solo por la entrada estándar de docker login --password-stdin", entrada == FALSO)
+        completos = (carpeta / "entornos.txt").read_text() if (carpeta / "entornos.txt").is_file() else ""
+        caso("copiar: el token no sale en ningún argumento, en el entorno de ningún proceso hijo ni en la salida",
+             FALSO not in "\n".join(llamadas) and FALSO not in salida and completos != "" and FALSO not in completos)
+        caso("copiar: todo va con la sesión de la carpeta temporal (DOCKER_CONFIG) y el demonio del contexto del agente (DOCKER_HOST)",
+             len(llamadas) > 1 and all(f"DOCKER_CONFIG={carpeta}/docker-ghcr DOCKER_HOST=unix:///run/user/4242/docker.sock" in l
+                                       for l in llamadas[1:]))
+        codigo, _, llamadas, *_ = banco.correr(copiar, {**con_psql(), "DOCKER_HOST": "unix:///otro.sock"})
+        caso("copiar: con DOCKER_HOST ya fijado no lo cambia", codigo == 0 and not any("context" in l for l in llamadas))
+        codigo, _, _, _, _, carpeta = banco.correr(copiar, con_psql(amd64=manifiesto_de_prueba(fecha_hace(days=7, hours=1))))
+        caso("copiar: una imagen de 7 días y una hora pasa", codigo == 0 and not sin_anotar(carpeta))
+        for nombre, cambio, mensaje in (
+            ("sin la variable secreta", {"GHCR_TOKEN": ""}, "GHCR_TOKEN_ESCRITURA"),
+            ("con la variable secreta sin definir en Azure", {"GHCR_TOKEN": "$(GHCR_TOKEN_ESCRITURA)"}, "GHCR_TOKEN_ESCRITURA"),
+            ("sin el usuario", {"GHCR_USUARIO": "$(GHCR_USUARIO)"}, "GHCR_USUARIO"),
+            ("con una rama", {"RAMA": "refs/heads/main"}, "etiqueta de versión"),
+            ("con el origen sin digest", {"ORIGEN": "postgres:18.6-alpine"}, "ORIGEN"),
+            ("con el origen de otro registro", {"ORIGEN": f"ghcr.io/otro/postgres:18.6-alpine@{DIGEST}"}, "ORIGEN"),
+            ("con DIGEST_AMD64 que no es un digest", {"DIGEST_AMD64": "sha256:abc"}, "DIGEST_AMD64"),
+            ("con otro destino", {"IMAGEN": "ghcr.io/alcanzamos/alcanzamos-api"}, "alcanzamos-psql"),
+        ):
+            codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, {**con_psql(), **cambio})
+            caso(f"copiar: {nombre} falla sin llamar a docker", codigo != 0 and not llamadas and mensaje in salida and sin_anotar(carpeta))
+        indice_con = lambda *entradas: indice_de_prueba(*entradas, *otros_manifiestos)
+        como_indice = manifiesto_de_prueba(fecha_hace(days=30), tipo=INDICE_OCI)
+        for nombre, entorno, mensaje in (
+            ("si los bytes del índice no tienen el digest fijado en ORIGEN", con_psql(digest_indice=OTRO_DIGEST), OTRO_DIGEST),
+            ("si el índice no tiene linux/amd64", con_psql(indice=indice_con()), "linux/amd64"),
+            ("si el linux/amd64 del índice es otro digest", con_psql(indice=indice_con((OTRO_DIGEST, "amd64", "linux", MANIFIESTO_OCI))),
+             "linux/amd64"),
+            ("si el índice tiene dos linux/amd64", con_psql(indice=indice_con((d_bueno, "amd64", "linux", MANIFIESTO_OCI),
+                                                                             (OTRO_DIGEST, "amd64", "linux", MANIFIESTO_OCI))), "linux/amd64"),
+            ("si el linux/amd64 del índice no es un manifiesto", con_psql(indice=indice_con((d_bueno, "amd64", "linux", INDICE_OCI))),
+             "linux/amd64"),
+            ("si los bytes del manifiesto no tienen DIGEST_AMD64", con_psql(servido=manifiesto_de_prueba(fecha_hace(days=30), config="bb")),
+             d_bueno),
+            ("si DIGEST_AMD64 no es el linux/amd64 del índice", con_psql(digest_amd64=OTRO_DIGEST), "linux/amd64"),
+            ("si el manifiesto es un índice", con_psql(amd64=como_indice), "no es el manifiesto de una imagen"),
+            ("si la imagen tiene 2 días", con_psql(amd64=manifiesto_de_prueba(fecha_hace(days=2))), "menos de 7 días"),
+            ("si la imagen tiene 6 días y 23 horas", con_psql(amd64=manifiesto_de_prueba(fecha_hace(days=6, hours=23))), "menos de 7 días"),
+            ("si la imagen no dice su fecha", con_psql(amd64=manifiesto_de_prueba(None)), "fecha"),
+            ("si la fecha no tiene zona horaria", con_psql(amd64=manifiesto_de_prueba("2026-10-21T22:54:26")), "fecha"),
+            ("si la fecha es del futuro", con_psql(amd64=manifiesto_de_prueba("2999-01-01T00:00:00Z")), "menos de 7 días"),
+            ("si la copia en seco no es el mismo manifiesto", con_psql(seco=indice_con()), "tal cual"),
+            ("si no puede leer el índice", {**con_psql(), "FALSO_INDICE": "{caso}/no-existe"}, "no se pudo leer"),
+        ):
+            codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, entorno)
+            caso(f"copiar: {nombre}, falla antes de entrar a ghcr.io, sin copiar ni anotar nada",
+                 codigo != 0 and mensaje in salida and "type=error]copiar:" in salida and sin_anotar(carpeta)
+                 and not any(l.startswith("docker login") for l in llamadas) and not copia_real(llamadas))
+        for nombre, entorno, mensaje in (
+            ("si docker login falla", {**con_psql(), "FALSO_LOGIN_CODIGO": "1"}, ""),
+            ("si la copia falla", {**con_psql(), "FALSO_CREATE_CODIGO": "1"}, "no se pudo copiar"),
+            ("si la copia en ghcr.io tiene otro digest", con_psql(copia=manifiesto_de_prueba(fecha_hace(days=30), config="cc")), d_bueno),
+            ("si no puede leer la copia en ghcr.io", {**con_psql(), "FALSO_COPIA": "{caso}/no-existe"}, "no se pudo leer"),
+        ):
+            codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, entorno)
+            caso(f"copiar: {nombre}, falla, no anota imagen_psql, cierra la sesión y no muestra el token",
+                 codigo != 0 and mensaje in salida and sin_anotar(carpeta) and bool(llamadas)
+                 and llamadas[-1].startswith("docker logout ghcr.io") and FALSO not in salida)
+        codigo, _, llamadas, *_ = banco.correr(copiar, {**con_psql(), "FALSO_LOGIN_CODIGO": "1"})
+        caso("copiar: si docker login falla, no copia", codigo != 0 and not copia_real(llamadas))
+
+    # Resumen: imagenes.tfvars, imagenes.json y resumen.md con las tres referencias por digest.
     resumen = script_de(f"{PLANTILLAS}/publicar.yml", "imagenes.tfvars")
     if not toca(f"{PLANTILLAS}/publicar.yml"):
         pass
@@ -789,6 +998,8 @@ def probar_scripts(textos, banco, callar=False, solo=None):
         caso("publicar.yml tiene el paso del resumen", False)
     else:
         api, web = f"ghcr.io/alcanzamos/alcanzamos-api@{DIGEST}", f"ghcr.io/alcanzamos/alcanzamos-web@{OTRO_DIGEST}"
+        psql = f"{IMAGEN_PSQL}@sha256:{'ef' * 32}"
+        tres = {"imagen_api": api, "imagen_web": web, "imagen_psql": psql}
 
         def con_digests(contenido):
             n = banco.n + 1
@@ -805,40 +1016,45 @@ def probar_scripts(textos, banco, callar=False, solo=None):
                 return None
 
         git(banco.repo, "checkout", "-q", "--detach", c["main2"])
-        codigo, salida, _, _, _, carpeta = banco.correr(resumen, con_digests({"imagen_api": api, "imagen_web": web}), cwd=banco.repo)
+        codigo, salida, _, _, _, carpeta = banco.correr(resumen, con_digests(tres), cwd=banco.repo)
         salida_dir = carpeta / "imagenes"
         tfvars = (salida_dir / "imagenes.tfvars").read_text() if (salida_dir / "imagenes.tfvars").is_file() else ""
         try:
             datos = json.loads((salida_dir / "imagenes.json").read_text())
         except (OSError, ValueError):
             datos = None
-        caso("resumen: imagenes.tfvars con imagen_api e imagen_web por digest",
-             codigo == 0 and tfvars == f'imagen_api = "{api}"\nimagen_web = "{web}"\n')
-        caso("resumen: imagenes.json con la versión, el commit y los dos digests",
-             datos == {"version": "v1.2.3", "commit": c["main2"], "imagen_api": api, "imagen_web": web})
-        caso("resumen: resumen.md con las dos imágenes, subido con task.uploadsummary",
-             (salida_dir / "resumen.md").is_file() and api in (salida_dir / "resumen.md").read_text()
+        caso("resumen: imagenes.tfvars con imagen_api, imagen_web e imagen_psql por digest",
+             codigo == 0 and tfvars == f'imagen_api = "{api}"\nimagen_web = "{web}"\nimagen_psql = "{psql}"\n')
+        caso("resumen: imagenes.json con la versión, el commit y los tres digests",
+             datos == {"version": "v1.2.3", "commit": c["main2"], **tres})
+        md = (salida_dir / "resumen.md").read_text() if (salida_dir / "resumen.md").is_file() else ""
+        caso("resumen: resumen.md con las tres imágenes, subido con task.uploadsummary",
+             all(f"| `{variable}` | `{valor}` |" in md for variable, valor in tres.items())
              and f"##vso[task.uploadsummary]{salida_dir}/resumen.md" in salida)
-        codigo, _, _, _, _, carpeta = banco.correr(resumen, {**con_digests({"imagen_api": api, "imagen_web": web}),
-                                                                   "COMMIT": c["anotada"]}, cwd=banco.repo)
+        codigo, _, _, _, _, carpeta = banco.correr(resumen, {**con_digests(tres), "COMMIT": c["anotada"]}, cwd=banco.repo)
         md = (carpeta / "imagenes" / "resumen.md").read_text() if (carpeta / "imagenes" / "resumen.md").is_file() else ""
         caso("resumen: con una etiqueta anotada, imagenes.json y resumen.md llevan el commit, no el objeto de la etiqueta",
-             codigo == 0 and leer_json(carpeta / "imagenes" / "imagenes.json") == {"version": "v1.2.3", "commit": c["main2"],
-                                                                                "imagen_api": api, "imagen_web": web}
+             codigo == 0 and leer_json(carpeta / "imagenes" / "imagenes.json") == {"version": "v1.2.3", "commit": c["main2"], **tres}
              and c["main2"] in md and c["anotada"] not in md)
         for nombre, commit_falso in (("un commit que no es el del clon", c["main1"]), ("un Build.SourceVersion que no está en el clon", "f" * 40)):
-            codigo, _, _, _, _, carpeta = banco.correr(resumen, {**con_digests({"imagen_api": api, "imagen_web": web}),
-                                                                 "COMMIT": commit_falso}, cwd=banco.repo)
+            codigo, _, _, _, _, carpeta = banco.correr(resumen, {**con_digests(tres), "COMMIT": commit_falso}, cwd=banco.repo)
             caso(f"resumen: con {nombre} falla sin escribir imagenes.tfvars", codigo != 0 and not (carpeta / "imagenes" / "imagenes.tfvars").exists())
         for nombre, contenido in (
-            ("sin el digest de la web", {"imagen_api": api}),
-            ("con la imagen por etiqueta y no por digest", {"imagen_api": "ghcr.io/alcanzamos/alcanzamos-api:v1.2.3", "imagen_web": web}),
-            ("con la web por etiqueta", {"imagen_api": api, "imagen_web": "ghcr.io/alcanzamos/alcanzamos-web:v1.2.3"}),
-            ("con las dos imágenes cruzadas", {"imagen_api": web, "imagen_web": api}),
-            ("con otro registro", {"imagen_api": f"docker.io/alcanzamos/alcanzamos-api@{DIGEST}", "imagen_web": web}),
+            ("sin el digest de la web", {"imagen_api": api, "imagen_psql": psql}),
+            ("sin el digest de PostgreSQL (imagen_psql)", {"imagen_api": api, "imagen_web": web}),
+            ("con la imagen por etiqueta y no por digest", {**tres, "imagen_api": "ghcr.io/alcanzamos/alcanzamos-api:v1.2.3"}),
+            ("con la web por etiqueta", {**tres, "imagen_web": "ghcr.io/alcanzamos/alcanzamos-web:v1.2.3"}),
+            ("con PostgreSQL por etiqueta", {**tres, "imagen_psql": f"{IMAGEN_PSQL}:v1.2.3"}),
+            ("con PostgreSQL de Docker Hub", {**tres, "imagen_psql": f"docker.io/library/postgres@{DIGEST}"}),
+            ("con PostgreSQL cruzada con el API", {**tres, "imagen_psql": api}),
+            ("con las dos imágenes cruzadas", {**tres, "imagen_api": web, "imagen_web": api}),
+            ("con otro registro", {**tres, "imagen_api": f"docker.io/alcanzamos/alcanzamos-api@{DIGEST}"}),
         ):
             codigo, _, _, _, _, carpeta = banco.correr(resumen, con_digests(contenido), cwd=banco.repo)
             caso(f"resumen: {nombre} falla sin escribir imagenes.tfvars", codigo != 0 and not (carpeta / "imagenes" / "imagenes.tfvars").exists())
+        codigo, salida, *_ = banco.correr(resumen, con_digests({"imagen_api": api, "imagen_web": web}), cwd=banco.repo)
+        caso("resumen: sin imagen_psql dice que falta la copia de PostgreSQL",
+             codigo != 0 and "##vso[task.logissue type=error]resumen: falta imagen_psql" in salida)
 
     # Limpieza: solo las imágenes de la versión, por nombre y con la etiqueta; nunca prune.
     limpieza = script_de(f"{PLANTILLAS}/publicar.yml", "docker rmi")
@@ -966,12 +1182,41 @@ MUTACIONES = (
     (f"{PLANTILLAS}/construir.yml", "      ETIQUETA_CI: alcanzamos.ci=imagenes\n", "      ETIQUETA_CI: alcanzamos.ci=imagenes\n      GHCR_TOKEN: $(GHCR_TOKEN_ESCRITURA)\n"),
     (f"{PLANTILLAS}/subir.yml", '      echo "$VARIABLE = $referencia"\n', '      echo "$VARIABLE = $referencia $(GHCR_TOKEN_ESCRITURA)"\n'),
     # Publicar: orden, artefacto, resumen y limpieza.
-    (f"{PLANTILLAS}/publicar.yml", "      - template: construir.yml\n        parameters:\n          nombre: web\n\n      - template: subir.yml\n        parameters:\n          nombre: api\n",
-     "      - template: subir.yml\n        parameters:\n          nombre: api\n\n      - template: construir.yml\n        parameters:\n          nombre: web\n"),
+    (f"{PLANTILLAS}/publicar.yml", "      - template: construir.yml\n        parameters:\n          nombre: web\n\n      - template: copiar.yml\n\n"
+     "      - template: subir.yml\n        parameters:\n          nombre: api\n",
+     "      - template: copiar.yml\n\n      - template: subir.yml\n        parameters:\n          nombre: api\n\n"
+     "      - template: construir.yml\n        parameters:\n          nombre: web\n"),
+    (f"{PLANTILLAS}/publicar.yml", "      - template: copiar.yml\n\n", ""),
+    (f"{PLANTILLAS}/publicar.yml", "[ -f \"$DIGESTS/imagen_psql\" ] || fallo", "true || fallo"),
+    (f"{PLANTILLAS}/publicar.yml", r"^ghcr\.io/alcanzamos/alcanzamos-psql@sha256:[0-9a-f]{64}$", r"@sha256:[0-9a-f]{64}$"),
+    (f"{PLANTILLAS}/publicar.yml", r'imagen_web = "%s"\nimagen_psql = "%s"\n', r'imagen_web = "%s"\n'),
     (f"{PLANTILLAS}/publicar.yml", "        artifact: imagenes\n", "        artifact: imagenes\n        condition: false\n"),
     (f"{PLANTILLAS}/publicar.yml", 'commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")"', 'commit="$COMMIT"'),
     (f"{PLANTILLAS}/publicar.yml", '[ "$(git rev-parse HEAD)" = "$commit" ] || fallo', '[ "$(git rev-parse HEAD)" = "$commit" ] || true'),
-    (f"{PLANTILLAS}/publicar.yml", '"$version" "$commit" "$api" "$web"', '"$version" "$COMMIT" "$api" "$web"'),
+    (f"{PLANTILLAS}/publicar.yml", '"$version" "$commit" "$api" "$web" "$psql"', '"$version" "$COMMIT" "$api" "$web" "$psql"'),
+    # Copiar la imagen de PostgreSQL: origen, copia tal cual, cada digest, la regla de los 7 días y la sesión.
+    (f"{PLANTILLAS}/copiar.yml", "      ORIGEN: postgres:18.6-alpine@sha256:", "      ORIGEN: postgres:18.6-alpine\n      X: sha256:"),
+    (f"{PLANTILLAS}/copiar.yml", "      ORIGEN: postgres:18.6-alpine@sha256:8", "      ORIGEN: postgres:18.6-alpine@sha256:9"),
+    (f"{PLANTILLAS}/copiar.yml", "      IMAGEN: ghcr.io/alcanzamos/alcanzamos-psql\n", "      IMAGEN: ghcr.io/alcanzamos/postgres\n"),
+    (f"{PLANTILLAS}/copiar.yml", "      CONFIG_DOCKER: $(Agent.TempDirectory)/docker-ghcr\n", "      CONFIG_DOCKER: $(HOME)/.docker\n"),
+    (f"{PLANTILLAS}/copiar.yml", 'create --prefer-index=false --tag "$IMAGEN:$version" "$fuente"', 'create --tag "$IMAGEN:$version" "$fuente"'),
+    (f"{PLANTILLAS}/copiar.yml", 'create --dry-run --prefer-index=false --tag', 'create --dry-run --tag'),
+    (f"{PLANTILLAS}/copiar.yml", "    if real != digest:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", "and plataforma.get(\"architecture\") == \"amd64\"", "and plataforma.get(\"architecture\") in (\"amd64\", \"arm64\")"),
+    (f"{PLANTILLAS}/copiar.yml", "    if [m.get(\"digest\") for m in amd64] != [digest_amd64]", "    if not amd64"),
+    (f"{PLANTILLAS}/copiar.yml", "or amd64[0].get(\"mediaType\") not in MANIFIESTO:", "or False:"),
+    (f"{PLANTILLAS}/copiar.yml", "    if manifiesto.get(\"mediaType\") not in MANIFIESTO:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", "datetime.timedelta(days=7)", "datetime.timedelta(days=1)"),
+    (f"{PLANTILLAS}/copiar.yml", "    if fecha.tzinfo is None:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", "    if seco != esperado:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", '      verificar copia "$TEMPORAL/psql-copia.json" "$DIGEST_AMD64"\n', ""),
+    (f"{PLANTILLAS}/copiar.yml", '      verificar origen ', '      true '),
+    (f"{PLANTILLAS}/copiar.yml", "      trap 'docker logout ghcr.io > /dev/null' EXIT\n", ""),
+    (f"{PLANTILLAS}/copiar.yml", "      export DOCKER_CONFIG=\"$CONFIG_DOCKER\"\n", ""),
+    (f"{PLANTILLAS}/copiar.yml", "      unset GHCR_TOKEN\n", ""),
+    (f"{PLANTILLAS}/copiar.yml", "      set -euo pipefail\n", "      set -euxo pipefail\n"),
+    (f"{PLANTILLAS}/copiar.yml", "--password-stdin\n      unset token\n", "--password-stdin || echo \"sin sesión\"\n      unset token\n"),
+    (f"{PLANTILLAS}/copiar.yml", '      docker buildx imagetools create --prefer-index', '      docker pull "$fuente"\n      docker buildx imagetools create --prefer-index'),
     (f"{PLANTILLAS}/publicar.yml", r"^ghcr\.io/alcanzamos/alcanzamos-api@sha256:[0-9a-f]{64}$", r"^ghcr\.io/alcanzamos/alcanzamos-api[:@]"),
     (f"{PLANTILLAS}/publicar.yml", '          [[ "$web" =~ ^ghcr\\.io/alcanzamos/alcanzamos-web@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_web no es '
      'alcanzamos-web por digest: $web"\n', ""),
