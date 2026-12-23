@@ -113,6 +113,7 @@ Por ahora UAT va en esa suscripción (decisión del dueño del 2026-12-22). Ante
 
    Después, `az containerapp hostname list --name <app> --resource-group <grupo>` tiene que mostrar cada dominio con `SniEnabled`. OpenTofu no revierte ese enlace.
 10. **Apagar PostgreSQL** (ver «PostgreSQL de UAT vive apagado»).
+11. **Después, el pipeline.** Con la primera aplicación hecha, cada etiqueta `vX.Y.Z` despliega sola en UAT: el pipeline `imagenes` publica las imágenes y, si termina bien, dispara `despliegue` ([`.azure-pipelines/README.md`](../../.azure-pipelines/README.md), «Despliegue»). El pipeline pasa `subscription_id` y `tenant_id` del grupo de variables `despliegue-uat` (`AZURE_SUSCRIPCION` y `AZURE_INQUILINO`) y falla si el archivo seguro `uat.tfvars` trae `imagen_api`, `imagen_web` o `imagen_psql`.
 
 En UAT solo entran las cuentas que crea el dueño, con sus propios buzones, también en las pruebas de usuario; los datos financieros son inventados.
 
