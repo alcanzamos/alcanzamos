@@ -15,10 +15,12 @@ terraform {
   backend "azurerm" {}
 }
 
-# Los proveedores de recursos los registra infra/suscripcion, una sola vez; la identidad del pipeline no puede registrarlos.
+# Los proveedores de recursos los registra infra/suscripcion, una vez por suscripción; la identidad del pipeline no puede registrarlos.
+# Cada ambiente entra a su suscripción y su inquilino (UAT, por ahora, en la Azure for Students del SENA).
 provider "azurerm" {
   features {}
   subscription_id                 = var.subscription_id
+  tenant_id                       = var.tenant_id
   use_oidc                        = true
   resource_provider_registrations = "none"
 }

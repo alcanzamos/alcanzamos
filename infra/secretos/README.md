@@ -23,7 +23,8 @@ Por ambiente, siete asignaciones de «Key Vault Secrets User», con alcance `<id
 - **La web y el migrador no mandan correo:** no leen la contraseña de CPaaS.
 - **La asignación del dueño** (`carga_del_dueno`) es la **única con alcance en el Key Vault completo**: «Key Vault Secrets Officer», con el object id de la variable `dueno_object_id` (obligatoria, sin valor por defecto, un GUID). Deja crear y rotar secretos con `az keyvault secret set`. Su object id: `az ad signed-in-user show --query id -o tsv`.
 - **Ninguna otra identidad** (ni la del pipeline) recibe un rol aquí. «Key Vault Secrets User» deja leer el valor de un secreto; no deja escribirlo, listarlo ni administrar el Key Vault. No hay «Key Vault Administrator», ni Owner, ni Contributor, ni roles que asignen roles.
-- Nombres que se leen, para el ambiente `uat` (en producción, `prod`): Key Vault `kv-alcanzamos-uat-eus2` y grupo `rg-alcanzamos-uat-eus2`; identidades `id-alcanzamos-<api|web|tareas|migrador|psql>-uat-eus2`.
+- Nombres que se leen, para UAT en la suscripción Azure for Students del SENA, por ahora (`ubicacion = "mexicocentral"`, sufijo `-mxc`): Key Vault `kv-alcanzamos-uat-mxc` y grupo `rg-alcanzamos-uat-mxc`; identidades `id-alcanzamos-<api|web|tareas|migrador|psql>-uat-mxc`. En producción (`eastus2`, la única región que acepta): `kv-alcanzamos-prod-eus2`, `rg-alcanzamos-prod-eus2` e `id-alcanzamos-<rol>-prod-eus2`. La región tiene que ser la misma del bootstrap y de `infra/azure`.
+- **Suscripción e inquilino de cada ambiente.** `subscription_id` y `tenant_id` son los de la suscripción del ambiente: en UAT, los del SENA (`977bcd6f-b43b-4642-b249-9bd3bce00afa` y `2bac32fd-d9a2-40d9-a272-3a35920f5607`); en producción, los de la de pago por uso. `dueno_object_id` es el object id de la cuenta del dueño **en ese inquilino**: en UAT, el de su cuenta del SENA, que da `az ad signed-in-user show` después de `az login --tenant soy.sena.edu.co`.
 - Los nombres de los secretos son las variables `ghcr_nombre_del_secreto` y `correo_nombre_del_secreto`, con los mismos valores por defecto y las mismas reglas que en `infra/azure`. Si allá cambian, se pasan iguales aquí.
 
 La salida `lecturas` muestra, por secreto, qué identidades lo leen.
@@ -34,7 +35,7 @@ Container Apps lee el secreto al crear la app y el trabajo, y lo lee con la iden
 
 **Quién corre qué.** La primera vez de cada ambiente, **los pasos 2 y 5 (`infra/azure`) los corre el dueño a mano, desde su equipo y con su cuenta**, con el estado remoto del ambiente (ver el [README de `infra/azure`](../azure/README.md)). **No es el despliegue por etiqueta:** el pipeline no crea el Key Vault ni asigna roles. Los pasos 1, 3 y 4 también son del dueño. Después del primer despliegue, `infra/azure` lo aplica el despliegue por etiqueta.
 
-1. `infra/suscripcion`, una sola vez, y el bootstrap del ambiente ([`infra/bootstrap/`](../bootstrap/README.md)).
+1. `infra/suscripcion`, una vez por suscripción, y el bootstrap del ambiente ([`infra/bootstrap/`](../bootstrap/README.md)).
 2. `infra/azure`, el dueño a mano: crear solo el Key Vault (`-target=azurerm_key_vault.secretos`).
 3. **Esta raíz, solo el rol del dueño; después, la carga de los secretos.** El rol de lectura de un secreto necesita que el secreto exista, y el dueño necesita su propio rol para crearlo. Por eso, en este orden:
 
@@ -42,15 +43,19 @@ Container Apps lee el secreto al crear la app y el trabajo, y lo lee con la iden
    cd infra/secretos
    tofu init -reconfigure -backend-config="path=uat.tfstate"     # o produccion.tfstate
    tofu apply -target=azurerm_role_assignment.carga_del_dueno \
-     -var="ambiente=uat" -var="subscription_id=<suscripción de pago por uso>" \
+     -var="ambiente=uat" -var="ubicacion=mexicocentral" \
+     -var="subscription_id=977bcd6f-b43b-4642-b249-9bd3bce00afa" -var="tenant_id=2bac32fd-d9a2-40d9-a272-3a35920f5607" \
      -var="dueno_object_id=$(az ad signed-in-user show --query id -o tsv)"
    ```
+
+   En producción: `-var="ambiente=produccion"`, sin `ubicacion` (`eastus2`), con la suscripción y el inquilino de pago por uso, y con la sesión de `az` en ese inquilino.
 
    Después, el dueño carga el token de ghcr.io (`ghcr-lectura`) y la contraseña de CPaaS (`correo-contrasena`) como dice «Cargar y rotar secretos».
 4. **Esta raíz, completa** (los mismos `-var`, sin `-target`):
 
    ```sh
-   tofu apply -var="ambiente=uat" -var="subscription_id=<suscripción de pago por uso>" \
+   tofu apply -var="ambiente=uat" -var="ubicacion=mexicocentral" \
+     -var="subscription_id=977bcd6f-b43b-4642-b249-9bd3bce00afa" -var="tenant_id=2bac32fd-d9a2-40d9-a272-3a35920f5607" \
      -var="dueno_object_id=$(az ad signed-in-user show --query id -o tsv)"
    ```
 
@@ -63,7 +68,7 @@ Si el `apply` del paso 4 dice que un secreto no existe, falta cargarlo (paso 3).
 Lo hace **solo el dueño, con su cuenta y su rol «Key Vault Secrets Officer»**. **Ningún comando de esta sección lo corre el pipeline.** El Key Vault está cerrado a la red pública (P9): la acción por defecto es «Deny» y solo entra la subred del entorno de Container Apps. Por eso, desde el equipo del dueño, su IP pública se habilita **solo mientras carga** y se quita al terminar.
 
 ```sh
-KV=kv-alcanzamos-uat-eus2          # producción: kv-alcanzamos-prod-eus2
+KV=kv-alcanzamos-uat-mxc          # producción: kv-alcanzamos-prod-eus2
 IP=<mi IP pública>
 
 # 1. Habilitar mi IP.
@@ -93,7 +98,7 @@ az keyvault network-rule list --name "$KV"
 
 ## Validación
 
-Sin credenciales y sin aplicar. `tofu test` hace solo plan, con el proveedor simulado. Comprueba, en los dos ambientes, las siete asignaciones de lectura con su identidad y su alcance en el secreto (no en el Key Vault ni en el grupo), que `caj-psql` lea `ghcr-lectura` y que el pipeline no tenga ninguna asignación; que la asignación del dueño sea «Key Vault Secrets Officer» con alcance exacto en el id del Key Vault y su object id, que sea la **única** con ese alcance y que `dueno_object_id` sea obligatoria y un GUID; que los únicos roles sean «Key Vault Secrets User» y ese «Key Vault Secrets Officer» (ni Administrator, Owner, Contributor ni roles que asignan roles); los nombres del Key Vault y de las identidades que se leen, los nombres de secreto de las variables y que sean iguales a los de `infra/azure` (los valores por defecto de las dos `variables.tf`), la salida `lecturas`, que no se creen el Key Vault, las identidades ni los secretos ni se lea ningún valor, que no haya registro de proveedores ni `azuread`, y que se rechacen un ambiente desconocido y nombres de secreto inválidos o iguales (`tests/*.tftest.hcl`).
+Sin credenciales y sin aplicar. `tofu test` hace solo plan, con el proveedor simulado. Comprueba, en los dos ambientes, las siete asignaciones de lectura con su identidad y su alcance en el secreto (no en el Key Vault ni en el grupo), que `caj-psql` lea `ghcr-lectura` y que el pipeline no tenga ninguna asignación; que la asignación del dueño sea «Key Vault Secrets Officer» con alcance exacto en el id del Key Vault y su object id, que sea la **única** con ese alcance y que `dueno_object_id` sea obligatoria y un GUID; que los únicos roles sean «Key Vault Secrets User» y ese «Key Vault Secrets Officer» (ni Administrator, Owner, Contributor ni roles que asignan roles); los nombres del Key Vault y de las identidades que se leen (con `-mxc` para UAT en `mexicocentral`, y que producción solo acepte `eastus2`), que el proveedor use la suscripción y el inquilino de las variables (el inquilino, un GUID), los nombres de secreto de las variables y que sean iguales a los de `infra/azure` (los valores por defecto de las dos `variables.tf`), la salida `lecturas`, que no se creen el Key Vault, las identidades ni los secretos ni se lea ningún valor, que no haya registro de proveedores ni `azuread`, y que se rechacen un ambiente desconocido y nombres de secreto inválidos o iguales (`tests/*.tftest.hcl`).
 
 **Límite de las pruebas estáticas.** Algunas pruebas de `tests/estatico.tftest.hcl` leen el texto de los `.tf` con expresiones regulares: que `dueno_object_id` no tenga valor por defecto, qué roles y alcances aparecen, qué recursos hay y la comparación de nombres con `infra/azure`. No analizan HCL, así que un bloque comentado podría confundirlas: hacerlas pasar sin que el código cumpla, o fallar sin motivo. Las pruebas sobre los recursos (rol, alcance, principal y cantidad) sí validan los valores reales del plan. Por eso, al revisar un cambio en esta raíz, no se deja un bloque de recurso o de variable comentado.
 

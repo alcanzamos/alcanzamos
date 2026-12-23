@@ -2,12 +2,12 @@
 
 UAT y producción en Azure con OpenTofu (D-112, D-119, D-200 (8)). **Se valida en cada PR y no se aplica hasta el primer despliegue de cada ambiente.**
 
-Es el mismo código para los dos ambientes, sin copiar la carpeta: solo cambian los parámetros (la suscripción, los nombres, el dominio de correo y, si hace falta, los tamaños). Antes se llamaba `infra/produccion/` (renombrada en la US-79, S7).
+Es el mismo código para los dos ambientes, sin copiar la carpeta: solo cambian los parámetros (la suscripción, el inquilino, la región, los nombres, el dominio de correo y, si hace falta, los tamaños). Antes se llamaba `infra/produccion/` (renombrada en la US-79, S7).
 
 | Ambiente | Suscripción | Datos | Variables |
 |---|---|---|---|
-| `uat` | Pago por uso, la misma que producción (D-205 (11)) | Financieros inventados; solo las cuentas y los buzones del dueño | [`uat.tfvars.example`](uat.tfvars.example) |
-| `produccion` | Pago por uso (D-200 (7)) | Reales | [`produccion.tfvars.example`](produccion.tfvars.example) |
+| `uat` | Por ahora, Azure for Students del SENA, en `mexicocentral` (decisión del dueño del 2026-12-22) | Financieros inventados; solo las cuentas y los buzones del dueño | [`uat.tfvars.example`](uat.tfvars.example) |
+| `produccion` | Pago por uso (D-200 (7)), en `eastus2` (D-208) | Reales | [`produccion.tfvars.example`](produccion.tfvars.example) |
 
 El desarrollo sigue en local ([`infra/local/`](../local/README.md)).
 
@@ -15,26 +15,26 @@ El desarrollo sigue en local ([`infra/local/`](../local/README.md)).
 
 | Recurso | Producción (O-14) | UAT | Notas |
 |---|---|---|---|
-| Log Analytics | `log-alcanzamos-prod-eus2` | `log-alcanzamos-uat-eus2` | Registros de Container Apps y eventos de seguridad; 90 días en producción (RNF-025) y 30 en UAT (decisión del dueño del 2026-11-10). **Tope diario de ingesta:** 1 GB en producción y 0,2 GB en UAT (`registros_tope_diario_gb`), con alerta al 80 % (E11-INF 2.10) |
-| Key Vault Standard | `kv-alcanzamos-prod-eus2` | `kv-alcanzamos-uat-eus2` | Permisos por RBAC; **firewall cerrado** (acceso denegado por defecto, sin reglas de IP en el código) salvo la subred del entorno, por el punto de conexión de servicio `Microsoft.KeyVault` (P9); protección contra purga en los dos ambientes; se recupera 90 días después de eliminarlo en producción y 7 en UAT (S11). Nombre único en todo Azure, de 3 a 24 caracteres (21 y 20) |
-| Red virtual | `vnet-alcanzamos-prod-eus2` | `vnet-alcanzamos-uat-eus2` | Una por ambiente, sin emparejar (D-205 (2)). `/24` privada (`red_espacio_de_direcciones`, por defecto `10.60.0.0/24`) con dos subredes: `snet-entorno-…` (`/27`, delegada a `Microsoft.App/environments`) y `snet-postgres-…` (`/28`, delegada a `Microsoft.DBforPostgreSQL/flexibleServers`) |
-| Zona DNS privada | `alcanzamos-prod-eus2.private.postgres.database.azure.com` | `alcanzamos-uat-eus2.private.postgres.database.azure.com` | Enlazada a la red del ambiente, sin registro automático. Resuelve el nombre del servidor de PostgreSQL solo desde esa red |
-| PostgreSQL flexible 18 | `psql-alcanzamos-prod-eus2` | `psql-alcanzamos-uat-eus2` | B1ms, 32 GiB (ADR-006 §5.2). **Acceso solo privado**: subred delegada y zona DNS privada, sin acceso público ni regla de firewall. Solo Entra ID, sin contraseñas; TLS obligatorio. **Respaldo georredundante solo en producción** (D-208). Administradores de Entra: el migrador y `caj-psql`. **Zona:** ninguna en UAT; en producción, `postgres_zona` (ver «Orden de aplicación del dueño»). En UAT vive apagado (ver «PostgreSQL de UAT vive apagado»). Nombre único en todo Azure |
-| Entorno de Container Apps | `cae-alcanzamos-prod-eus2` | `cae-alcanzamos-uat-eus2` | En la subred `/27`, con perfiles de carga de trabajo y solo el de consumo (`Consumption`); ningún perfil dedicado |
-| App del API | `ca-api-alcanzamos-prod-eus2` | `ca-api-alcanzamos-uat-eus2` | 0,25 vCPU, 0,5 GiB, réplica mínima 1 en producción y 0 en UAT (decisión del dueño del 2026-11-10). Hasta 32 caracteres (26 y 25). Baja la imagen privada de ghcr.io con el token del Key Vault (ver «Acceso a la imagen privada»). Dominio propio `api.alcanzamos.co` o `api-uat.alcanzamos.co` |
-| App de la web | `ca-web-alcanzamos-prod-eus2` | `ca-web-alcanzamos-uat-eus2` | El servidor de la web separada (E11-INF 2.16), con su propia imagen por digest (`imagen_web`) y su propia identidad, que solo lee `ghcr-lectura` (D-206 (7)). 0,25 vCPU, 0,5 GiB, réplica mínima 1 en producción y 0 en UAT (D-206 (2)). Réplica máxima 1, como el API: sirve archivos estáticos, y el tope limita el costo y el abuso; se sube junto con el API cuando haya carga (decisión del dueño del 2026-12-22). Recibe solo `API_URL` (`https://` y el dominio del API). Solo HTTPS; sondas de arranque, vida y listo en `/salud` (puerto 8080). Dominio propio `app.alcanzamos.co` o `app-uat.alcanzamos.co` |
-| Trabajo de tareas | `caj-tareas-alcanzamos-prod-eus2` | `caj-tareas-alcanzamos-uat-eus2` | Misma imagen, comando `tareas`. **En producción, cada 15 minutos (UTC); en UAT, sin cron: se corre solo a mano** (decisión del dueño del 2026-12-22). Hasta 32 caracteres (30 y 29). Mismo acceso a ghcr.io y mismo correo que el API, con su propia identidad |
-| Trabajo de migraciones | `caj-migrar-alcanzamos-prod-eus2` | `caj-migrar-alcanzamos-uat-eus2` | Manual. Misma imagen, comando `migrar`, con la identidad del migrador (ver «Conexión del API y rol de PostgreSQL») |
-| Acceso de emergencia | `caj-psql-alcanzamos-prod-eus2` | `caj-psql-alcanzamos-uat-eus2` | Manual, con su propia identidad (la otra administradora de Entra) y la copia privada de PostgreSQL 18 (`imagen_psql`). Ver «caj-psql» |
+| Log Analytics | `log-alcanzamos-prod-eus2` | `log-alcanzamos-uat-mxc` | Registros de Container Apps y eventos de seguridad; 90 días en producción (RNF-025) y 30 en UAT (decisión del dueño del 2026-11-10). **Tope diario de ingesta:** 1 GB en producción y 0,2 GB en UAT (`registros_tope_diario_gb`), con alerta al 80 % (E11-INF 2.10) |
+| Key Vault Standard | `kv-alcanzamos-prod-eus2` | `kv-alcanzamos-uat-mxc` | Permisos por RBAC; **firewall cerrado** (acceso denegado por defecto, sin reglas de IP en el código) salvo la subred del entorno, por el punto de conexión de servicio `Microsoft.KeyVault` (P9); protección contra purga en los dos ambientes; se recupera 90 días después de eliminarlo en producción y 7 en UAT (S11). Nombre único en todo Azure, de 3 a 24 caracteres (23 y 21) |
+| Red virtual | `vnet-alcanzamos-prod-eus2` | `vnet-alcanzamos-uat-mxc` | Una por ambiente, sin emparejar (D-205 (2)). `/24` privada (`red_espacio_de_direcciones`, por defecto `10.60.0.0/24`) con dos subredes: `snet-entorno-…` (`/27`, delegada a `Microsoft.App/environments`) y `snet-postgres-…` (`/28`, delegada a `Microsoft.DBforPostgreSQL/flexibleServers`) |
+| Zona DNS privada | `alcanzamos-prod-eus2.private.postgres.database.azure.com` | `alcanzamos-uat-mxc.private.postgres.database.azure.com` | Enlazada a la red del ambiente, sin registro automático. Resuelve el nombre del servidor de PostgreSQL solo desde esa red |
+| PostgreSQL flexible 18 | `psql-alcanzamos-prod-eus2` | `psql-alcanzamos-uat-mxc` | B1ms, 32 GiB (ADR-006 §5.2). **Acceso solo privado**: subred delegada y zona DNS privada, sin acceso público ni regla de firewall. Solo Entra ID, sin contraseñas; TLS obligatorio. **Respaldo georredundante solo en producción** (D-208). Administradores de Entra: el migrador y `caj-psql`. **Zona:** ninguna en UAT; en producción, `postgres_zona` (ver «Orden de aplicación del dueño»). En UAT vive apagado (ver «PostgreSQL de UAT vive apagado»). Nombre único en todo Azure |
+| Entorno de Container Apps | `cae-alcanzamos-prod-eus2` | `cae-alcanzamos-uat-mxc` | En la subred `/27`, con perfiles de carga de trabajo y solo el de consumo (`Consumption`); ningún perfil dedicado |
+| App del API | `ca-api-alcanzamos-prod-eus2` | `ca-api-alcanzamos-uat-mxc` | 0,25 vCPU, 0,5 GiB, réplica mínima 1 en producción y 0 en UAT (decisión del dueño del 2026-11-10). Hasta 32 caracteres (27 y 25). Baja la imagen privada de ghcr.io con el token del Key Vault (ver «Acceso a la imagen privada»). Dominio propio `api.alcanzamos.co` o `api-uat.alcanzamos.co` |
+| App de la web | `ca-web-alcanzamos-prod-eus2` | `ca-web-alcanzamos-uat-mxc` | El servidor de la web separada (E11-INF 2.16), con su propia imagen por digest (`imagen_web`) y su propia identidad, que solo lee `ghcr-lectura` (D-206 (7)). 0,25 vCPU, 0,5 GiB, réplica mínima 1 en producción y 0 en UAT (D-206 (2)). Réplica máxima 1, como el API: sirve archivos estáticos, y el tope limita el costo y el abuso; se sube junto con el API cuando haya carga (decisión del dueño del 2026-12-22). Recibe solo `API_URL` (`https://` y el dominio del API). Solo HTTPS; sondas de arranque, vida y listo en `/salud` (puerto 8080). Dominio propio `app.alcanzamos.co` o `app-uat.alcanzamos.co` |
+| Trabajo de tareas | `caj-tareas-alcanzamos-prod-eus2` | `caj-tareas-alcanzamos-uat-mxc` | Misma imagen, comando `tareas`. **En producción, cada 15 minutos (UTC); en UAT, sin cron: se corre solo a mano** (decisión del dueño del 2026-12-22). Hasta 32 caracteres (31 y 29). Mismo acceso a ghcr.io y mismo correo que el API, con su propia identidad |
+| Trabajo de migraciones | `caj-migrar-alcanzamos-prod-eus2` | `caj-migrar-alcanzamos-uat-mxc` | Manual. Misma imagen, comando `migrar`, con la identidad del migrador (ver «Conexión del API y rol de PostgreSQL») |
+| Acceso de emergencia | `caj-psql-alcanzamos-prod-eus2` | `caj-psql-alcanzamos-uat-mxc` | Manual, con su propia identidad (la otra administradora de Entra) y la copia privada de PostgreSQL 18 (`imagen_psql`). Ver «caj-psql» |
 | Correo | Zoho CPaaS (SMTP), sin recursos de Azure | Igual | Azure Communication Services quedó descartado (D-205 (6)): este código ya no crea servicio de correo, dominio ni Communication Services. Cada ambiente tiene su agente de envío en CPaaS y su dominio: `avisos.alcanzamos.co` y `avisos-uat.alcanzamos.co`. Remitente `no-responder@<dominio>` (D-120). Ver «Correo por Zoho CPaaS» |
-| Grupo de acciones y alerta | `ag-seguridad-alcanzamos-prod-eus2`, `alrt-seguridad-alcanzamos-prod-eus2` | `ag-seguridad-alcanzamos-uat-eus2`, `alrt-seguridad-alcanzamos-uat-eus2` | RNF-025: más de 10 eventos de un mismo tipo en 15 minutos, aviso a `andres@alcanzamos.co` (O-5, D-120), el mismo correo en los dos ambientes (decisión del dueño del 2026-11-10) |
+| Grupo de acciones y alerta | `ag-seguridad-alcanzamos-prod-eus2`, `alrt-seguridad-alcanzamos-prod-eus2` | `ag-seguridad-alcanzamos-uat-mxc`, `alrt-seguridad-alcanzamos-uat-mxc` | RNF-025: más de 10 eventos de un mismo tipo en 15 minutos, aviso a `andres@alcanzamos.co` (O-5, D-120), el mismo correo en los dos ambientes (decisión del dueño del 2026-11-10) |
 | Otras alertas | `alrt-caj-psql-…`, `alrt-registros-tope-…` | Las mismas, más `alrt-psql-encendido-arranque-…` y `alrt-psql-encendido-estado-…` | Al mismo grupo de acciones. **Cada arranque de `caj-psql`** (registro de actividad, sin costo; E11-INF 2.3 bis). **La ingesta de las últimas 24 horas al 80 % del tope** de Log Analytics (consulta sobre la tabla `Usage` cada hora; cuesta como una regla de consulta, E11-INF 2.10). Son 24 horas móviles y no el día en UTC porque el tope se reinicia a una hora propia de cada espacio de trabajo, que OpenTofu no conoce: puede avisar de más, nunca de menos. **Solo en UAT, PostgreSQL se encendió:** una regla del registro de actividad para el arranque a mano, solo con el evento que termina bien (`Succeeded`), para mandar un correo por arranque, y otra del estado del recurso (pasa a disponible) para cualquier arranque, también el automático de Azure a los 7 días; sin costo |
 | Dominios propios | `app.alcanzamos.co` y `api.alcanzamos.co` | `app-uat.alcanzamos.co` y `api-uat.alcanzamos.co` | En `ca-web` y `ca-api`, con el certificado administrado de Azure (`cert-<web\|api>-…`, gratis), solo con `dominios_propios = true`; cada certificado se enlaza a su dominio a mano (ver «Orden de aplicación del dueño») |
-| Presupuesto del grupo | `presupuesto-alcanzamos-prod-eus2` | `presupuesto-alcanzamos-uat-eus2` | D-206 (4). Mensual, con el monto que fija el dueño (`presupuesto_del_grupo_usd`); avisa por correo al 50, 75, 90 y 100 % y por gasto previsto al 100 %, como los de la suscripción; no detiene nada |
+| Presupuesto del grupo | `presupuesto-alcanzamos-prod-eus2` | `presupuesto-alcanzamos-uat-mxc` | D-206 (4). Mensual, con el monto que fija el dueño (`presupuesto_del_grupo_usd`); avisa por correo al 50, 75, 90 y 100 % y por gasto previsto al 100 %, como los de la suscripción; no detiene nada |
 
-El grupo (`rg-alcanzamos-<prod|uat>-eus2`), las identidades de carga (`id-alcanzamos-<api|web|tareas|migrador|psql>-<prod|uat>-eus2`) y sus roles los crea [`infra/bootstrap/`](../bootstrap/README.md), una vez por ambiente. Aquí se leen las cinco, por nombre.
+El grupo (`rg-alcanzamos-prod-eus2` o `rg-alcanzamos-uat-mxc`), las identidades de carga (`id-alcanzamos-<api|web|tareas|migrador|psql>-<prod-eus2|uat-mxc>`) y sus roles los crea [`infra/bootstrap/`](../bootstrap/README.md), una vez por ambiente. Aquí se leen las cinco, por nombre.
 
-Los nombres siguen las abreviaturas de Microsoft Cloud Adoption Framework: tipo, proyecto, ambiente (`prod` o `uat`) y región (`eus2`, East US 2, D-208). Los de producción están **aprobados por el dueño (O-14, D-120)**. Los de UAT siguen la misma regla. Nunca se reutilizan los de la prueba R-9. Todos los recursos llevan las etiquetas `proyecto`, `ambiente` (`uat` o `produccion`) y `origen`.
+Los nombres siguen las abreviaturas de Microsoft Cloud Adoption Framework: tipo, proyecto, ambiente (`prod` o `uat`) y región: `eus2` (East US 2, D-208) en producción y `mxc` (México Central) en UAT mientras esté en la suscripción del SENA. La región sale de `ubicacion` y tiene que ser la misma del bootstrap. Los de producción están **aprobados por el dueño (O-14, D-120)**. Los de UAT siguen la misma regla. Nunca se reutilizan los de la prueba R-9. Todos los recursos llevan las etiquetas `proyecto`, `ambiente` (`uat` o `produccion`) y `origen`.
 
 ## Parámetros
 
@@ -43,7 +43,9 @@ Se declaran en `ambiente.tf` (más `subscription_id`, `imagen_api`, las de ghcr.
 | Variable | Producción | UAT | Notas |
 |---|---|---|---|
 | `ambiente` | `produccion` | `uat` | Solo esos dos valores. Forma los nombres y la etiqueta `ambiente` |
-| `subscription_id` | Pago por uso | Pago por uso, la misma | Sin valor por defecto. Una sola suscripción para los dos ambientes (D-205 (11)) |
+| `subscription_id` | Pago por uso | Por ahora, la Azure for Students del SENA (`977bcd6f-b43b-4642-b249-9bd3bce00afa`) | Sin valor por defecto. Cada ambiente, la suya |
+| `tenant_id` | `6f454959-6f1c-4805-9f4c-d04876ef8eec` | `2bac32fd-d9a2-40d9-a272-3a35920f5607` (`soy.sena.edu.co`) | Inquilino de la suscripción, un GUID. Sin valor, el de la sesión de Azure o el de la conexión federada. El Key Vault y la autenticación de Entra de PostgreSQL usan el inquilino en el que entra el proveedor |
+| `ubicacion` | `eastus2` (por defecto; la única que acepta) | `mexicocentral` | Región del ambiente y sufijo de los nombres (`eus2` o `mxc`), la misma del bootstrap y de `infra/secretos`. Los recursos toman la región de su grupo. Producción se rechaza fuera de `eastus2`: `mexicocentral` no tiene respaldo georredundante |
 | `dominio_de_correo` | `avisos.alcanzamos.co` | `avisos-uat.alcanzamos.co` | Dominio del remitente. Se rechaza el de producción en UAT y otro en producción |
 | `correo_remitente` | `no-responder@avisos.alcanzamos.co` | `no-responder@avisos-uat.alcanzamos.co` | `CORREO_REMITENTE`. Sin valor, se arma así con `dominio_de_correo`; si se pasa, tiene que ser de ese dominio |
 | `correo_usuario` | `emailapikey` | Igual | `CORREO_USUARIO`, el usuario de SMTP de CPaaS. No es un secreto |
@@ -59,7 +61,7 @@ Se declaran en `ambiente.tf` (más `subscription_id`, `imagen_api`, las de ghcr.
 | `ghcr_nombre_del_secreto` | `ghcr-lectura` | Igual | Secreto del Key Vault del ambiente con el token; nombra también el secreto en Container Apps |
 | `red_espacio_de_direcciones` | `10.60.0.0/24` | Igual | Una `/24` privada (RFC 1918) con la dirección de red. De ahí salen la `/27` del entorno (`.0` a `.31`) y la `/28` de PostgreSQL (`.32`). Las dos redes no se emparejan, así que pueden repetir el rango |
 | `postgres_sku`, `postgres_almacenamiento_mb` | `B_Standard_B1ms`, `32768` | Igual | Por defecto, los de producción (ADR-006 §5.2) |
-| `postgres_zona` | Obligatoria: la que muestre `list-skus` (`1`, `2` o `3`) | Ninguna | UAT se rechaza con zona (decisión del dueño del 2026-12-22) y producción, sin ella. Se fija al crear el servidor y `datos.tf` ignora sus cambios: olvidarla no se podría corregir después |
+| `postgres_zona` | Obligatoria: la que muestre `list-skus` en `eastus2` (`1`, `2` o `3`) | Ninguna (en `mexicocentral`, `list-skus` no informa zonas) | UAT se rechaza con zona (decisión del dueño del 2026-12-22) y producción, sin ella. Se fija al crear el servidor y `datos.tf` ignora sus cambios: olvidarla no se podría corregir después |
 | `contenedor_cpu`, `contenedor_memoria` | `0.25`, `0.5Gi` | Igual | Cada app y cada trabajo |
 | `api_replicas_minimas` | `1` | `0` | Con `0` el API se apaga sin tráfico y el primer pedido espera el arranque. Sin valor, cada ambiente toma el suyo (como las tres filas siguientes y `secretos_dias_de_retencion`) |
 | `web_replicas_minimas` | `1` | `0` | Lo mismo para `ca-web` (D-206 (2)) |
@@ -82,41 +84,57 @@ az postgres flexible-server start --ids "$ID_PG"
 - **Avisos.** Dos alertas avisan al dueño cada vez que se enciende: una del registro de actividad, cuando alguien lo arranca, y otra del estado del recurso, cuando pasa a disponible, que también cubre el arranque automático. Si llega un aviso y nadie está probando, se apaga de nuevo.
 - **Azure lo enciende solo a los 7 días** de detenido («Limits in Azure Database for PostgreSQL flexible server», consultado el 2026-12-22). Mientras está apagado se cobran el disco y el respaldo; encendido todo el mes cuesta unos 13,9 USD.
 - **`tofu apply` con el servidor apagado puede fallar.** Antes de aplicar esta raíz en UAT se enciende y, al terminar, se apaga. Lo hará el pipeline de despliegue; hasta que exista, lo hace el dueño con los comandos de arriba.
-- **Las tareas de UAT** no tienen cron: se corren a mano, con el servidor encendido (`az containerapp job start --name caj-tareas-alcanzamos-uat-eus2 --resource-group rg-alcanzamos-uat-eus2`).
+- **Las tareas de UAT** no tienen cron: se corren a mano, con el servidor encendido (`az containerapp job start --name caj-tareas-alcanzamos-uat-mxc --resource-group rg-alcanzamos-uat-mxc`).
 
 ## Orden de aplicación del dueño (cada ambiente)
 
-La primera vez, cada paso es una corrida manual del dueño, con su cuenta y desde su equipo, no el despliegue por etiqueta (D-205 (11), acta de la sesión de arquitectura del 2026-12-22):
+La primera vez, cada paso es una corrida manual del dueño, con su cuenta y desde su equipo, no el despliegue por etiqueta (acta de la sesión de arquitectura del 2026-12-22). Los dos ambientes despliegan igual: el pipeline entra a cada suscripción con la identidad administrada de su bootstrap y una credencial federada, sin registro de aplicación ni secretos. UAT prueba así el camino de producción.
 
-1. **`list-skus` en East US 2** (ver «Región: East US 2»). Para producción, la zona que muestre va en `postgres_zona` de `produccion.tfvars`: es obligatoria, y sin ella el plan de producción falla. Si `list-skus` no muestra zonas, producción no se aplica hasta que el dueño decida. UAT va sin zona.
-2. [`infra/suscripcion`](../suscripcion/README.md), una sola vez para los dos ambientes.
-3. [`infra/bootstrap`](../bootstrap/README.md) del ambiente.
-4. **Esta raíz, solo el Key Vault** (`-target`), y los secretos con [`infra/secretos`](../secretos/README.md): pasos 1 a 3 de «Acceso a la imagen privada». Este paso no necesita las imágenes: usa un digest de relleno.
-5. **Esta raíz completa**, con `dominios_propios = false` y los tres digests reales (`imagen_api`, `imagen_web` e `imagen_psql`), que ya tienen que estar en ghcr.io (comando en «Estado de cada ambiente», con `tofu apply` en lugar de `tofu plan`).
-6. **DNS.** `tofu output registros_dns` da cuatro registros: el CNAME de la web y el del API al nombre generado de cada app, y sus TXT `asuid.` con el identificador de verificación del entorno. El dueño los carga en Cloudflare, en la zona `alcanzamos.co`, todos «DNS only» (E11-INF 2.7), y comprueba que se ven en el DNS público.
-7. **Esta raíz otra vez, con `dominios_propios = true`.** Crea los dos dominios propios y sus certificados administrados (validados por el CNAME), pero no los enlaza: en azurerm 5.11.0 el certificado administrado del dominio es solo de lectura (`container_app_environment_managed_certificate_id`). Los dominios quedan sin certificado (`Disabled`).
-8. **Enlazar cada dominio con su certificado, a mano. Es obligatorio, para la web y para el API.** El ID de cada certificado sale del estado (`tofu state show 'azurerm_container_app_environment_managed_certificate.propio["web"]'`, campo `id`; lo mismo con `["api"]`). En UAT:
+### UAT, en la suscripción Azure for Students del SENA
+
+Por ahora UAT va en esa suscripción (decisión del dueño del 2026-12-22). Antes de crear nada, el dueño borra la prueba R-9 (`rg-alcanzamos-prueba-r9` y `sc-alcanzamos-prueba-r9`), como decidió el 2026-12-02.
+
+1. **Sesión en el inquilino del SENA.** `az login --tenant soy.sena.edu.co` y `az account set --subscription 977bcd6f-b43b-4642-b249-9bd3bce00afa` (el ID de la suscripción, no el del inquilino).
+2. **Comprobar México Central** con las consultas de solo lectura de «UAT: México Central».
+3. [`infra/suscripcion`](../suscripcion/README.md) con `oferta = "estudiante"` y su propio estado. Registra los proveedores (`Microsoft.DBforPostgreSQL`, `Microsoft.KeyVault`, `Microsoft.Network` y `Microsoft.Storage` estaban sin registrar) y pone la política propia de regiones (`mexicocentral` y `global`) y la de etiquetas. No crea presupuestos de la suscripción: el dueño ya tiene allí `alcanzamos-credito-estudiante`, de 100 USD al año.
+4. **Conexión de servicio e identidad del pipeline.** En Azure DevOps, el dueño empieza la conexión de servicio de UAT (Azure Resource Manager, identidad federada, manual, con identidad administrada) y copia el emisor y el sujeto que muestra. Aplica [`infra/bootstrap`](../bootstrap/README.md) con `ambiente = "uat"`, `ubicacion = "mexicocentral"`, la suscripción y el inquilino del SENA, y ese emisor y ese sujeto. Termina la conexión con las salidas `client_id_del_pipeline` y `tenant_id` y la suscripción. Los pasos detallados del pipeline van con el pipeline de despliegue.
+5. **Esta raíz, solo el Key Vault** (`-target`), y los secretos con [`infra/secretos`](../secretos/README.md): pasos 1 a 3 de «Acceso a la imagen privada», con `uat.tfvars` (lleva la suscripción, el inquilino y `ubicacion`). `dueno_object_id` es el object id de la cuenta del dueño en el inquilino del SENA. Este paso no necesita las imágenes: usa un digest de relleno.
+6. **Esta raíz completa**, con `dominios_propios = false` y los tres digests reales (`imagen_api`, `imagen_web` e `imagen_psql`), que ya tienen que estar en ghcr.io (comando en «Estado de cada ambiente», con `tofu apply` en lugar de `tofu plan`). Si Azure rechaza un recurso por la oferta de estudiante (por ejemplo, PostgreSQL B1ms), no se cambia nada: decide el dueño.
+7. **DNS.** `tofu output registros_dns` da cuatro registros: el CNAME de la web y el del API al nombre generado de cada app, y sus TXT `asuid.` con el identificador de verificación del entorno. El dueño los carga en Cloudflare, en la zona `alcanzamos.co`, todos «DNS only» (E11-INF 2.7), y comprueba que se ven en el DNS público.
+8. **Esta raíz otra vez, con `dominios_propios = true`.** Crea los dos dominios propios y sus certificados administrados (validados por el CNAME), pero no los enlaza: en azurerm 5.11.0 el certificado administrado del dominio es solo de lectura (`container_app_environment_managed_certificate_id`). Los dominios quedan sin certificado (`Disabled`).
+9. **Enlazar cada dominio con su certificado, a mano. Es obligatorio, para la web y para el API.** El ID de cada certificado sale del estado (`tofu state show 'azurerm_container_app_environment_managed_certificate.propio["web"]'`, campo `id`; lo mismo con `["api"]`):
 
    ```sh
-   az containerapp hostname bind --hostname app-uat.alcanzamos.co --name ca-web-alcanzamos-uat-eus2 \
-     --resource-group rg-alcanzamos-uat-eus2 --environment cae-alcanzamos-uat-eus2 --certificate "<ID de cert-web-alcanzamos-uat-eus2>"
-   az containerapp hostname bind --hostname api-uat.alcanzamos.co --name ca-api-alcanzamos-uat-eus2 \
-     --resource-group rg-alcanzamos-uat-eus2 --environment cae-alcanzamos-uat-eus2 --certificate "<ID de cert-api-alcanzamos-uat-eus2>"
+   az containerapp hostname bind --hostname app-uat.alcanzamos.co --name ca-web-alcanzamos-uat-mxc \
+     --resource-group rg-alcanzamos-uat-mxc --environment cae-alcanzamos-uat-mxc --certificate "<ID de cert-web-alcanzamos-uat-mxc>"
+   az containerapp hostname bind --hostname api-uat.alcanzamos.co --name ca-api-alcanzamos-uat-mxc \
+     --resource-group rg-alcanzamos-uat-mxc --environment cae-alcanzamos-uat-mxc --certificate "<ID de cert-api-alcanzamos-uat-mxc>"
    ```
 
-   En producción, lo mismo con `app.alcanzamos.co`, `api.alcanzamos.co` y los nombres `-prod-`. Después, `az containerapp hostname list --name <app> --resource-group <grupo>` tiene que mostrar cada dominio con `SniEnabled`. OpenTofu no revierte ese enlace.
-9. **En UAT, apagar PostgreSQL** (ver «PostgreSQL de UAT vive apagado»).
+   Después, `az containerapp hostname list --name <app> --resource-group <grupo>` tiene que mostrar cada dominio con `SniEnabled`. OpenTofu no revierte ese enlace.
+10. **Apagar PostgreSQL** (ver «PostgreSQL de UAT vive apagado»).
+
+En UAT solo entran las cuentas que crea el dueño, con sus propios buzones, también en las pruebas de usuario; los datos financieros son inventados.
+
+### Producción, en la suscripción de pago por uso
+
+Sin cambios: el mismo orden, en su suscripción y su inquilino, con `produccion.tfvars`.
+
+1. **`list-skus` en East US 2** (ver «Producción: East US 2»). La zona que muestre va en `postgres_zona` de `produccion.tfvars`: es obligatoria, y sin ella el plan de producción falla. Si `list-skus` no muestra zonas, producción no se aplica hasta que el dueño decida.
+2. [`infra/suscripcion`](../suscripcion/README.md) en la suscripción de pago por uso (`oferta` por defecto), con sus presupuestos.
+3. **Conexión de servicio e identidad del pipeline,** como el paso 4 de UAT, con `ambiente = "produccion"`, sin `ubicacion` (`eastus2`), y la suscripción, el inquilino, el emisor y el sujeto de producción. La aprobación manual va en el «environment» de producción de Azure DevOps, con el pipeline de despliegue.
+4. Pasos 5 a 9 de UAT, con `kv-alcanzamos-prod-eus2`, `app.alcanzamos.co`, `api.alcanzamos.co` y los nombres `-prod-eus2`. PostgreSQL de producción no se apaga.
 
 **Volver a `dominios_propios = false`.** Primero se quita cada dominio enlazado, porque Azure no borra un certificado en uso y la aplicación fallaría: `az containerapp hostname delete --hostname <dominio> --name <app> --resource-group <grupo> --yes`, para la web y para el API. Después se aplica con `dominios_propios = false`, que borra los certificados. Los registros de Cloudflare pueden quedar.
 
 ## Estado de cada ambiente
 
-Cada ambiente tiene su propio estado remoto. Los dos ambientes comparten la suscripción y se separan por grupo de recursos, red, identidad y Key Vault (D-205 (11), E11-INF 2.17): el bootstrap de cada ambiente crea una cuenta de almacenamiento con el contenedor `tfstate`, y la clave del estado es `<ambiente>.tfstate`. El bloque `backend "azurerm" {}` de `versiones.tf` queda vacío y los valores se pasan con `-backend-config` al iniciar. No son secretos (nombres y el ID de la suscripción), pero no se guardan en archivos del repositorio. La salida `backend` del bootstrap da los nombres y la clave.
+Cada ambiente tiene su propio estado remoto, en su suscripción. Cada uno tiene su grupo de recursos, su red, sus identidades y su Key Vault (E11-INF 2.17): el bootstrap de cada ambiente crea una cuenta de almacenamiento con el contenedor `tfstate`, y la clave del estado es `<ambiente>.tfstate`. El bloque `backend "azurerm" {}` de `versiones.tf` queda vacío y los valores se pasan con `-backend-config` al iniciar. No son secretos (nombres y los ID de la suscripción y del inquilino), pero no se guardan en archivos del repositorio. La salida `backend` del bootstrap da los nombres y la clave.
 
 | Ambiente | `resource_group_name` | `storage_account_name` | `container_name` | `key` |
 |---|---|---|---|---|
 | `produccion` | `rg-alcanzamos-prod-eus2` | `stalcanzamostfeus2` | `tfstate` | `produccion.tfstate` |
-| `uat` | `rg-alcanzamos-uat-eus2` | `stalcanzamostfuateus2` | `tfstate` | `uat.tfstate` |
+| `uat` | `rg-alcanzamos-uat-mxc` | `stalcanzamostfuatmxc` | `tfstate` | `uat.tfstate` |
 
 Plan de un ambiente (ejemplo de UAT; para producción, cambian los valores de la tabla y el archivo de variables, el presupuesto es `15` y `postgres_zona` es obligatoria). Lo correrá el pipeline de despliegue, que todavía no existe, con la conexión de servicio federada de cada ambiente; hasta entonces, lo corre el dueño:
 
@@ -125,12 +143,13 @@ cd infra/azure
 cp uat.tfvars.example uat.tfvars          # y completar; nunca se sube
 export TF_DATA_DIR=.terraform/uat         # una carpeta de trabajo por ambiente: los dos backends no se mezclan
 tofu init -reconfigure \
-  -backend-config="resource_group_name=rg-alcanzamos-uat-eus2" \
-  -backend-config="storage_account_name=stalcanzamostfuateus2" \
+  -backend-config="resource_group_name=rg-alcanzamos-uat-mxc" \
+  -backend-config="storage_account_name=stalcanzamostfuatmxc" \
   -backend-config="container_name=tfstate" \
   -backend-config="key=uat.tfstate" \
   -backend-config="use_azuread_auth=true" \
-  -backend-config="subscription_id=<suscripción de UAT>"
+  -backend-config="subscription_id=977bcd6f-b43b-4642-b249-9bd3bce00afa" \
+  -backend-config="tenant_id=2bac32fd-d9a2-40d9-a272-3a35920f5607"
 tofu plan -var-file=uat.tfvars \
   -var="imagen_api=ghcr.io/alcanzamos/alcanzamos-api@sha256:<digest>" \
   -var="imagen_web=ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>" \
@@ -138,7 +157,7 @@ tofu plan -var-file=uat.tfvars \
   -var="presupuesto_del_grupo_usd=10"
 ```
 
-Con `-reconfigure`, OpenTofu toma el backend nuevo sin copiar el estado del anterior. Las variables (`-var-file`) y el backend (`-backend-config`) tienen que ser del mismo ambiente.
+Con `-reconfigure`, OpenTofu toma el backend nuevo sin copiar el estado del anterior. Las variables (`-var-file`) y el backend (`-backend-config`) tienen que ser del mismo ambiente, y la sesión de `az`, de su inquilino. En producción, el backend lleva la suscripción y el inquilino de pago por uso.
 
 ## Decisiones de seguridad
 
@@ -157,14 +176,14 @@ Con `-reconfigure`, OpenTofu toma el backend nuevo sin copiar el estado del ante
 
 ## Conexión del API y rol de PostgreSQL (D-205 (2), E11-INF 2.3 bis)
 
-El API y `caj-tareas` entran a PostgreSQL cada uno con su propia identidad administrada: el API con `id-alcanzamos-api-<prod|uat>-eus2` y las tareas con `id-alcanzamos-tareas-<prod|uat>-eus2`. `PGUSER` es el nombre de esa identidad y la contraseña es un token de Entra ID de esa identidad. Ninguna de las dos es administradora del servidor. Los administradores son el migrador y `caj-psql`.
+El API y `caj-tareas` entran a PostgreSQL cada uno con su propia identidad administrada: el API con `id-alcanzamos-api-<prod-eus2|uat-mxc>` y las tareas con `id-alcanzamos-tareas-<prod-eus2|uat-mxc>`. `PGUSER` es el nombre de esa identidad y la contraseña es un token de Entra ID de esa identidad. Ninguna de las dos es administradora del servidor. Los administradores son el migrador y `caj-psql`.
 
 Los roles de PostgreSQL de las piezas los crea el migrador, no OpenTofu: `api migrar` aplica las migraciones y después crea un rol por identidad y le da solo lo que el API necesita (lectura y escritura de las tablas, lectura del catálogo, ningún permiso de DDL ni de administración; ver [`api/README.md`](../../api/README.md), «Rol del API»). Cada pieza tiene el suyo y **nunca se comparte uno** entre el API y las tareas: el rol se llama como la identidad de Entra de la pieza. Esta carpeta pasa la lista al migrador (`ROLES_DE_APLICACION`) y la prueba la compara con el `PGUSER` de cada pieza; la creación de los roles y sus permisos van en el PR #144, del API.
 
 El trabajo `caj-migrar` (manual, la misma imagen con `/alcanzamos migrar`, con la identidad del migrador) recibe la lista de roles en `ROLES_DE_APLICACION`: pares `<nombre de la identidad de Entra>=<object id>` separados por comas, armados con los datos de las identidades (`name` y `principal_id`). Por ejemplo:
 
 ```
-ROLES_DE_APLICACION=id-alcanzamos-api-uat-eus2=<object id del API>,id-alcanzamos-tareas-uat-eus2=<object id de tareas>
+ROLES_DE_APLICACION=id-alcanzamos-api-uat-mxc=<object id del API>,id-alcanzamos-tareas-uat-mxc=<object id de tareas>
 ```
 
 Reemplaza las dos variables que antes llevaban el rol y el object id del API. El `PGUSER` de `ca-api` y el de `caj-tareas` son exactamente el nombre de su identidad, es decir, el nombre de su rol en esa lista; una prueba de esta carpeta (`tests/red_privada.tftest.hcl`) compara `ca-api`, `caj-tareas` y `caj-migrar`: cada `PGUSER` aparece como rol en `ROLES_DE_APLICACION` con el object id de esa identidad, los dos son distintos y la lista tiene exactamente esas dos entradas. Si se agrega una pieza con identidad propia que entre a PostgreSQL, se suma a la lista y a esa prueba.
@@ -197,7 +216,7 @@ Primer despliegue de cada ambiente, en este orden: el bootstrap del ambiente, so
 
    ```sh
    read -rs GHCR_TOKEN    # pega el token read:packages y presiona Enter; no se muestra
-   printf '%s' "$GHCR_TOKEN" | az keyvault secret set --vault-name kv-alcanzamos-uat-eus2 --name ghcr-lectura \
+   printf '%s' "$GHCR_TOKEN" | az keyvault secret set --vault-name kv-alcanzamos-uat-mxc --name ghcr-lectura \
      --file /dev/stdin --encoding utf-8 --content-type "token clásico read:packages de ghcr.io" \
      --expires "<AAAA-MM-DD>T00:00:00Z" --output none
    unset GHCR_TOKEN
@@ -211,7 +230,7 @@ En producción, lo mismo con `kv-alcanzamos-prod-eus2`, `produccion.tfvars` y el
 
 Con la red privada, ninguna persona llega a la base desde su equipo. `caj-psql` es un trabajo manual dentro de la red, que arranca solo el dueño:
 
-- **Identidad propia,** `id-alcanzamos-psql-<prod|uat>-eus2`: es la otra administradora de Entra de PostgreSQL (la primera es el migrador) y solo lee `ghcr-lectura`, para bajar su imagen. No recibe nada del correo.
+- **Identidad propia,** `id-alcanzamos-psql-<prod-eus2|uat-mxc>`: es la otra administradora de Entra de PostgreSQL (la primera es el migrador) y solo lee `ghcr-lectura`, para bajar su imagen. No recibe nada del correo.
 - **Sin contraseña ni token en la plantilla.** Recibe `PGHOST`, `PGDATABASE`, `PGUSER` (el nombre de su identidad), `PGSSLMODE = verify-full` y `AZURE_CLIENT_ID`; el token de Entra lo pide adentro del contenedor, por `IDENTITY_ENDPOINT`. Nadie le pasa uno: quedaría legible en la plantilla de la ejecución.
 - **Qué corre.** Sin argumentos, solo `psql --version`. Cómo pide el token de Entra y qué script corre lo define el pipeline de despliegue (decisión del dueño del 2026-12-22). El script SQL versionado y revisado en un PR irá como argumento de la ejecución (`az containerapp job start`). Imprime solo conteos o identificadores internos, nunca datos personales: la salida va a Log Analytics.
 - **Cada arranque avisa al dueño** (alerta del registro de actividad) y se anota en el registro de incidentes, con la fecha, el motivo y el script.
@@ -236,7 +255,7 @@ Los nombres son los de la US-80 ([`api/README.md`](../../api/README.md), «Corre
 
 ```sh
 read -rs CPAAS_TOKEN    # pega el Send Mail Token del agente del ambiente y presiona Enter; no se muestra
-printf '%s' "$CPAAS_TOKEN" | az keyvault secret set --vault-name kv-alcanzamos-uat-eus2 --name correo-contrasena \
+printf '%s' "$CPAAS_TOKEN" | az keyvault secret set --vault-name kv-alcanzamos-uat-mxc --name correo-contrasena \
   --file /dev/stdin --encoding utf-8 --content-type "Send Mail Token de Zoho CPaaS" \
   --expires "<AAAA-MM-DD>T00:00:00Z" --output none
 unset CPAAS_TOKEN
@@ -246,9 +265,13 @@ Va con la carga de secretos de «Acceso a la imagen privada» (paso 3, con la IP
 
 **Quién la lee.** La identidad del API (en `ca-api`) y la de tareas (en `caj-tareas`), cada una con «Key Vault Secrets User» **sobre el secreto `correo-contrasena`** y sobre `ghcr-lectura`; las demás identidades no leen la contraseña de CPaaS. Esos roles los asigna el dueño con la raíz [`infra/secretos`](../secretos/README.md), antes de aplicar esta raíz completa. Esta raíz no asigna roles (una prueba lo fija).
 
-## Región: East US 2 (D-208)
+## Regiones
 
-La región es `eastus2` (sufijo `eus2`), con el respaldo georredundante de producción en Central US (su región pareada). Nada de esto se ha comprobado en Azure todavía. El dueño levantó la pausa de D-204 para UAT el 2026-12-22 (producción sigue en pausa), y estas consultas de solo lectura se hacen antes del primer despliegue, con la cuenta del dueño, en la suscripción de pago por uso:
+Cada ambiente va en una región: producción en `eastus2` (D-208) y UAT, mientras esté en la suscripción del SENA, en `mexicocentral`. La variable `ubicacion` la fija y forma el sufijo de los nombres.
+
+### Producción: East US 2 (D-208)
+
+La región es `eastus2` (sufijo `eus2`), con el respaldo georredundante de producción en Central US (su región pareada). Nada de esto se ha comprobado en Azure todavía. El dueño levantó la pausa de D-204 para UAT el 2026-12-22 (producción sigue en pausa), y estas consultas de solo lectura se hacen antes del primer despliegue de producción, con la cuenta del dueño, en la suscripción de pago por uso:
 
 | Qué | Consulta | Se espera |
 |---|---|---|
@@ -258,13 +281,37 @@ La región es `eastus2` (sufijo `eus2`), con el respaldo georredundante de produ
 | Cuota de Container Apps | `az rest --method get --url https://management.azure.com/subscriptions/<id>/providers/Microsoft.App/locations/eastus2/usages?api-version=2024-03-01` | Un entorno por ambiente. Se repite después de que `infra/suscripcion` registre los proveedores |
 | Política de la suscripción | `az policy assignment list --subscription <id> --disable-scope-strict-match` | La política P1 de `infra/suscripcion` deja `eastus2`, `centralus` (solo para restaurar el respaldo) y `global` |
 
+### UAT: México Central (suscripción del SENA)
+
+La política del SENA solo permite `francecentral`, `spaincentral`, `chilecentral`, `switzerlandnorth` y `mexicocentral`; UAT va en la más cercana (decisión del dueño del 2026-12-22), con el sufijo `mxc`. Los datos de UAT quedan en México: son inventados, y las únicas cuentas son las del dueño.
+
+Lo que ya se sabe, de consultas de solo lectura en esta misma suscripción (E11-CYR, 2026-10-17, y ADR-006, 2026-10-19):
+
+- PostgreSQL flexible: Burstable `Standard_B1ms` sin `reason` ni `restricted`, versiones 11 a 18.
+- `Microsoft.App/managedEnvironments`, `Microsoft.KeyVault/vaults` y `Microsoft.DBforPostgreSQL/flexibleServers` existen en `mexicocentral`.
+- Sin respaldo georredundante (`geoBackupSupported` «Disabled») ni región pareada. UAT no lo usa: `geo_redundant_backup_enabled` es solo de producción.
+- `list-skus` no informa zonas en `mexicocentral`. UAT va sin zona (decisión del dueño del 2026-12-22) y Azure elige una.
+- Container Apps, PostgreSQL, Key Vault, Log Analytics, las alertas de Azure Monitor y el almacenamiento tienen precio en `mexicocentral` (E11-INF, 2026-11-17).
+
+Antes del primer despliegue de UAT, el dueño corre estas consultas de solo lectura, en la sesión del SENA:
+
+| Qué | Consulta | Se espera |
+|---|---|---|
+| PostgreSQL flexible | `az postgres flexible-server list-skus --location mexicocentral --subscription 977bcd6f-b43b-4642-b249-9bd3bce00afa` | Burstable con `Standard_B1ms`, sin restricción; versión 18 |
+| Container Apps | `az provider show -n Microsoft.App --subscription 977bcd6f-b43b-4642-b249-9bd3bce00afa` | `managedEnvironments`, `containerApps` y `jobs` en Mexico Central |
+| Alertas de consultas | `az provider show -n Microsoft.Insights --subscription 977bcd6f-b43b-4642-b249-9bd3bce00afa` | `scheduledQueryRules` en Mexico Central |
+| Cuota de Container Apps | `az rest --method get --url https://management.azure.com/subscriptions/977bcd6f-b43b-4642-b249-9bd3bce00afa/providers/Microsoft.App/locations/mexicocentral/usages?api-version=2024-03-01` | Un entorno. Se repite después de que `infra/suscripcion` registre los proveedores |
+| Políticas | `az policy assignment list --subscription 977bcd6f-b43b-4642-b249-9bd3bce00afa --disable-scope-strict-match` | La del SENA (cinco regiones) y, después de `infra/suscripcion`, la propia: `mexicocentral` y `global` |
+
+`list-skus` muestra el SKU sin restricción, pero una suscripción de estudiante puede rechazar un recurso por una restricción de la oferta que la consulta no muestra (ADR-006). Se sabe al crearlo: si pasa, se para y decide el dueño.
+
 ## Antes del primer despliegue (D-120)
 
 No bloquean la US-44.
 
 1. **Red de PostgreSQL.** Decidida (D-205 (2)): red privada, sin regla `0.0.0.0` ni acceso público. Esa elección no se cambia después en el mismo servidor, y el respaldo georredundante de producción tampoco: los dos se fijan al crearlo.
 2. **Contraseña de CPaaS** en el Key Vault de cada ambiente, cargada por el dueño (ver «Correo por Zoho CPaaS»). Ya no hay rol de correo de Azure (D-205 (6)).
-3. **Comprobar con `list-skus`** que PostgreSQL 18 existe en East US 2 y qué zonas muestra (ver «Región: East US 2»): esa zona va en `postgres_zona` de producción, donde es obligatoria; UAT va sin zona. El tenant de Entra ID se comprueba al desplegar UAT (decisión del dueño del 2026-11-10).
+3. **Comprobar con `list-skus`** que PostgreSQL 18 existe en East US 2 y qué zonas muestra (ver «Producción: East US 2»): esa zona va en `postgres_zona` de producción, donde es obligatoria. UAT va sin zona y se comprueba en México Central (ver «UAT: México Central»). El inquilino de UAT es el del SENA (`2bac32fd-d9a2-40d9-a272-3a35920f5607`); el de producción, el de la suscripción de pago por uso.
 4. **Costos en ADR-006:** la regla de alerta y la retención de 90 días.
 5. **Probar que el aviso de la alerta llega** a `andres@alcanzamos.co` (O-5).
 6. **Variables de la base (D-123, D-204).** La configuración pasa `PGHOST`, `PGDATABASE`, `PGUSER`, `PGSSLMODE` (`verify-full`) y `AZURE_CLIENT_ID`, y nunca `BASE_DE_DATOS_URL`: con `AZURE_CLIENT_ID` presente, el API no arranca si la recibe. Ese rechazo lo agrega el PR #144 (`api/README.md`, «Dos formas de conectar»); hasta que entre, el API de `main` todavía acepta la URL. La conexión real solo se prueba dentro de Azure, en UAT.
@@ -279,16 +326,18 @@ No bloquean la US-44.
 Consultadas el 2026-10-22:
 
 - OpenTofu 1.13.2 (publicada el 2026-10-21): `https://github.com/opentofu/opentofu/releases`.
-- Proveedor `hashicorp/azurerm` 5.11.0 (2026-10-23): `https://github.com/hashicorp/terraform-provider-azurerm/releases`. Desde la versión 5 el valor por defecto de `resource_provider_registrations` es `none`; `versiones.tf` lo fija en `none` de forma explícita. Los proveedores los registra `infra/suscripcion`, una sola vez, con la cuenta del dueño (D-205 (11)); la identidad del pipeline no puede registrarlos.
+- Proveedor `hashicorp/azurerm` 5.11.0 (2026-10-23): `https://github.com/hashicorp/terraform-provider-azurerm/releases`. Desde la versión 5 el valor por defecto de `resource_provider_registrations` es `none`; `versiones.tf` lo fija en `none` de forma explícita. Los proveedores los registra `infra/suscripcion`, una vez por suscripción, con la cuenta del dueño; la identidad del pipeline no puede registrarlos.
 - Sin proveedor `azuread` en ninguna raíz (D-049, D-205 (1)).
 
 ## Validación
 
-Sin credenciales y sin aplicar. `tofu test` hace solo plan, con el proveedor simulado (`tests/ambientes.tftest.hcl`): comprueba los nombres, las etiquetas, los tamaños y el remitente de cada ambiente, los valores de UAT (S11), que producción conserve sus nombres (`tests/proveedores.tftest.hcl` comprueba además que no hay recursos de registro de proveedores y que el proveedor lleva `resource_provider_registrations = "none"`) y que se rechacen un ambiente desconocido, un dominio de otro ambiente y una retención del Key Vault fuera de 7 a 90 días. `tests/red_privada.tftest.hcl` comprueba la red (subred `/27` del entorno con solo el perfil de consumo, subred delegada y zona DNS privada de PostgreSQL), que PostgreSQL no tenga acceso público ni regla de firewall, el respaldo georredundante solo en producción, que los administradores de Entra sean el migrador y `caj-psql` (`ServicePrincipal`) y no el API, que ni el API ni los trabajos lleven la URL de conexión ni una contraseña de PostgreSQL, que el Key Vault niegue todo por defecto y solo deje pasar la subred del entorno (con su punto de conexión de servicio), que cada pieza lea su propia identidad y que no quede la región anterior en esta carpeta. `tests/registro.tftest.hcl` comprueba, en los dos ambientes, que el API y el trabajo programado bajen la imagen de ghcr.io con el token del Key Vault leído con la identidad de cada uno (la del API en `ca-api` y la de tareas en `caj-tareas`), que la imagen se acepte solo por digest (se rechazan `:1.0.0`, `:v0.1.0`, `:latest`, etiqueta con digest, un digest corto, en mayúsculas o de otro algoritmo y otra imagen) y que el usuario de ghcr.io y el nombre del secreto sean válidos. `tests/correo.tftest.hcl` comprueba que no quede ningún recurso de Azure Communication Services, ni `CORREO_ENDPOINT`, ni la salida de sus registros DNS; que el API y el trabajo de tareas tengan `CORREO_SMTP`, `CORREO_USUARIO`, `CORREO_REMITENTE` y `CORREO_CONTRASENA`; que la contraseña vaya solo como `secret_name`, nunca como valor, y que su secreto apunte al Key Vault con la identidad de la app; y que se rechacen un remitente de otro dominio o sin arroba, un usuario vacío y un nombre de secreto inválido.
+Sin credenciales y sin aplicar. `tofu test` hace solo plan, con el proveedor simulado (`tests/ambientes.tftest.hcl`): comprueba los nombres, las etiquetas, los tamaños y el remitente de cada ambiente, los valores de UAT (S11), que producción conserve sus nombres (`tests/proveedores.tftest.hcl` comprueba además que no hay recursos de registro de proveedores y que el proveedor lleva `resource_provider_registrations = "none"`) y que se rechacen un ambiente desconocido, un dominio de otro ambiente y una retención del Key Vault fuera de 7 a 90 días. `tests/red_privada.tftest.hcl` comprueba la red (subred `/27` del entorno con solo el perfil de consumo, subred delegada y zona DNS privada de PostgreSQL), que PostgreSQL no tenga acceso público ni regla de firewall, el respaldo georredundante solo en producción, que los administradores de Entra sean el migrador y `caj-psql` (`ServicePrincipal`) y no el API, que ni el API ni los trabajos lleven la URL de conexión ni una contraseña de PostgreSQL, que el Key Vault niegue todo por defecto y solo deje pasar la subred del entorno (con su punto de conexión de servicio), que cada pieza lea su propia identidad y que producción no vuelva a la región anterior (ni su ejemplo nombre México Central ni su sufijo deje de ser `-eus2`). `tests/registro.tftest.hcl` comprueba, en los dos ambientes, que el API y el trabajo programado bajen la imagen de ghcr.io con el token del Key Vault leído con la identidad de cada uno (la del API en `ca-api` y la de tareas en `caj-tareas`), que la imagen se acepte solo por digest (se rechazan `:1.0.0`, `:v0.1.0`, `:latest`, etiqueta con digest, un digest corto, en mayúsculas o de otro algoritmo y otra imagen) y que el usuario de ghcr.io y el nombre del secreto sean válidos. `tests/correo.tftest.hcl` comprueba que no quede ningún recurso de Azure Communication Services, ni `CORREO_ENDPOINT`, ni la salida de sus registros DNS; que el API y el trabajo de tareas tengan `CORREO_SMTP`, `CORREO_USUARIO`, `CORREO_REMITENTE` y `CORREO_CONTRASENA`; que la contraseña vaya solo como `secret_name`, nunca como valor, y que su secreto apunte al Key Vault con la identidad de la app; y que se rechacen un remitente de otro dominio o sin arroba, un usuario vacío y un nombre de secreto inválido.
 
-`tests/web_trabajos_y_topes.tftest.hcl` comprueba `ca-web` (su identidad, su imagen por digest, solo `API_URL`, solo HTTPS y sus sondas en `/salud`) y `caj-psql` (manual, su identidad, su imagen por digest, sin correo ni secretos en variables, y su alerta); `CORREO_PRIVACIDAD` y `URL_PUBLICA` en el API y las tareas; el cron de las tareas solo en producción; PostgreSQL sin zona en UAT, con sus alertas de encendido (la del arranque, solo con el evento `Succeeded`), y la zona de producción por variable y obligatoria; el tope diario de Log Analytics, como máximo 0,2 GB en UAT, y su alerta al 80 % sobre las últimas 24 horas; que UAT sin su archivo de variables no herede los valores de producción; los dominios propios con su certificado administrado y la salida `registros_dns`; el presupuesto del grupo; que UAT lea solo sus identidades y que esta raíz no asigne roles; y que no quede texto de la suscripción que UAT ya no usa (D-205 (11)).
+`tests/web_trabajos_y_topes.tftest.hcl` comprueba `ca-web` (su identidad, su imagen por digest, solo `API_URL`, solo HTTPS y sus sondas en `/salud`) y `caj-psql` (manual, su identidad, su imagen por digest, sin correo ni secretos en variables, y su alerta); `CORREO_PRIVACIDAD` y `URL_PUBLICA` en el API y las tareas; el cron de las tareas solo en producción; PostgreSQL sin zona en UAT, con sus alertas de encendido (la del arranque, solo con el evento `Succeeded`), y la zona de producción por variable y obligatoria; el tope diario de Log Analytics, como máximo 0,2 GB en UAT, y su alerta al 80 % sobre las últimas 24 horas; que UAT sin su archivo de variables no herede los valores de producción; los dominios propios con su certificado administrado y la salida `registros_dns`; el presupuesto del grupo; que UAT lea solo sus identidades y que esta raíz no asigne roles; y que el ejemplo de producción no nombre la suscripción de estudiante ni el SENA (D-205 (11)).
 
 `tests/verificador_uat.tftest.hcl` suma las pruebas de la verificación independiente: los valores de `uat.tfvars.example`, los `ignore_changes` que evitan recrear recursos, la forma completa de las alertas, el presupuesto con el monto que se le pasa, la matriz de identidades y lecturas de las cinco piezas, las dos fases de los dominios propios y los límites de las validaciones.
+
+`tests/uat_suscripcion_sena.tftest.hcl` comprueba UAT en la suscripción del SENA, en `mexicocentral`: el sufijo `-uat-mxc` en todos los recursos, el grupo y las identidades que lee; que los recursos regionales tomen la región del grupo; los límites de longitud de los nombres; PostgreSQL sin zona ni respaldo georredundante; que el Key Vault y la autenticación de Entra de PostgreSQL usen el inquilino de la suscripción; que el proveedor use `subscription_id` y `tenant_id` de las variables; que producción siga en `eastus2` y se rechace en `mexicocentral`; que se rechacen una región desconocida y un inquilino que no es un GUID; y los ID de cada ejemplo de variables.
 
 ```sh
 cd infra/azure

@@ -1,7 +1,9 @@
 # Producción, en la suscripción de pago por uso (D-200 (7)). Copia como produccion.tfvars; nunca se sube al repositorio.
 # Uso: tofu plan -var-file=produccion.tfvars (el estado y el backend, en el README).
+# El inquilino de la suscripción de pago por uso (no es un secreto). ubicacion = "eastus2" (por defecto, la única que acepta producción).
 ambiente          = "produccion"
 subscription_id   = "00000000-0000-0000-0000-000000000000"
+tenant_id         = "6f454959-6f1c-4805-9f4c-d04876ef8eec"
 dominio_de_correo = "avisos.alcanzamos.co"
 correo_remitente  = "no-responder@avisos.alcanzamos.co"
 ghcr_usuario      = "<usuario de GitHub dueño del token read:packages>"
