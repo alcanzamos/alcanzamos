@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavegacionInferior } from '../../src/componentes/NavegacionInferior';
 import { navegacionFalsa } from '../ayudas/pantalla';
+import { abrirTeclado, cerrarTeclado } from '../ayudas/teclado';
 
 const nav = () => navegacionFalsa() as unknown as Parameters<typeof NavegacionInferior>[0]['navigation'];
 
@@ -29,6 +30,17 @@ describe('NavegacionInferior (E14-SDD 5.9)', () => {
     expect(navigation.navigate).toHaveBeenLastCalledWith('ListaDeMovimientos');
     await fireEvent.press(screen.getByRole('tab', { name: 'Presupuesto' }));
     expect(navigation.navigate).toHaveBeenLastCalledWith('PresupuestoDelMes');
+  });
+
+  // Sesión 8 del celular; el dueño, 2026-12-22: «mientras el teclado esté abierto, la navegación inferior se
+  // oculta, y vuelve al cerrarlo».
+  it('se oculta mientras el teclado está abierto y vuelve, con el mismo destino activo, al cerrarlo', async () => {
+    await render(<NavegacionInferior activo="inicio" navigation={nav()} />);
+    await abrirTeclado();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    await cerrarTeclado();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.getByRole('tab', { name: 'Inicio' })).toBeSelected();
   });
 
   it('tocar Inicio desde otro destino vuelve a Inicio', async () => {

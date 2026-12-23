@@ -5,6 +5,7 @@ import { enviar, escribir, useChat, type Fallo } from '../chat';
 import { estiloDeTipografia } from '../fuentes';
 import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
 import type { Rutas } from '../navegacion/rutas';
+import { useTecladoAbiertoTrasEnter } from '../teclado';
 import { formatear, textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
 import { Avatar } from './Avatar';
@@ -26,7 +27,9 @@ export const mandarAlChat = (navegacion: Navegacion, texto: string, fallido?: nu
 // siguiente y, con la conversación vacía, el saludo con el primer nombre (sin nombre, no hay saludo) y las sugerencias:
 // las dos preguntas que sí responde el chat y el ejemplo, que solo llena el cuadro y le deja el foco (E14-PPN 4.1.2.10).
 // Lo que dice «Alcanzamos» (el saludo, los tres puntos y cada respuesta) lleva su avatar (4.1.2.3). Se desplaza con el
-// resumen en Inicio y sola en la hoja de la burbuja; lo último que llega queda a la vista.
+// resumen en Inicio y sola en la hoja de la burbuja; lo último que llega queda a la vista, como en la web: termina justo
+// encima del cuadro, con su comienzo a la vista, también el error con «Intentar de nuevo» (sesión 8 del celular; dueño,
+// 2026-12-22: «igual que en la web, sobre el cuadro se ve el comienzo de la respuesta, también «Intentar de nuevo»»).
 export function Conversacion({
   navegacion,
   pantalla,
@@ -42,7 +45,7 @@ export function Conversacion({
   const ultimo = useRef<HostInstance>(null);
   const cuantos = chat.mensajes.length;
   useEffect(() => {
-    if (cuantos > 0 && ultimo.current) pantalla.current?.desplazarHasta(ultimo.current, () => undefined);
+    if (cuantos > 0 && ultimo.current) pantalla.current?.mostrarLoUltimo(ultimo.current);
   }, [cuantos, chat.pendiente, pantalla]);
 
   const mandar = (texto: string, fallido?: number) => mandarAlChat(navegacion, texto, fallido);
@@ -104,11 +107,13 @@ export function Conversacion({
 }
 
 // El cuadro de texto, fijo abajo sobre la navegación (E14-PPN 4.1.2.1 y 4.1.2.7): hasta 280 caracteres; «Enviar» aparece
-// apenas hay algo escrito, y Enter también envía. Vacío, no envía y dice el error ya aprobado del cuadro de lenguaje natural
-// (D-193). Debajo, «Usar el formulario» abre el formulario de registro (D-224).
+// apenas hay algo escrito, y Enter también envía y deja el teclado abierto (sesión 8 del celular, `teclado.ts`). Vacío, no
+// envía y dice el error ya aprobado del cuadro de lenguaje natural (D-193), que con el teclado abierto queda encima de él.
+// Debajo, «Usar el formulario» abre el formulario de registro (D-224).
 export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; cuadro: RefObject<TextInputInstance | null> }) {
   const { escrito } = useChat();
   const [vacio, setVacio] = useState(false);
+  const trasEnter = useTecladoAbiertoTrasEnter(cuadro);
   const alEnviar = () => {
     setVacio(escrito.trim() === '');
     mandarAlChat(navegacion, escrito);
@@ -125,7 +130,10 @@ export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; 
             setVacio(false);
             escribir(texto);
           }}
-          onSubmitEditing={alEnviar}
+          onSubmitEditing={() => {
+            trasEnter();
+            alEnviar();
+          }}
           submitBehavior="submit"
           returnKeyType="send"
           placeholder={c.entrada.indicacion}
