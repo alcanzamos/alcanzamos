@@ -65,13 +65,15 @@ func preguntasDelArchivo(t *testing.T) []preguntaEnArchivo {
 
 // Las preguntas guionadas viven en preguntas.json y no en el código: ningún texto del paquete (fuera de sus pruebas) puede ser
 // una pregunta guionada, ni su frase ni los textos con que el archivo la reconoce.
+//
+// Excepción exacta: el nombre de una herramienta de preguntas.json (como `ultimos_movimientos`) no es una pregunta, y el chat
+// tiene que nombrarlo para ejecutarla. Con la frase «últimos movimientos» sin «mis», ese nombre se normaliza igual que la frase
+// (el `_` pasa a espacio); solo se exime el literal idéntico al nombre, nunca la frase escrita.
 func TestNingunaPreguntaGuionadaQuedaEnElCodigoDelChat(t *testing.T) {
-	var reconocedores []*regexp.Regexp
-	pregunta := map[string]bool{}
-	for _, p := range preguntasDelArchivo(t) {
-		pregunta[aTexto(p.Pregunta)] = true
-		for _, patron := range p.Patrones {
-			reconocedores = append(reconocedores, regexp.MustCompile(patron))
+	esPregunta := detectorDePreguntas(t)
+	for _, texto := range []string{"ultimos movimientos", "Últimos movimientos del mes", "¿Cuáles son mis últimos movimientos?", "cuanto me queda"} {
+		if !esPregunta(texto) {
+			t.Errorf("la prueba ya no detecta la pregunta guionada %q", texto)
 		}
 	}
 	archivos, err := filepath.Glob(filepath.Join(carpetaDelChat, "*.go"))
@@ -92,16 +94,33 @@ func TestNingunaPreguntaGuionadaQuedaEnElCodigoDelChat(t *testing.T) {
 			if err != nil {
 				return true
 			}
-			normal := aTexto(texto)
-			coincide := pregunta[normal]
-			for _, re := range reconocedores {
-				coincide = coincide || re.MatchString(normal)
-			}
-			if coincide {
+			if esPregunta(texto) {
 				t.Errorf("%s lleva la pregunta guionada %s en el código: va solo en preguntas.json", filepath.Base(archivo), lit.Value)
 			}
 			return true
 		})
+	}
+}
+
+// detectorDePreguntas dice si un literal del código es una pregunta guionada: su frase o un texto que sus patrones reconocen. El
+// nombre exacto de una herramienta del archivo no cuenta como pregunta.
+func detectorDePreguntas(t *testing.T) func(string) bool {
+	t.Helper()
+	var reconocedores []*regexp.Regexp
+	pregunta, herramienta := map[string]bool{}, map[string]bool{}
+	for _, p := range preguntasDelArchivo(t) {
+		pregunta[aTexto(p.Pregunta)] = true
+		herramienta[p.Herramienta] = true
+		for _, patron := range p.Patrones {
+			reconocedores = append(reconocedores, regexp.MustCompile(patron))
+		}
+	}
+	return func(texto string) bool {
+		if herramienta[texto] {
+			return false
+		}
+		normal := aTexto(texto)
+		return pregunta[normal] || slices.ContainsFunc(reconocedores, func(re *regexp.Regexp) bool { return re.MatchString(normal) })
 	}
 }
 
