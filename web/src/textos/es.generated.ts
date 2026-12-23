@@ -1341,16 +1341,6 @@ export const textos = {
         // E14-PPN 4.1.2.10 (inicio.chat.error.reintentar); literal, aprobado el 2026-12-10
         reintentar: "Intentar de nuevo",
       },
-      confirmacion: {
-        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.guardar); literal, aprobado el 2026-12-10
-        guardar: "Guardar",
-        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.corregir); literal, aprobado el 2026-12-10
-        corregir: "Corregir",
-        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.sugerida) y 4.1.2.4; aprobado por el dueño el 2026-12-12; va detrás del nombre de la categoría cuando el API la manda como sugerida
-        sugerida: "(sugerida)",
-      },
-      // E14-PPN 4.1.2.10 (inicio.chat.ver_movimientos); literal, aprobado el 2026-12-10; 4.1.2.4, fila confirmacion: el borrador guardado lo conserva
-      ver_movimientos: "Ver en Movimientos",
       burbuja: {
         // E14-PPN 4.1.2.10 (inicio.chat.burbuja.abrir); aprobado el 2026-12-10
         abrir: "Abrir la conversación",
@@ -1361,6 +1351,16 @@ export const textos = {
         // E14-PPN 4.1.2.10 (inicio.chat.panel.minimizar); aprobado el 2026-12-10
         minimizar: "Minimizar",
       },
+      confirmacion: {
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.guardar); literal, aprobado el 2026-12-10
+        guardar: "Guardar",
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.corregir); literal, aprobado el 2026-12-10
+        corregir: "Corregir",
+        // E14-PPN 4.1.2.10 (inicio.chat.confirmacion.sugerida) y 4.1.2.4; aprobado por el dueño el 2026-12-12; va detrás del nombre de la categoría cuando el API la manda como sugerida
+        sugerida: "(sugerida)",
+      },
+      // E14-PPN 4.1.2.10 (inicio.chat.ver_movimientos); literal, aprobado el 2026-12-10; 4.1.2.4, fila confirmacion: el borrador guardado lo conserva
+      ver_movimientos: "Ver en Movimientos",
     },
     vacio: {
       // E14-PPN 4.1, estado «Vacío (sin movimientos)», y 4.1.2.7; aprobado
