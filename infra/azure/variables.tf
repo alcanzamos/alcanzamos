@@ -18,7 +18,7 @@ variable "tenant_id" {
 # Solo por digest (D-200 (8)(b)): UAT despliega el digest que construyó el pipeline y producción, ese mismo digest.
 # Una etiqueta, aunque sea de versión, puede moverse a otra imagen: se rechaza en los dos ambientes.
 variable "imagen_api" {
-  description = "Imagen del API en GitHub Container Registry (D-076), solo por digest: ghcr.io/alcanzamos/alcanzamos-api@sha256:<64 hex>. La pasará el pipeline de despliegue, que todavía no existe."
+  description = "Imagen del API en GitHub Container Registry (D-076), solo por digest: ghcr.io/alcanzamos/alcanzamos-api@sha256:<64 hex>. En UAT la pasa el pipeline despliegue, del artefacto imagenes; en producción, la etapa de producción de ese pipeline, que todavía no existe."
   type        = string
 
   validation {
@@ -29,7 +29,7 @@ variable "imagen_api" {
 
 # La web va en su propia imagen (E11-INF 2.16), también solo por digest: el mismo que se probó en UAT pasa a producción.
 variable "imagen_web" {
-  description = "Imagen de ca-web en GitHub Container Registry, solo por digest: ghcr.io/alcanzamos/alcanzamos-web@sha256:<64 hex>. La pasará el pipeline de despliegue, que todavía no existe."
+  description = "Imagen de ca-web en GitHub Container Registry, solo por digest: ghcr.io/alcanzamos/alcanzamos-web@sha256:<64 hex>. En UAT la pasa el pipeline despliegue, del artefacto imagenes; en producción, la etapa de producción de ese pipeline, que todavía no existe."
   type        = string
 
   validation {
@@ -39,8 +39,8 @@ variable "imagen_web" {
 }
 
 # caj-psql usa la copia privada de la imagen oficial de PostgreSQL 18 en ghcr.io (E11-INF 2.3 bis, nota del 2026-11-20 de D-207). La publica
-# el pipeline de imágenes, por digest y con la regla de los 7 días, y escribe imagen_psql en su artefacto imagenes.tfvars. El despliegue toma
-# el valor de ese artefacto o del archivo de variables del dueño. No tiene valor por defecto.
+# el pipeline de imágenes, por digest y con la regla de los 7 días, y escribe imagen_psql en su artefacto imagenes.tfvars. El pipeline despliegue
+# la toma solo de ese artefacto; en una aplicación a mano, el dueño la pasa con -var. No tiene valor por defecto.
 variable "imagen_psql" {
   description = "Imagen de caj-psql, la copia privada de PostgreSQL 18 en ghcr.io, solo por digest: ghcr.io/alcanzamos/alcanzamos-psql@sha256:<64 hex>."
   type        = string

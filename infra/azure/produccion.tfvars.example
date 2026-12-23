@@ -7,7 +7,8 @@ tenant_id         = "<id-del-inquilino>"
 dominio_de_correo = "avisos.alcanzamos.co"
 correo_remitente  = "no-responder@avisos.alcanzamos.co"
 ghcr_usuario      = "<usuario de GitHub dueño del token read:packages>"
-# Los tres digests son los probados en UAT. Los pasará el pipeline de despliegue, que todavía no existe.
+# Los tres digests son los probados en UAT. Los pasará la etapa de producción del pipeline de despliegue, que todavía no existe; en una
+# aplicación a mano, el dueño los pasa con -var (README).
 imagen_api  = "ghcr.io/alcanzamos/alcanzamos-api@sha256:<digest>"  # solo por digest
 imagen_web  = "ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>"  # solo por digest
 imagen_psql = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:<digest>" # solo por digest
