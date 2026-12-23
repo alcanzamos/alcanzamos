@@ -149,6 +149,21 @@ describe('cliente del API', () => {
       expect(almacen.guardado.has('sesion')).toBe(false);
     });
 
+    it('un 401 sin_sesion que llega cuando el token ya cambió (salió o entró otra cuenta) no borra el de ahora', async () => {
+      for (const ahora of ['nuevo', null]) {
+        almacen.guardado.set('sesion', 'viejo');
+        global.fetch = jest.fn(async () => {
+          if (ahora) almacen.guardado.set('sesion', ahora);
+          else almacen.guardado.delete('sesion');
+          return respuestaJson(401, { error: 'sin_sesion' });
+        }) as unknown as typeof fetch;
+        almacen.llamadas.length = 0;
+        expect(await pedir('GET', '/api/v1/pulso')).toEqual({ ok: false, estado: 401, codigo: 'sin_sesion', campos: {} });
+        expect(almacen.guardado.get('sesion')).toBe(ahora ?? undefined);
+        expect(almacen.llamadas.filter((l) => l.metodo === 'delete')).toEqual([]);
+      }
+    });
+
     it('sin red devuelve sin_conexion y no toca el token', async () => {
       almacen.guardado.set('sesion', 'viejo');
       instalarFetchFalso(new TypeError('Network request failed'));

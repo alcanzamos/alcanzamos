@@ -66,26 +66,32 @@ const sinRespuesta = (codigo: string): Respuesta<never> => ({
 /**
  * Hace el pedido; un cuerpo que ya es texto JSON se manda tal cual (los centavos de 64 bits no pasan por `JSON.stringify`).
  * Si la respuesta trae un `token` (crear la cuenta e iniciar sesión), lo guarda en el Keystore.
- * Un `401 sin_sesion` es que el token ya no sirve: se borra del Keystore.
+ * Un `401 sin_sesion` es que el token ya no sirve: se borra del Keystore, solo si es el que se mandó. Uno que llega tarde,
+ * después de salir o de entrar con otra cuenta, no borra el de ahora. `alLlegar` se llama cuando la respuesta ya se leyó y
+ * antes de guardar o borrar el token.
  */
 export async function pedir<T = Cuerpo>(
   metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
   ruta: string,
   cuerpo?: Cuerpo | string,
+  alLlegar?: () => void,
 ): Promise<Respuesta<T>> {
   const base = urlDelApi();
   if (!base) return sinRespuesta(SIN_CONFIGURACION);
   let respuesta: Response;
+  let token: string | null;
   try {
+    token = await leerToken();
     respuesta = await fetch(`${base}${ruta}`, {
       method: metodo,
-      headers: cabeceras(await leerToken(), cuerpo !== undefined || metodo !== 'GET'),
+      headers: cabeceras(token, cuerpo !== undefined || metodo !== 'GET'),
       body: typeof cuerpo === 'string' || cuerpo === undefined ? cuerpo : JSON.stringify(cuerpo),
     });
   } catch {
     return sinRespuesta(SIN_CONEXION);
   }
   const datos = await leerJson(respuesta);
+  alLlegar?.();
   if (respuesta.ok) {
     if (typeof datos.token === 'string') {
       await guardarToken(datos.token);
@@ -95,6 +101,6 @@ export async function pedir<T = Cuerpo>(
     return { ok: true, estado: respuesta.status, cuerpo: datos as T };
   }
   const codigo = typeof datos.error === 'string' ? datos.error : 'desconocido';
-  if (respuesta.status === 401 && codigo === 'sin_sesion') await borrarToken();
+  if (respuesta.status === 401 && codigo === 'sin_sesion' && (await leerToken()) === token) await borrarToken();
   return { ok: false, estado: respuesta.status, codigo, campos: camposDe(datos) };
 }

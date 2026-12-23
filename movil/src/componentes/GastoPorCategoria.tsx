@@ -6,14 +6,16 @@ import { montoHablado } from '../montoHablado';
 import { franjasDelPulso } from '../pulso';
 import { textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
+import { BotonDeTexto } from './Boton';
 import { Tarjeta } from './Tarjeta';
 import { Texto } from './Texto';
 
 // «Lo que has gastado este mes» (E14-PPN 4.1.2.1): el total y la barra apilada por categoría. Las franjas llegan del API
 // (las tres de mayor gasto y «Otras»); el color va por su lugar, de mayor a menor (tokens `color.grafico.franja-*`), y
 // las separa una línea blanca de 2. En celular la barra va sola, sin leyenda: es decorativa para el lector de pantalla y el
-// total va como texto (4.1.2.1, «Barra sin leyenda»). Sin gastos, el texto del desglose vacío.
-export function GastoPorCategoria({ categorias }: { categorias: FranjaDelApi[] }) {
+// total va como texto (4.1.2.1, «Barra sin leyenda»). En lugar de la leyenda, «Ver detalle» (`alVerDetalle`) manda la
+// pregunta al chat, cuya respuesta es el desglose. Sin gastos, el texto del desglose vacío.
+export function GastoPorCategoria({ categorias, alVerDetalle }: { categorias: FranjaDelApi[]; alVerDetalle: () => void }) {
   const franjas = franjasDelPulso(categorias);
   const total = franjas.reduce((suma, f) => suma + f.centavos, 0n);
   return (
@@ -38,6 +40,7 @@ export function GastoPorCategoria({ categorias }: { categorias: FranjaDelApi[] }
               />
             ))}
           </View>
+          <BotonDeTexto alTocar={alVerDetalle}>{textos.inicio.pulso.ver_detalle}</BotonDeTexto>
         </>
       )}
     </Tarjeta>
