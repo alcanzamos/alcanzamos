@@ -17,6 +17,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -550,6 +551,218 @@ class RevisionDiariaD213(unittest.TestCase):
         self.assertIn("gitleaks debe llevar `workspace: clean: all`", fallas[0])
 
 
+class PipelineDeImagenes(unittest.TestCase):
+    """El pipeline de imágenes (solo etiquetas v*) queda fuera de D-183 y de la simulación de los filtros solo por su nombre
+    (POR_ETIQUETA), y sus plantillas de plantillas/imagenes/ siguen bajo la regla del agente y la de nunca prune."""
+
+    def test_solo_imagenes_es_de_etiqueta(self):
+        self.assertEqual(filtros.POR_ETIQUETA, {"imagenes"})
+        # imagenes.yml no cumple D-183 (no lo necesita: no corre en PR); un pipeline por carpeta sigue obligado a cumplirlo.
+        self.assertNotEqual(filtros.disparadores(filtros.CARPETA.joinpath("imagenes.yml").read_text(encoding="utf-8")), [])
+        self.assertEqual(filtros.disparadores(filtros.CARPETA.joinpath("web.yml").read_text(encoding="utf-8")), [])
+        self.assertEqual(filtros.disparadores("pr: none\npool:\n  name: x\n"), ["trigger: none", "pr.drafts: false"])
+
+    @staticmethod
+    def usos_de_plantillas_de_imagenes(textos):
+        """[(ruta, línea)] de los YAML de `textos` ({ruta bajo .azure-pipelines: texto}) fuera de POR_ETIQUETA que usan una
+        plantilla de plantillas/imagenes/: la nombran con su ruta o con un `template:` relativo (`imagenes/…`, `../imagenes/…`)."""
+        usos = []
+        for ruta, texto in sorted(textos.items()):
+            if "/" not in ruta and pathlib.PurePosixPath(ruta).stem in filtros.POR_ETIQUETA:
+                continue
+            usos += [(ruta, l.strip()) for l in filtros.sin_comentarios(texto)
+                     if "plantillas/imagenes/" in l or ("template:" in l and "imagenes/" in l)]
+        return usos
+
+    def test_solo_imagenes_usa_sus_plantillas(self):
+        # Las plantillas de plantillas/imagenes/ (las del token de escritura) solo las usa su pipeline de etiqueta: un pipeline que
+        # corre en PR, al fusionar o programado no las puede usar, ni directo ni por otra plantilla.
+        textos = {r.relative_to(filtros.CARPETA).as_posix(): r.read_text(encoding="utf-8")
+                  for patron in ("*.yml", "plantillas/*.yml", "plantillas/pasos/*.yml") for r in filtros.CARPETA.glob(patron)}
+        self.assertIn("control.yml", textos)
+        self.assertIn("plantillas/web.yml", textos)
+        self.assertIn("plantillas/pasos/go.yml", textos)
+        self.assertEqual(self.usos_de_plantillas_de_imagenes(textos), [])
+        for ruta, linea in (("control.yml", "      - template: plantillas/imagenes/subir.yml"),
+                            ("plantillas/web.yml", "      - template: imagenes/subir.yml"),
+                            ("plantillas/web.yml", "      - template: ./imagenes/construir.yml"),
+                            ("plantillas/pasos/go.yml", "  - template: ../imagenes/subir.yml")):
+            with self.subTest(ruta=ruta, linea=linea):
+                mutados = {**textos, ruta: textos[ruta] + linea + "\n"}
+                self.assertEqual(self.usos_de_plantillas_de_imagenes(mutados), [(ruta, linea.strip())])
+
+    def test_las_plantillas_de_imagenes_entran_en_las_reglas_del_agente_y_de_la_limpieza(self):
+        plantillas = filtros.plantillas_yml()
+        self.assertIn("plantillas/api.yml", plantillas)
+        self.assertIn("plantillas/imagenes/publicar.yml", plantillas)
+        self.assertEqual(filtros.revisar_agente(plantillas), [])
+        self.assertEqual(filtros.revisar_limpieza_docker(plantillas), [])
+        publicar = plantillas["plantillas/imagenes/publicar.yml"]
+        sin_limpiar = publicar.replace("    workspace:\n      clean: all\n", "", 1)
+        self.assertEqual(len(filtros.revisar_agente({**plantillas, "plantillas/imagenes/publicar.yml": sin_limpiar})), 1)
+        con_prune = publicar.replace('docker rmi "$etiquetada"', "docker image prune --force", 1)
+        fallas = filtros.revisar_limpieza_docker({**plantillas, "plantillas/imagenes/publicar.yml": con_prune})
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("prune", fallas[0])
+
+
+class PipelineDeImagenesSegundaVerificacion(unittest.TestCase):
+    """Pruebas de un verificador independiente sobre el pipeline de imágenes: de las ramas release solo vale release/x.y, la regla
+    del despliegue falla con lo que la barrera real (pruebas/vulnerabilidades.py) imprime como aviso, y la lectura de los Dockerfile
+    falla cerrada cuando no sabe qué módulo de Go se compila."""
+
+    @classmethod
+    def setUpClass(cls):
+        def cargar(nombre):
+            spec = importlib.util.spec_from_file_location(nombre, filtros.CARPETA / "pruebas" / f"{nombre}.py")
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            return modulo
+        cls.imagenes = cargar("imagenes")
+        cls.barrera = cargar("vulnerabilidades")
+        cls.textos = cls.imagenes.cargar_textos()
+
+    def script(self, plantilla, contiene):
+        hallados = [s for s in self.imagenes.scripts(self.textos[f"plantillas/imagenes/{plantilla}"]) if contiene in s]
+        self.assertEqual(len(hallados), 1)
+        return hallados[0]
+
+    def test_de_las_ramas_release_solo_vale_release_x_y(self):
+        im = self.imagenes
+        guardia = self.script("etiqueta.yml", "merge-base --is-ancestor")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "repo"
+            repo.mkdir()
+            im.git(repo, "init", "-q", "-b", "main")
+            base = im.commit(repo, "main1")
+            im.git(repo, "update-ref", "refs/remotes/origin/main", "main")
+            entorno = {"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+                       "RAMA": "refs/tags/v9.9.9", "MOTIVO": "IndividualCI"}
+            for n, (nombre, pasa) in enumerate((("1.2", True), ("10.20", True), ("0.0", True), ("1.2.3", False), ("01.2", False),
+                                                 ("1.02", False), ("1.2-rc", False), ("v1.2", False), ("1.x", False), ("1", False),
+                                                 ("hotfix", False))):
+                with self.subTest(rama=f"release/{nombre}"):
+                    im.git(repo, "checkout", "-q", "-b", f"r{n}", base)
+                    sha = im.commit(repo, f"r{n}")
+                    im.git(repo, "update-ref", f"refs/remotes/origin/release/{nombre}", f"r{n}")
+                    im.git(repo, "checkout", "-q", "--detach", sha)
+                    r = subprocess.run(["bash", "-c", guardia], cwd=repo, env={**entorno, "COMMIT": sha}, capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL)
+                    self.assertEqual(r.returncode == 0, pasa, r.stdout + r.stderr)
+                    if not pasa:
+                        self.assertIn("no está en origin/main ni en una rama origin/release/x.y", r.stdout)
+
+    def test_la_regla_del_despliegue_falla_con_el_aviso_que_imprime_la_barrera_real(self):
+        # El script de la regla del despliegue con un go y un govulncheck falsos y la barrera real, con su reloj y sus consultas de
+        # prueba (sin red): la línea que la barrera imprime como aviso es la que el script busca para no publicar.
+        estricta = self.script("vulnerabilidades.yml", "govulncheck")
+        barrera = self.barrera
+        flujos = {"limpio": barrera._flujo(), "aviso": barrera._flujo(barrera.GO_6859), "vacio": ""}
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            fuente = tmp / "fuente"
+            (fuente / ".azure-pipelines" / "pruebas").mkdir(parents=True)
+            (fuente / ".azure-pipelines" / "pruebas" / "vulnerabilidades.py").write_text(
+                "import importlib.util, os, sys\n"
+                "spec = importlib.util.spec_from_file_location('barrera', os.environ['BARRERA'])\n"
+                "barrera = importlib.util.module_from_spec(spec)\n"
+                "spec.loader.exec_module(barrera)\n"
+                "sys.exit(barrera.comando_revisar(sys.argv[2], ahora=barrera.AHORA, traer=barrera._traer_de_prueba()))\n")
+            for modulo in ("api", "web/servidor"):
+                (fuente / modulo).mkdir(parents=True)
+                (fuente / modulo / "go.mod").write_text("module ejemplo\n")
+            for nombre, texto in flujos.items():
+                (tmp / f"{nombre}.json").write_text(texto)
+            (tmp / "bin").mkdir()
+            (tmp / "bin" / "go").write_text('#!/usr/bin/env bash\necho "$(dirname "$0")/govulncheck"\n')
+            (tmp / "bin" / "govulncheck").write_text(
+                '#!/usr/bin/env bash\nflujo="FLUJO_$(basename "$PWD")"\ncat "$FLUJOS/${!flujo:-limpio}.json"\n')
+            for nombre in ("go", "govulncheck"):
+                (tmp / "bin" / nombre).chmod(0o755)
+            entorno = {"PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}", "FUENTE": str(fuente), "TEMPORAL": str(tmp),
+                       "FLUJOS": str(tmp), "BARRERA": str(filtros.CARPETA / "pruebas" / "vulnerabilidades.py"),
+                       "MODULOS": "api web/servidor"}
+            for nombre, cambio, pasa, mensaje in (
+                ("sin vulnerabilidades", {}, True, "El código de web/servidor no alcanza ninguna vulnerabilidad con arreglo."),
+                ("aviso en web/servidor", {"FLUJO_servidor": "aviso"}, False,
+                 "el código de web/servidor alcanza una vulnerabilidad con arreglo"),
+                ("aviso en api", {"FLUJO_api": "aviso"}, False, "el código de api alcanza una vulnerabilidad con arreglo"),
+                ("informe vacío en web/servidor", {"FLUJO_servidor": "vacio"}, False, "la salida de govulncheck está vacía"),
+            ):
+                with self.subTest(caso=nombre):
+                    r = subprocess.run(["bash", "-c", estricta], cwd=fuente, env={**entorno, **cambio}, capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL)
+                    self.assertEqual(r.returncode == 0, pasa, r.stdout + r.stderr)
+                    self.assertIn(mensaje, r.stdout)
+                    if nombre.startswith("aviso"):
+                        self.assertIn("##vso[task.logissue type=warning]GO-2026-6859 en stdlib", r.stdout)
+
+    def test_un_dockerfile_que_copia_el_modulo_de_otra_forma_falla_cerrado(self):
+        im = self.imagenes
+        dockerfiles = {d: (im.RAIZ / d).read_text(encoding="utf-8") for d in im.DOCKERFILES}
+        web = dockerfiles["web/Dockerfile"]
+        self.assertIn("COPY web/servidor ./", web)
+        es_modulo = lambda carpeta: carpeta in ("api", "web/servidor", "web/otro")
+        self.assertEqual(im.revisar_modulos(self.textos, dockerfiles, es_modulo), [])
+        for nombre, linea in (("todo el repositorio", "COPY . ."), ("ADD", "ADD web/servidor ./"),
+                              ("forma JSON", 'COPY ["web/servidor", "./"]'),
+                              ("otro módulo además", "COPY web/servidor ./\nCOPY web/otro /fuente/otro"),
+                              ("otro módulo en su lugar", "COPY web/otro ./")):
+            with self.subTest(copia=nombre):
+                roto = web.replace("COPY web/servidor ./", linea, 1)
+                self.assertNotEqual(im.revisar_modulos(self.textos, {**dockerfiles, "web/Dockerfile": roto}, es_modulo), [])
+
+
+class EntradaDeLosProcesos(unittest.TestCase):
+    """Ningún proceso que arrancan las pruebas hereda la entrada estándar. En el agente de Azure es una tubería que nunca se cierra:
+    un hijo que la lee (un `cat`, un `read`, el docker falso de `docker login --password-stdin`) esperaba para siempre, y la etapa
+    `comun` se canceló a los 60 minutos sin imprimir nada. Cada llamada lleva `input=` (si el caso le da entrada) o `stdin=`."""
+
+    LLAMADAS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
+
+    def test_cada_proceso_de_las_pruebas_tiene_su_entrada(self):
+        import ast
+
+        rutas = sorted((filtros.CARPETA / "pruebas").glob("*.py"))
+        self.assertIn("imagenes.py", [r.name for r in rutas])
+        faltan = []
+        for ruta in rutas:
+            for nodo in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
+                if isinstance(nodo, ast.ImportFrom) and nodo.module == "subprocess":
+                    faltan.append(f"{ruta.name}:{nodo.lineno}: `from subprocess import` (las llamadas se revisan como subprocess.<x>)")
+                if not isinstance(nodo, ast.Call) or not isinstance(nodo.func, ast.Attribute) \
+                        or not isinstance(nodo.func.value, ast.Name):
+                    continue
+                modulo, nombre = nodo.func.value.id, nodo.func.attr
+                if modulo == "os" and (nombre in ("system", "popen") or nombre.startswith(("spawn", "exec"))):
+                    faltan.append(f"{ruta.name}:{nodo.lineno}: os.{nombre} no deja fijar la entrada")
+                elif modulo == "subprocess" and nombre in self.LLAMADAS:
+                    claves = {k.arg for k in nodo.keywords}
+                    if nombre in ("getoutput", "getstatusoutput") or not claves & {"input", "stdin"}:
+                        faltan.append(f"{ruta.name}:{nodo.lineno}: subprocess.{nombre} sin input= ni stdin=")
+        self.assertEqual(faltan, [])
+
+    def test_un_script_que_lee_la_entrada_no_espera_la_del_agente(self):
+        # Como en el agente: la entrada de quien corre la prueba es una tubería abierta que nadie cierra. Un script de
+        # imagenes.py que la lee (`cat`) tiene que terminar enseguida, con la entrada vacía.
+        codigo = ("import importlib.util, pathlib, sys, tempfile\n"
+                  "spec = importlib.util.spec_from_file_location('imagenes', sys.argv[1])\n"
+                  "im = importlib.util.module_from_spec(spec)\n"
+                  "spec.loader.exec_module(im)\n"
+                  "with tempfile.TemporaryDirectory() as tmp:\n"
+                  "    r = im.Banco(pathlib.Path(tmp)).correr('cat; echo fin', {})\n"
+                  "    print(r[0], r[1].strip())\n")
+        lectura, escritura = os.pipe()
+        try:
+            r = subprocess.run([sys.executable, "-I", "-B", "-c", codigo, str(filtros.CARPETA / "pruebas" / "imagenes.py")],
+                               stdin=lectura, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            self.fail("un script de imagenes.py esperó la entrada estándar de quien corre la prueba")
+        finally:
+            os.close(lectura)
+            os.close(escritura)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "0 fin"), r.stderr)
+
 
 class ComentariosContrato(unittest.TestCase):
     """`sin_comentarios` existe una sola vez y devuelve una lista (la usa la revisión de Playwright); `texto_sin_comentarios`
@@ -777,7 +990,7 @@ esac
             for paso in pasos:
                 guion = "\n".join(paso["script"]).replace("$(Agent.TempDirectory)", str(base / "tmp"))
                 hecho = subprocess.run(["bash", "--noprofile", "--norc", "-c", guion], cwd=base / "repo" / paso.get("workingDirectory", "."),
-                                       env=entorno, capture_output=True, text=True)
+                                       env=entorno, stdin=subprocess.DEVNULL, capture_output=True, text=True)
                 corrida.append((hecho.returncode, hecho.stdout))
                 if hecho.returncode:
                     break

@@ -1,0 +1,57 @@
+# Trabajo `etiqueta` del pipeline de imágenes (imagenes.yml): falla rápido si la corrida no es de una versión.
+# Lo que comprueba, en este orden (E17-ECO 11.3 y 11.5):
+# - `Build.SourceBranch` es `refs/tags/vMAYOR.MENOR.PARCHE` (SemVer, sin ceros a la izquierda ni sufijos);
+# - la disparó la etiqueta (`Build.Reason` IndividualCI o BatchedCI): una corrida a mano, aunque elija una etiqueta, falla;
+# - el clon no es superficial y está en el commit de `Build.SourceVersion`. Con una etiqueta anotada o firmada, Build.SourceVersion
+#   puede ser el objeto de la etiqueta y no el commit: se pela hasta su commit (`git rev-parse "$COMMIT^{commit}"`) y se sigue con él;
+# - ese commit está en `origin/main` o en una rama `origin/release/x.y` (x e y números, sin ceros a la izquierda). Una etiqueta
+#   sobre una rama de trabajo, o sobre una release/* con otro nombre, falla.
+# Con `fetchDepth: 0` el agente baja todas las ramas a refs/remotes/origin/*, como en la revisión diaria; si no hay ninguna de esas
+# ramas, falla en lugar de dar el commit por bueno. pruebas/imagenes.py corre este script con repositorios de ejemplo.
+jobs:
+  - job: etiqueta
+    displayName: Etiqueta de versión sobre main o release/x.y
+    timeoutInMinutes: 5
+    # Espacio de trabajo limpio al empezar (control.yml explica por qué). Sin `pool`: lo fija imagenes.yml.
+    workspace:
+      clean: all
+    steps:
+      - checkout: self
+        fetchDepth: 0
+
+      - script: |
+          set -euo pipefail
+          fallo() {
+            echo "##vso[task.logissue type=error]etiqueta: $1"
+            exit 1
+          }
+          if ! [[ "$RAMA" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            fallo "la corrida no es de una etiqueta vMAYOR.MENOR.PARCHE (Build.SourceBranch: $RAMA); este pipeline solo publica versiones"
+          fi
+          case "$MOTIVO" in
+            IndividualCI|BatchedCI) ;;
+            *) fallo "la corrida no la disparó la etiqueta (Build.Reason: $MOTIVO); este pipeline no se corre a mano" ;;
+          esac
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fallo "Build.SourceVersion no es un commit: $COMMIT"
+          [ "$(git rev-parse --is-shallow-repository)" = false ] || fallo "el clon es superficial (el checkout necesita fetchDepth: 0)"
+          commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")" || fallo "Build.SourceVersion no lleva a un commit del clon: $COMMIT"
+          [ "$(git rev-parse HEAD)" = "$commit" ] || fallo "el clon no está en el commit de la etiqueta ($commit)"
+          contenido=""
+          while read -r rama; do
+            # De las ramas release, solo release/x.y: la única rama que no es de trabajo.
+            if [[ "$rama" == refs/remotes/origin/release/* ]] \
+                && ! [[ "$rama" =~ ^refs/remotes/origin/release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              continue
+            fi
+            if git merge-base --is-ancestor "$commit" "$rama"; then
+              contenido="$rama"
+              break
+            fi
+          done < <(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/*')
+          [ -n "$contenido" ] || fallo "el commit $commit no está en origin/main ni en una rama origin/release/x.y: una versión sale solo de esas ramas"
+          echo "Versión ${RAMA#refs/tags/} sobre $commit, contenida en ${contenido#refs/remotes/}"
+        env:
+          RAMA: $(Build.SourceBranch)
+          MOTIVO: $(Build.Reason)
+          COMMIT: $(Build.SourceVersion)
+        displayName: Etiqueta vMAYOR.MENOR.PARCHE, disparada por la etiqueta, sobre main o release/x.y

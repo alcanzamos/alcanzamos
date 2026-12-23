@@ -110,7 +110,7 @@ def se_revisa(ruta):
 
 def archivos_de_git(raiz):
     salida = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z", "--", *CARPETAS],
-                            check=True, capture_output=True).stdout
+                            check=True, capture_output=True, stdin=subprocess.DEVNULL).stdout
     return [r for r in salida.decode("utf-8").split("\0") if r]
 
 
