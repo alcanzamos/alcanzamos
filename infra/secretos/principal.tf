@@ -1,14 +1,18 @@
 # Rol de lectura de cada secreto, con alcance en el secreto y no en el Key Vault ni en el grupo (E11-INF 2.5, 2.14;
 # D-205 (5)), y el rol con el que el dueño carga y rota los secretos, el único con alcance en el Key Vault completo (P9).
 # Nada aquí crea el Key Vault, las identidades ni los secretos, y nada lee el valor de un secreto.
-# Mismos nombres que infra/azure y el bootstrap: el Key Vault es kv-<sufijo> y las identidades, id-alcanzamos-<rol>-<ambiente>-eus2.
+# Mismos nombres que infra/azure y el bootstrap: el Key Vault es kv-<sufijo> y las identidades, id-alcanzamos-<rol>-<ambiente>-<región>.
 locals {
   abreviatura = {
     uat        = "uat"
     produccion = "prod"
   }
-  # East US 2 (D-208): sufijo -eus2.
-  region = "eus2"
+  # Sufijo de la región en los nombres (Microsoft Cloud Adoption Framework): eus2 para East US 2 (D-208) y mxc para México Central.
+  abreviatura_de_region = {
+    eastus2       = "eus2"
+    mexicocentral = "mxc"
+  }
+  region = local.abreviatura_de_region[var.ubicacion]
   sufijo = "alcanzamos-${local.abreviatura[var.ambiente]}-${local.region}"
 
   # Quién lee qué (E11-INF 2.5): el token de ghcr.io lo necesita toda pieza que baja una imagen de un paquete privado

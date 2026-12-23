@@ -812,8 +812,9 @@ run "uat_solo_usa_identidades_y_grupo_de_uat" {
   }
 }
 
-# Una sola suscripción de pago por uso (D-205 (11)): no queda texto de la suscripción de estudiante.
-run "no_queda_texto_de_la_suscripcion_de_estudiante" {
+# Producción va en la suscripción de pago por uso (D-205 (11)). UAT va, por ahora, en la Azure for Students del SENA (decisión del dueño
+# del 2026-12-22): el código, el ejemplo de UAT y el README ya la nombran; el ejemplo de producción no.
+run "produccion_no_nombra_la_suscripcion_de_estudiante" {
   command = plan
 
   variables {
@@ -823,9 +824,8 @@ run "no_queda_texto_de_la_suscripcion_de_estudiante" {
 
   assert {
     condition = alltrue([
-      for f in concat(tolist(fileset(path.module, "*.tf")), tolist(fileset(path.module, "*.example")), ["README.md"]) :
-      !can(regex("(?i)students|estudiante", file("${path.module}/${f}")))
+      !can(regex("(?i)students|estudiante|\\bsena\\b", file("${path.module}/produccion.tfvars.example"))),
     ])
-    error_message = "En infra/azure no queda Azure for Students: los dos ambientes van en la suscripción de pago por uso (D-205 (11))."
+    error_message = "produccion.tfvars.example no nombra Azure for Students ni el SENA: producción va en la suscripción de pago por uso (D-205 (11))."
   }
 }

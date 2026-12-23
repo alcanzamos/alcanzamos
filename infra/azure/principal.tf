@@ -6,8 +6,12 @@ locals {
     uat        = "uat"
     produccion = "prod"
   }
-  # East US 2 (D-208): sufijo -eus2.
-  region = "eus2"
+  # Sufijo de la región en los nombres (Microsoft Cloud Adoption Framework): eus2 para East US 2 (D-208) y mxc para México Central.
+  abreviatura_de_region = {
+    eastus2       = "eus2"
+    mexicocentral = "mxc"
+  }
+  region = local.abreviatura_de_region[var.ubicacion]
   sufijo = "alcanzamos-${local.abreviatura[var.ambiente]}-${local.region}"
   etiquetas = {
     proyecto = "alcanzamos"
