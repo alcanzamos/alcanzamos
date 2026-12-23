@@ -81,6 +81,15 @@ POSTGRES_IMAGEN = re.compile(r"^\s+POSTGRES_IMAGEN:\s*(\S+)\s*$", re.M)
 ORIGEN_FIJADO = re.compile(r"postgres:18\.[0-9]+-alpine@sha256:[0-9a-f]{64}")
 MANIFIESTO_OCI = "application/vnd.oci.image.manifest.v1+json"
 INDICE_OCI = "application/vnd.oci.image.index.v1+json"
+# El manifiesto linux/amd64 de cada índice que se puede fijar en POSTGRES_IMAGEN. Quien cambie la imagen lo resuelve con
+# `docker buildx imagetools inspect --raw docker.io/library/<POSTGRES_IMAGEN>` (la entrada linux/amd64) y lo anota aquí y en
+# DIGEST_AMD64 de copiar.yml: el pipeline no corre en ningún PR, y sin esto un par que no coincide solo fallaría al etiquetar.
+AMD64_DEL_ORIGEN = {
+    "postgres:18.6-alpine@sha256:898c60cb390d1085bc97bdd6a1ae968757421df394b071848b52b1c09c89d6a5":
+        "sha256:3b0ef735388b2cb097fc29b8bb421d86d57d0ddbe7aa1fbd6493e06d65028503",
+}
+# Lo que lee imagenes.tfvars: cada imagen_<pieza> se valida allí con la misma expresión que en el resumen de publicar.yml.
+VARIABLES_DE_INFRA = "infra/azure/variables.tf"
 # El grupo de variables de la Library con el token; solo lo usa la etapa `publicar`, para que sus controles la cubran solo a ella.
 GRUPO = "ghcr-escritura"
 # Cualquier forma de nombrarlo: `- group: …`, en línea (`[{group: …}]`, `- {group: …}`) o con la clave entre comillas.
@@ -315,6 +324,9 @@ def revisar_copia(textos, origen):
                       f"va a la carpeta temporal que cierra la limpieza y el token entra solo por env); es {p[0]['env']}")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", amd64):
         fallas.append(f"{ruta}: DIGEST_AMD64 es el digest del manifiesto linux/amd64 del índice fijado (sha256:<64 hex>); es {amd64!r}")
+    if origen is not None and AMD64_DEL_ORIGEN.get(origen) != amd64:
+        fallas.append(f"{ruta}: DIGEST_AMD64 debe ser el manifiesto linux/amd64 del índice fijado ({origen}): "
+                      f"{AMD64_DEL_ORIGEN.get(origen, 'falta anotarlo en AMD64_DEL_ORIGEN de pruebas/imagenes.py')}; es {amd64!r}")
     if re.search(r"docker\s+(push|pull|tag|build|save|load)\b", p[0]["script"]):
         fallas.append(f"{ruta}: la copia no construye, no baja la imagen al demonio ni sube con docker push: solo docker buildx imagetools")
     return fallas
@@ -433,6 +445,11 @@ def revisar_secretos(textos, otros):
                                   f"estándar a docker login: `{limpia}`")
                 if "docker login" in limpia and ("--password-stdin" not in limpia or re.search(r"(\s-p\s|--password[\s=])", limpia)):
                     fallas.append(f"{ruta}: docker login solo con --password-stdin: `{limpia}`")
+            # El token sale de la shell apenas se usa: la línea siguiente a docker login es `unset token`.
+            lineas = [l.strip() for l in script.splitlines() if l.strip() and not l.strip().startswith("#")]
+            for n, limpia in enumerate(lineas):
+                if "docker login" in limpia and lineas[n + 1:n + 2] != ["unset token"]:
+                    fallas.append(f"{ruta}: después de `{limpia}` va `unset token` (el token no queda en la shell)")
     return fallas
 
 
@@ -523,6 +540,20 @@ def revisar_limpieza(textos):
             valor = p["env"].get("ETIQUETA_CI")
             if valor is not None and valor != ETIQUETA_CI:
                 fallas.append(f"{ruta}: ETIQUETA_CI debe ser {ETIQUETA_CI} en todos los pasos (con ella se construye, se sube y se quita)")
+    return fallas
+
+
+def revisar_forma_de_infra(textos, variables_tf):
+    """El resumen de publicar.yml y infra/azure/variables.tf aceptan la misma forma de imagen_api, imagen_web e imagen_psql."""
+    resumen = "".join(s for s in scripts(textos.get(f"{PLANTILLAS}/publicar.yml", "")) if "imagenes.tfvars" in s)
+    fallas = []
+    for pieza in ("api", "web", "psql"):
+        forma = rf"^ghcr\.io/alcanzamos/alcanzamos-{pieza}@sha256:[0-9a-f]{{64}}$"
+        en_infra = 'can(regex("' + forma.replace("\\", "\\\\") + f'", var.imagen_{pieza}))'
+        if f'[[ "${pieza}" =~ {forma} ]]' not in resumen:
+            fallas.append(f"{PLANTILLAS}/publicar.yml: el resumen valida imagen_{pieza} con {forma}")
+        if en_infra not in variables_tf:
+            fallas.append(f"{VARIABLES_DE_INFRA}: imagen_{pieza} se valida con la misma expresión que el resumen de publicar.yml: {en_infra}")
     return fallas
 
 
@@ -899,7 +930,7 @@ def probar_scripts(textos, banco, callar=False, solo=None):
             carpeta = pathlib.Path(tempfile.mkdtemp(prefix="psql-", dir=banco.tmp))
             entorno = {}
             for nombre, datos in (("FALSO_INDICE", indice), ("FALSO_AMD64", servido), ("FALSO_COPIA", servido if copia is None else copia),
-                                  ("FALSO_SECO", (json.dumps(json.loads(servido), indent=2) + "\n").encode() if seco is None else seco)):
+                                  ("FALSO_SECO", servido + b"\n" if seco is None else seco)):
                 (carpeta / nombre).write_bytes(datos)
                 entorno[nombre] = str(carpeta / nombre)
             return {"GHCR_TOKEN": FALSO, "GHCR_USUARIO": "usuario-falso", "RAMA": "refs/tags/v1.2.3",
@@ -971,12 +1002,44 @@ def probar_scripts(textos, banco, callar=False, solo=None):
             ("si la fecha no tiene zona horaria", con_psql(amd64=manifiesto_de_prueba("2026-10-21T22:54:26")), "fecha"),
             ("si la fecha es del futuro", con_psql(amd64=manifiesto_de_prueba("2999-01-01T00:00:00Z")), "menos de 7 días"),
             ("si la copia en seco no es el mismo manifiesto", con_psql(seco=indice_con()), "tal cual"),
+            ("si la copia en seco es el mismo JSON con otros bytes", con_psql(seco=json.dumps(json.loads(bueno)).encode() + b"\n"), "tal cual"),
+            ("si la copia en seco tiene un salto de línea de más", con_psql(seco=bueno + b"\n\n"), "tal cual"),
             ("si no puede leer el índice", {**con_psql(), "FALSO_INDICE": "{caso}/no-existe"}, "no se pudo leer"),
         ):
             codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, entorno)
             caso(f"copiar: {nombre}, falla antes de entrar a ghcr.io, sin copiar ni anotar nada",
                  codigo != 0 and mensaje in salida and "type=error]copiar:" in salida and sin_anotar(carpeta)
                  and not any(l.startswith("docker login") for l in llamadas) and not copia_real(llamadas))
+        # Sondas de la verificación independiente del 2026-12-22.
+        hace = lambda zona, **delta: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(**delta)).astimezone(
+            datetime.timezone(datetime.timedelta(hours=zona))).isoformat()
+        otro_json = lambda cambio: json.dumps({**json.loads(bueno), **cambio}).encode()
+        for nombre, entorno, mensaje in (
+            ("si el índice repite la misma entrada linux/amd64",
+             con_psql(indice=indice_con((d_bueno, "amd64", "linux", MANIFIESTO_OCI), (d_bueno, "amd64", "linux", MANIFIESTO_OCI))), "linux/amd64"),
+            ("si el amd64 del índice es de windows", con_psql(indice=indice_con((d_bueno, "amd64", "windows", MANIFIESTO_OCI))), "linux/amd64"),
+            ("si la imagen tiene 6 días y 23 horas escritos con -12:00", con_psql(amd64=manifiesto_de_prueba(hace(-12, days=6, hours=23))),
+             "menos de 7 días"),
+            ("si la copia en seco agrega una anotación", con_psql(seco=otro_json({"annotations": {"x": "y"}})), "tal cual"),
+        ):
+            codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, entorno)
+            caso(f"copiar: {nombre}, falla antes de entrar a ghcr.io, sin copiar ni anotar nada",
+                 codigo != 0 and mensaje in salida and "type=error]copiar:" in salida and sin_anotar(carpeta)
+                 and not any(l.startswith("docker login") for l in llamadas) and not copia_real(llamadas))
+        codigo, _, llamadas, _, _, carpeta = banco.correr(copiar, con_psql(amd64=manifiesto_de_prueba(1760000000)))
+        caso("copiar: si la fecha no es un texto falla cerrado, sin entrar a ghcr.io, sin copiar ni anotar nada",
+             codigo != 0 and sin_anotar(carpeta) and not any(l.startswith("docker login") for l in llamadas) and not copia_real(llamadas))
+        for zona in (14,):
+            codigo, _, _, _, _, carpeta = banco.correr(copiar, con_psql(amd64=manifiesto_de_prueba(hace(zona, days=7, hours=1))))
+            caso(f"copiar: una imagen de 7 días y una hora escritos con {zona:+d}:00 pasa", codigo == 0 and not sin_anotar(carpeta))
+        for nombre, entorno in (
+            ("envuelta en un índice", con_psql(copia=indice_de_prueba((d_bueno, "amd64", "linux", MANIFIESTO_OCI)))),
+            ("con un salto de línea de más", con_psql(copia=bueno + b"\n")),
+        ):
+            codigo, salida, llamadas, _, _, carpeta = banco.correr(copiar, entorno)
+            caso(f"copiar: si ghcr.io devuelve la copia {nombre}, falla, no anota imagen_psql y cierra la sesión",
+                 codigo != 0 and d_bueno in salida and sin_anotar(carpeta) and bool(llamadas)
+                 and llamadas[-1].startswith("docker logout ghcr.io") and FALSO not in salida)
         for nombre, entorno, mensaje in (
             ("si docker login falla", {**con_psql(), "FALSO_LOGIN_CODIGO": "1"}, ""),
             ("si la copia falla", {**con_psql(), "FALSO_CREATE_CODIGO": "1"}, "no se pudo copiar"),
@@ -1047,6 +1110,8 @@ def probar_scripts(textos, banco, callar=False, solo=None):
             ("con PostgreSQL por etiqueta", {**tres, "imagen_psql": f"{IMAGEN_PSQL}:v1.2.3"}),
             ("con PostgreSQL de Docker Hub", {**tres, "imagen_psql": f"docker.io/library/postgres@{DIGEST}"}),
             ("con PostgreSQL cruzada con el API", {**tres, "imagen_psql": api}),
+            ("con dos referencias de PostgreSQL", {**tres, "imagen_psql": psql + "\n" + psql}),
+            ("con PostgreSQL y un retorno de carro", {**tres, "imagen_psql": psql + "\r"}),
             ("con las dos imágenes cruzadas", {**tres, "imagen_api": web, "imagen_web": api}),
             ("con otro registro", {**tres, "imagen_api": f"docker.io/alcanzamos/alcanzamos-api@{DIGEST}"}),
         ):
@@ -1198,6 +1263,9 @@ MUTACIONES = (
     (f"{PLANTILLAS}/copiar.yml", "      ORIGEN: postgres:18.6-alpine@sha256:", "      ORIGEN: postgres:18.6-alpine\n      X: sha256:"),
     (f"{PLANTILLAS}/copiar.yml", "      ORIGEN: postgres:18.6-alpine@sha256:8", "      ORIGEN: postgres:18.6-alpine@sha256:9"),
     (f"{PLANTILLAS}/copiar.yml", "      IMAGEN: ghcr.io/alcanzamos/alcanzamos-psql\n", "      IMAGEN: ghcr.io/alcanzamos/postgres\n"),
+    (f"{PLANTILLAS}/copiar.yml", "      DIGEST_AMD64: sha256:3b0ef735", "      DIGEST_AMD64: sha256:4b0ef735"),
+    (f"{PLANTILLAS}/copiar.yml", 'fuente="docker.io/library/postgres@$DIGEST_AMD64"', 'fuente="docker.io/library/$ORIGEN"'),
+    (f"{PLANTILLAS}/copiar.yml", "      token=\"$GHCR_TOKEN\"\n", "      token=\"$GHCR_TOKEN\"\n      export token\n"),
     (f"{PLANTILLAS}/copiar.yml", "      CONFIG_DOCKER: $(Agent.TempDirectory)/docker-ghcr\n", "      CONFIG_DOCKER: $(HOME)/.docker\n"),
     (f"{PLANTILLAS}/copiar.yml", 'create --prefer-index=false --tag "$IMAGEN:$version" "$fuente"', 'create --tag "$IMAGEN:$version" "$fuente"'),
     (f"{PLANTILLAS}/copiar.yml", 'create --dry-run --prefer-index=false --tag', 'create --dry-run --tag'),
@@ -1208,7 +1276,11 @@ MUTACIONES = (
     (f"{PLANTILLAS}/copiar.yml", "    if manifiesto.get(\"mediaType\") not in MANIFIESTO:\n", "    if False:\n"),
     (f"{PLANTILLAS}/copiar.yml", "datetime.timedelta(days=7)", "datetime.timedelta(days=1)"),
     (f"{PLANTILLAS}/copiar.yml", "    if fecha.tzinfo is None:\n", "    if False:\n"),
-    (f"{PLANTILLAS}/copiar.yml", "    if seco != esperado:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", "    if real != digest_amd64:\n", "    if False:\n"),
+    (f"{PLANTILLAS}/copiar.yml", "seco = seco[:-1]", "seco = seco.rstrip(b\"\\n\")"),
+    (f"{PLANTILLAS}/copiar.yml", '      verificar seco ', '      true '),
+    (f"{PLANTILLAS}/copiar.yml", "--password-stdin\n      unset token\n", "--password-stdin\n"),
+    (f"{PLANTILLAS}/subir.yml", "--password-stdin\n      unset token\n", "--password-stdin\n"),
     (f"{PLANTILLAS}/copiar.yml", '      verificar copia "$TEMPORAL/psql-copia.json" "$DIGEST_AMD64"\n', ""),
     (f"{PLANTILLAS}/copiar.yml", '      verificar origen ', '      true '),
     (f"{PLANTILLAS}/copiar.yml", "      trap 'docker logout ghcr.io > /dev/null' EXIT\n", ""),
@@ -1267,6 +1339,11 @@ def revisar_mutaciones(textos, dockerfiles, otros, carpetas, banco):
     for agregado in AGREGADOS:
         if not revisar_secretos(textos, {**otros, "plantillas/web.yml": otros.get("plantillas/web.yml", "") + agregado}):
             fallas.append(f"imagenes: la prueba no detecta en otro YAML: {agregado.strip()!r}")
+    # POSTGRES_IMAGEN y ORIGEN pasan juntos a otro índice sin anotar su manifiesto linux/amd64 (DIGEST_AMD64 queda con el anterior).
+    actual, otro = postgres_del_api(otros) or "", "postgres:18.7-alpine@sha256:" + "9" * 64
+    ruta = f"{PLANTILLAS}/copiar.yml"
+    if not actual or not revisar_copia({**textos, ruta: textos.get(ruta, "").replace(actual, otro)}, otro):
+        fallas.append("imagenes: la prueba no detecta que POSTGRES_IMAGEN y ORIGEN cambien sin el DIGEST_AMD64 de su índice")
     # Un Dockerfile que compila Go sin copiar una carpeta con go.mod, o que compila un módulo que la regla del despliegue no analiza.
     web = dockerfiles.get("web/Dockerfile", "")
     for roto, es_modulo in ((web.replace("COPY web/servidor ./", "COPY web/otro ./", 1), es_modulo_del_repositorio),
@@ -1278,7 +1355,7 @@ def revisar_mutaciones(textos, dockerfiles, otros, carpetas, banco):
 
 # Lo que revisar_mutaciones rompe aparte de MUTACIONES: un FROM sin digest por Dockerfile, un YAML ajeno por AGREGADOS y dos
 # web/Dockerfile.
-OTRAS_MUTACIONES = len(AGREGADOS) + 2
+OTRAS_MUTACIONES = len(AGREGADOS) + 2 + 2
 
 
 def principal():
@@ -1293,13 +1370,16 @@ def principal():
         return ["imagenes: falta pruebas/cambios.py (las etapas del control)"]
     with tempfile.TemporaryDirectory() as tmp:
         banco = Banco(pathlib.Path(tmp))
-        forma = revisar_forma(textos, dockerfiles, otros, carpetas)
+        variables_tf = (RAIZ / VARIABLES_DE_INFRA).read_text(encoding="utf-8") if (RAIZ / VARIABLES_DE_INFRA).is_file() else ""
+        forma = revisar_forma(textos, dockerfiles, otros, carpetas) + revisar_forma_de_infra(textos, variables_tf)
         for falla in forma:
             print(f"FALLA {falla}")
         print(f"{'ok' if not forma else 'FALLA':5} imagenes: disparo solo por etiqueta v*, etapas del control, secreto solo por env, "
               "bases por digest y limpieza por nombre y etiqueta")
         fallas = [f"falta {d}" for d in faltan] + forma + probar_scripts(textos, banco)
         mutaciones = revisar_mutaciones(textos, dockerfiles, otros, carpetas, banco)
+        if not forma and not revisar_forma_de_infra(textos, variables_tf.replace("alcanzamos-psql@sha256:[0-9a-f]{64}$", "alcanzamos-psql[:@]")):
+            mutaciones.append(f"imagenes: la prueba no detecta que {VARIABLES_DE_INFRA} acepte imagen_psql por etiqueta")
         for falla in mutaciones:
             print(f"FALLA {falla}")
         print(f"{'ok' if not mutaciones else 'FALLA':5} imagenes: la prueba detecta {len(MUTACIONES) + len(dockerfiles) + OTRAS_MUTACIONES} "

@@ -13,9 +13,10 @@
 #   la de publicación es igual o posterior: la comprobación no reemplaza la de quien fija la imagen.
 # - Falla cerrado ante cualquier diferencia de digest, sin anotar imagen_psql. Antes de entrar a ghcr.io: (1) los bytes del índice
 #   que da Docker Hub tienen el digest de ORIGEN, y el índice tiene una sola imagen linux/amd64, la de DIGEST_AMD64; (2) los bytes del
-#   manifiesto tienen DIGEST_AMD64 y es el manifiesto de una imagen, no un índice; (3) la copia en seco (`--dry-run`) es ese mismo
-#   manifiesto. Sin `--prefer-index=false`, buildx lo envolvería en un índice nuevo, con otro digest. Después de copiar: (4) los bytes
-#   que da ghcr.io por la etiqueta de la versión tienen DIGEST_AMD64.
+#   manifiesto tienen DIGEST_AMD64 y es el manifiesto de una imagen, no un índice; (3) la copia en seco (`--dry-run`) imprime los
+#   bytes que subiría más un salto de línea: sin ese último salto, tienen DIGEST_AMD64 (se comparan los bytes, no el JSON leído:
+#   el mismo JSON escrito de otra forma daría otro digest). Sin `--prefer-index=false`, buildx lo envolvería en un índice nuevo, con
+#   otro digest. Después de copiar: (4) los bytes que da ghcr.io por la etiqueta de la versión tienen DIGEST_AMD64.
 # - Credencial: la misma de subir.yml, con el mismo manejo. GHCR_TOKEN_ESCRITURA (solo `write:packages`) entra solo por `env`, pasa
 #   a una variable de la shell que no se exporta y llega a `docker login --password-stdin` por la entrada estándar. La sesión va a
 #   DOCKER_CONFIG, la carpeta de $(Agent.TempDirectory) que también cierra la limpieza de publicar.yml, y se cierra al salir (trap).
@@ -85,16 +86,15 @@ steps:
               falla(f"la imagen {digest_amd64} es del {creado}: tiene menos de 7 días (regla de los 7 días, D-201)")
           print(f"Origen verificado: linux/amd64 {digest_amd64} del índice {digest_indice}, construida el {creado}.")
       elif modo == "seco":
-          ruta_seco, ruta_amd64 = argumentos
-          try:
-              with open(ruta_seco, encoding="utf-8") as archivo:
-                  seco = json.load(archivo)
-              with open(ruta_amd64, encoding="utf-8") as archivo:
-                  esperado = json.load(archivo)
-          except ValueError:
-              falla("la copia en seco no es JSON")
-          if seco != esperado:
-              falla("buildx no copiaría el manifiesto linux/amd64 tal cual (daría otro digest)")
+          # buildx imprime los bytes que subiría y un salto de línea; sin ese último salto, tienen que dar DIGEST_AMD64.
+          ruta_seco, digest_amd64 = argumentos
+          with open(ruta_seco, "rb") as archivo:
+              seco = archivo.read()
+          if seco.endswith(b"\n"):
+              seco = seco[:-1]
+          real = "sha256:" + hashlib.sha256(seco).hexdigest()
+          if real != digest_amd64:
+              falla(f"buildx no copiaría el manifiesto linux/amd64 tal cual: la copia en seco da {real}, no {digest_amd64}")
       elif modo == "copia":
           ruta_copia, digest_amd64 = argumentos
           if leer(ruta_copia, digest_amd64).get("mediaType") not in MANIFIESTO:
@@ -132,7 +132,7 @@ steps:
       verificar origen "$TEMPORAL/psql-indice.json" "$indice" "$TEMPORAL/psql-amd64.json" "$DIGEST_AMD64"
       docker buildx imagetools create --dry-run --prefer-index=false --tag "$IMAGEN:$version" "$fuente" > "$TEMPORAL/psql-seco.json" \
         || fallo "no se pudo probar la copia en seco de $fuente"
-      verificar seco "$TEMPORAL/psql-seco.json" "$TEMPORAL/psql-amd64.json"
+      verificar seco "$TEMPORAL/psql-seco.json" "$DIGEST_AMD64"
       printf '%s' "$token" | docker login ghcr.io --username "$GHCR_USUARIO" --password-stdin
       unset token
       docker buildx imagetools create --prefer-index=false --tag "$IMAGEN:$version" "$fuente" \
