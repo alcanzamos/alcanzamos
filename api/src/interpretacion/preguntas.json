@@ -22,7 +22,8 @@
    "herramienta": "ultimos_movimientos",
    "pregunta": "¿Cuáles son mis últimos movimientos?",
    "patrones": [
-    "^(?:cuales son )?mis ultimos movimientos(?: del mes| de este mes| este mes| en el mes)?$"
+    "^(?:cuales son )?mis ultimos movimientos(?: del mes| de este mes| este mes| en el mes)?$",
+    "^ultimos movimientos(?: del mes| de este mes| este mes| en el mes)?$"
    ]
   },
   {

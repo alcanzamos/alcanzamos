@@ -24,28 +24,31 @@ const (
 func TestElectorPorReglasReconoceLasFrasesDelMesYDeUnaCategoria(t *testing.T) {
 	e := chat.NuevoElectorPorReglas()
 	casos := map[string]chat.Herramienta{
-		"mis últimos movimientos del mes":                    chat.HerramientaUltimosMovimientos,
-		"¿Cuáles son mis últimos movimientos del mes?":       chat.HerramientaUltimosMovimientos,
-		"MIS ÚLTIMOS MOVIMIENTOS DE ESTE MES":                chat.HerramientaUltimosMovimientos,
-		"mis ultimos movimientos este mes":                   chat.HerramientaUltimosMovimientos,
-		"cuales son mis ultimos movimientos en el mes":       chat.HerramientaUltimosMovimientos,
-		"mis ultimos movimientos":                            chat.HerramientaUltimosMovimientos,
-		"cuánto me queda este mes en alimentación":           chat.HerramientaPresupuestoCategoria,
-		"¿Cuánto me queda este mes en alimentación?":         chat.HerramientaPresupuestoCategoria,
-		"CUANTO ME QUEDA ESTE MES EN LA ALIMENTACION":        chat.HerramientaPresupuestoCategoria,
-		"cuanto me queda este mes en el transporte":          chat.HerramientaPresupuestoCategoria,
-		"cuanto me queda este mes en hogar y mantenimiento":  chat.HerramientaPresupuestoCategoria,
-		"cuanto me queda en el mes en alimentacion":          chat.HerramientaPresupuestoCategoria,
-		"cuanto me queda este mes":                           chat.HerramientaCuantoQueda,
-		"cuanto me queda en el":                              chat.HerramientaRegistrar,
-		"cuanto me queda este mes en el":                     chat.HerramientaRegistrar,
-		"cuanto me queda este mes en":                        chat.HerramientaRegistrar,
-		"cuanto me queda este mes en el mes":                 chat.HerramientaRegistrar,
-		"mis ultimos movimientos del":                        chat.HerramientaRegistrar,
-		"mis ultimos movimientos del mes pasado":             chat.HerramientaRegistrar,
-		"mis ultimos movimientos del mes y gasto 5 mil hoy":  chat.HerramientaRegistrar,
-		"y cuanto me queda este mes en alimentacion":         chat.HerramientaRegistrar,
-		"ultimos movimientos del mes":                        chat.HerramientaRegistrar,
+		"mis últimos movimientos del mes":                   chat.HerramientaUltimosMovimientos,
+		"¿Cuáles son mis últimos movimientos del mes?":      chat.HerramientaUltimosMovimientos,
+		"MIS ÚLTIMOS MOVIMIENTOS DE ESTE MES":               chat.HerramientaUltimosMovimientos,
+		"mis ultimos movimientos este mes":                  chat.HerramientaUltimosMovimientos,
+		"cuales son mis ultimos movimientos en el mes":      chat.HerramientaUltimosMovimientos,
+		"mis ultimos movimientos":                           chat.HerramientaUltimosMovimientos,
+		"cuánto me queda este mes en alimentación":          chat.HerramientaPresupuestoCategoria,
+		"¿Cuánto me queda este mes en alimentación?":        chat.HerramientaPresupuestoCategoria,
+		"CUANTO ME QUEDA ESTE MES EN LA ALIMENTACION":       chat.HerramientaPresupuestoCategoria,
+		"cuanto me queda este mes en el transporte":         chat.HerramientaPresupuestoCategoria,
+		"cuanto me queda este mes en hogar y mantenimiento": chat.HerramientaPresupuestoCategoria,
+		"cuanto me queda en el mes en alimentacion":         chat.HerramientaPresupuestoCategoria,
+		"cuanto me queda este mes":                          chat.HerramientaCuantoQueda,
+		"cuanto me queda en el":                             chat.HerramientaRegistrar,
+		"cuanto me queda este mes en el":                    chat.HerramientaRegistrar,
+		"cuanto me queda este mes en":                       chat.HerramientaRegistrar,
+		"cuanto me queda este mes en el mes":                chat.HerramientaRegistrar,
+		"mis ultimos movimientos del":                       chat.HerramientaRegistrar,
+		"mis ultimos movimientos del mes pasado":            chat.HerramientaRegistrar,
+		"mis ultimos movimientos del mes y gasto 5 mil hoy": chat.HerramientaRegistrar,
+		"y cuanto me queda este mes en alimentacion":        chat.HerramientaRegistrar,
+		// Cambio a propósito de la prueba del #168 (el dueño, 2026-12-22): «Agrega «últimos movimientos» como frase en
+		// preguntas.json, sin una regla general de palabra opcional. Cambia a propósito la prueba del #168, con una nota que cite
+		// esta respuesta, para que «ultimos movimientos del mes» también responda los últimos movimientos.»
+		"ultimos movimientos del mes":                        chat.HerramientaUltimosMovimientos,
 		"en que se me fue la plata este mes en alimentacion": chat.HerramientaRegistrar,
 	}
 	for texto, quiere := range casos {
@@ -53,6 +56,68 @@ func TestElectorPorReglasReconoceLasFrasesDelMesYDeUnaCategoria(t *testing.T) {
 		if err != nil || got.Herramienta != quiere || len(got.Lineas) != 0 {
 			t.Errorf("%q: %+v, %v; se esperaba %s sin líneas", texto, got, err, quiere)
 		}
+	}
+}
+
+// «últimos movimientos» es una frase propia de preguntas.json, con y sin «mis» y con y sin tilde (el dueño, 2026-12-22: «Solo
+// «mis» opcional […] Agrega «últimos movimientos» como frase en preguntas.json, sin una regla general de palabra opcional.»).
+// No es una palabra opcional en general: «cuales son ultimos movimientos» y lo que no es la frase siguen por «registrar», igual
+// que un registro.
+func TestUltimosMovimientosConYSinMisYConYSinTilde(t *testing.T) {
+	e := chat.NuevoElectorPorReglas()
+	casos := map[string]chat.Herramienta{
+		"ultimos movimientos":                     chat.HerramientaUltimosMovimientos,
+		"últimos movimientos":                     chat.HerramientaUltimosMovimientos,
+		"Últimos movimientos":                     chat.HerramientaUltimosMovimientos,
+		"¿Últimos movimientos?":                   chat.HerramientaUltimosMovimientos,
+		"ultimos movimientos del mes":             chat.HerramientaUltimosMovimientos,
+		"últimos movimientos de este mes":         chat.HerramientaUltimosMovimientos,
+		"ultimos movimientos este mes":            chat.HerramientaUltimosMovimientos,
+		"ÚLTIMOS MOVIMIENTOS EN EL MES":           chat.HerramientaUltimosMovimientos,
+		"mis ultimos movimientos":                 chat.HerramientaUltimosMovimientos,
+		"mis últimos movimientos":                 chat.HerramientaUltimosMovimientos,
+		"¿Cuáles son mis últimos movimientos?":    chat.HerramientaUltimosMovimientos,
+		"cuales son mis ultimos movimientos":      chat.HerramientaUltimosMovimientos,
+		"cuales son ultimos movimientos":          chat.HerramientaRegistrar,
+		"¿Cuáles son últimos movimientos?":        chat.HerramientaRegistrar,
+		"ultimos movimientos de ayer":             chat.HerramientaRegistrar,
+		"ultimos movimientos del mes pasado":      chat.HerramientaRegistrar,
+		"ultimos movimientos del":                 chat.HerramientaRegistrar,
+		"ultimos movimientos y gasto 5 mil hoy":   chat.HerramientaRegistrar,
+		"movimientos":                             chat.HerramientaRegistrar,
+		"ultimos":                                 chat.HerramientaRegistrar,
+		"almuerzo 22 mil hoy":                     chat.HerramientaRegistrar,
+		"ultimos movimientos almuerzo 22 mil hoy": chat.HerramientaRegistrar,
+		"cuanto me queda este mes":                chat.HerramientaCuantoQueda,
+		"¿En qué se me fue la plata?":             chat.HerramientaDesglose,
+		"¿Cuánto me queda en alimentación?":       chat.HerramientaPresupuestoCategoria,
+	}
+	for texto, quiere := range casos {
+		got, err := e.Elegir(context.Background(), texto)
+		if err != nil || got.Herramienta != quiere || len(got.Lineas) != 0 {
+			t.Errorf("%q: %+v, %v; se esperaba %s sin líneas", texto, got, err, quiere)
+		}
+	}
+}
+
+// «ultimos movimientos», sin «mis» ni tilde, llega hasta la lista del mes sin pasar por «registrar» (hallazgo de la sesión 8 del
+// celular: antes respondía «No entendimos eso.»).
+func TestUltimosMovimientosSinMisNiTildeSeResponde(t *testing.T) {
+	for _, texto := range []string{"ultimos movimientos", "últimos movimientos del mes"} {
+		b := bancoConMes(true, cat(1, "Alimentación", 12000000, 30000000))
+		b.reg.listado = registro.Listado{Periodo: "2026-11", Movimientos: []registro.Movimiento{mov("1", "gasto", 5, "2026-11-02", 1)}}
+		if r := responder(t, b, texto); !strings.Contains(r, `"tipo":"lista"`) || !strings.Contains(r, `"texto":"Estos son tus últimos movimientos."`) ||
+			b.reg.llamadas != 0 || b.reg.listados != 1 {
+			t.Errorf("%q: interpretación %d veces, listados %d; %s", texto, b.reg.llamadas, b.reg.listados, r)
+		}
+	}
+	// PRESERVE: un registro sigue siendo un borrador de «registrar», como antes.
+	b := nuevoBanco()
+	monto := int64(2200000)
+	b.reg.res = registro.Interpretada{Resultado: registro.ResultadoPropuesta, Propuesta: &registro.Propuesta{Tipo: registro.Gasto,
+		MontoCentavos: &monto, Categoria: &registro.CategoriaPropuesta{ID: 1, Nombre: "Alimentación"}, Fecha: "2026-11-02"}}
+	if r := responder(t, b, "almuerzo 22 mil hoy"); !strings.Contains(r, `"tipo":"confirmacion"`) || b.reg.llamadas != 1 || b.reg.listados != 0 {
+		t.Errorf("registro: interpretación %d veces, listados %d; %s", b.reg.llamadas, b.reg.listados, r)
 	}
 }
 
