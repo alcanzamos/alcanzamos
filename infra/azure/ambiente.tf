@@ -1,12 +1,31 @@
 # Parámetros de cada ambiente (US-79, D-200 (8)): el mismo código sirve a UAT y a producción.
 # Los valores de cada uno están en uat.tfvars.example y produccion.tfvars.example.
 variable "ambiente" {
-  description = "Ambiente que se crea: uat o produccion, los dos en la misma suscripción de pago por uso (D-205 (11)). Forma los nombres y las etiquetas (D-200 (8))."
+  description = "Ambiente que se crea: uat o produccion, cada uno en la suscripción que le toca. Forma los nombres y las etiquetas (D-200 (8))."
   type        = string
 
   validation {
     condition     = contains(["uat", "produccion"], var.ambiente)
     error_message = "El ambiente debe ser «uat» o «produccion»."
+  }
+}
+
+# Producción va en East US 2 (D-208). UAT va en mexicocentral mientras esté en la suscripción del SENA, donde la política de regiones asignada a la suscripción solo
+# permite cinco regiones: es la permitida más cercana (decisión del dueño del 2026-12-22). La región forma el sufijo de los nombres: igual que en el bootstrap.
+variable "ubicacion" {
+  description = "Región del ambiente, la misma del bootstrap: eastus2 (sufijo eus2) o mexicocentral (sufijo mxc). Producción solo eastus2. UAT en la suscripción del SENA, mexicocentral."
+  type        = string
+  default     = "eastus2"
+  nullable    = false
+
+  validation {
+    condition     = contains(["eastus2", "mexicocentral"], var.ubicacion)
+    error_message = "La región es eastus2 o mexicocentral."
+  }
+
+  validation {
+    condition     = var.ambiente != "produccion" || var.ubicacion == "eastus2"
+    error_message = "Producción va en eastus2 (D-208): mexicocentral no tiene respaldo georredundante."
   }
 }
 
