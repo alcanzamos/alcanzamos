@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, Text, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHayHojaVisible } from '../estadoDeHojas';
@@ -23,8 +23,10 @@ import { RegionDeAnuncios } from './RegionDeAnuncios';
 //   `mostrarLoUltimo(vista)` es para lo último que llegó a la conversación, como en la web: baja hasta el final, para que
 //   lo último termine justo encima de lo fijo de abajo, pero sin que el comienzo de `vista` salga por arriba (una
 //   respuesta más alta que lo que se ve muestra su comienzo). Se vuelve a hacer cuando Android termina de medir lo nuevo
-//   (antes, el desplazamiento se cortaba en el alto viejo y de la respuesta solo se veía la primera línea, en la
-//   sesión 8 del celular) y cuando cambia lo que se ve (el teclado), hasta que la persona desplaza con el dedo.
+//   y, otra vez, un poco después: Android puede hacer el desplazamiento antes de darle a la lista su alto nuevo, y lo
+//   corta en el alto viejo (de la respuesta solo se veían una o dos líneas). Los cambios del contenido solo cuentan
+//   mientras lo último se acomoda; después, lo que cambie arriba (el resumen que se recarga) no baja la lista. Cuando
+//   cambia lo que se ve (el teclado), se vuelve a hacer hasta que la persona desplaza con el dedo.
 // Sin `conBarra`, el margen de la barra de estado va fuera de lo que se desplaza, con el fondo de la página: al desplazar,
 // nada pasa por detrás de la hora y los íconos (sesión 8 del celular). En reposo todo queda donde estaba.
 // Mientras hay una hoja inferior en pantalla y TalkBack está encendido, su contenido no es importante para TalkBack (bug
@@ -61,7 +63,17 @@ export function Pantalla({
   // Lo que se ve y todo lo que lleva la lista, como lo informa Android; y lo último que se sigue, si hay.
   const alto = useRef({ visible: 0, contenido: 0 });
   const siguiendo = useRef<HostInstance | null>(null);
-  const seguir = useCallback(() => {
+  const acomodandose = useRef(false);
+  const reintento = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const ventana = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(reintento.current);
+      clearTimeout(ventana.current);
+    },
+    [],
+  );
+  const bajar = useCallback(() => {
     const vista = siguiendo.current;
     const interior = desplazable.current?.getInnerViewRef();
     const { visible, contenido } = alto.current;
@@ -75,11 +87,23 @@ export function Pantalla({
       () => undefined,
     );
   }, []);
+  // Ahora y otra vez un poco después, con el alto que la lista tenga entonces.
+  const seguir = useCallback(() => {
+    if (!siguiendo.current) return;
+    bajar();
+    clearTimeout(reintento.current);
+    reintento.current = setTimeout(bajar, REINTENTO_MS);
+  }, [bajar]);
   useImperativeHandle(
     ref,
     () => ({
       mostrarLoUltimo(vista) {
         siguiendo.current = vista;
+        acomodandose.current = true;
+        clearTimeout(ventana.current);
+        ventana.current = setTimeout(() => {
+          acomodandose.current = false;
+        }, ACOMODO_MS);
         seguir();
       },
       desplazarHasta(vista, alLlegar) {
@@ -112,7 +136,7 @@ export function Pantalla({
         }}
         onContentSizeChange={(_ancho, contenido) => {
           alto.current.contenido = contenido;
-          seguir();
+          if (acomodandose.current) seguir();
         }}
         onScrollBeginDrag={() => {
           siguiendo.current = null;
@@ -137,6 +161,10 @@ export function Pantalla({
     </>
   );
 }
+
+// Cuánto después se repite el desplazamiento y cuánto dura el acomodo de lo último que llegó.
+const REINTENTO_MS = 150;
+const ACOMODO_MS = 1500;
 
 const estilos = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: tokens.color.fondo.pagina },
