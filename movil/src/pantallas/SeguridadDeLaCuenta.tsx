@@ -69,16 +69,23 @@ export function SeguridadDeLaCuenta({ navigation, route }: NativeStackScreenProp
   }
 
   const fecha = estado.fase === 'listo' && estado.ingreso ? fechaEnPalabras(estado.ingreso) : null;
+  // H-14.a (sesión 8 del celular): sin conexión, el aviso de la carga y el de «Cerrar sesión» dicen lo mismo. Se ve uno
+  // solo, el de la acción, que es el más reciente y el que TalkBack anuncia. Uno distinto («No pudimos cargar tu último
+  // ingreso.») sigue, porque explica «Intentar de nuevo». Al intentar de nuevo se quita el de «Cerrar sesión»: lo que
+  // diga la carga nueva es lo más reciente, y se anuncia (como Registrar, que quita su aviso al empezar otra acción).
+  const avisoDeSalir = sinConexion ? avisos.sinConexion : null;
+  const avisoDeCarga = estado.fase === 'error' && !mismoAviso(estado.aviso, avisoDeSalir) ? estado.aviso : null;
 
   return (
     <Pantalla conBarra estado={llegada}>
-      {sinConexion && <Aviso {...avisos.sinConexion} />}
+      {avisoDeSalir && <Aviso {...avisoDeSalir} />}
       {estado.fase === 'error' && (
         <>
-          <Aviso {...estado.aviso} />
+          {avisoDeCarga && <Aviso {...avisoDeCarga} />}
           <Boton
             variante="secundario"
             alTocar={() => {
+              setSinConexion(false);
               setEstado({ fase: 'cargando' });
               setIntento(intento + 1);
             }}
@@ -127,6 +134,9 @@ export function SeguridadDeLaCuenta({ navigation, route }: NativeStackScreenProp
     </Pantalla>
   );
 }
+
+const mismoAviso = (a: DatosDeAviso, b: DatosDeAviso | null) =>
+  b !== null && a.tipo === b.tipo && a.titulo === b.titulo && a.mensaje === b.mensaje;
 
 // Tarjeta de E14-SDD 5.7: blanca sobre la página, borde decorativo de 1, `radio.grande`, relleno de 16, sin sombra.
 const estilos = StyleSheet.create({

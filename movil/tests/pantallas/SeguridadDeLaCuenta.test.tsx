@@ -1,5 +1,6 @@
 import { CommonActions } from '@react-navigation/native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { escribir, reiniciarChat, useChat } from '../../src/chat';
 import { SeguridadDeLaCuenta } from '../../src/pantallas/SeguridadDeLaCuenta';
 import type { DatosDeAviso } from '../../src/textos';
 import { anunciados, esperarAnuncio } from '../ayudas/anuncios';
@@ -191,6 +192,68 @@ describe('PN-71 · Seguridad de la cuenta (E14-PCP 4.14)', () => {
       ).toBeOnTheScreen();
       expect(navegacion.dispatch).not.toHaveBeenCalled();
       expect(almacen.guardado.get('sesion')).toBe('tk-activa');
+    });
+
+    // H-14.a (sesión 8 del celular): sin conexión, el aviso de la carga y el de «Cerrar sesión» decían lo mismo, uno
+    // encima del otro. Queda uno solo, el de la acción, que es el más reciente.
+    describe('sin conexión también al cargar (H-14.a)', () => {
+      const SIN_CONEXION = 'Sin conexión. Intenta de nuevo cuando vuelvas a tener internet.';
+      const sinRed = () => new TypeError('Network request failed');
+
+      beforeEach(() => reiniciarChat());
+
+      it('muestra un solo aviso «Sin conexión…», se queda con la sesión y la conversación y sigue «Intentar de nuevo»', async () => {
+        instalarFetchFalso(sinRed(), sinRed());
+        escribir('sin enviar');
+        const navegacion = await mostrar();
+        expect(await screen.findByText(SIN_CONEXION)).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'Cerrar sesión' }).props.accessibilityState).toEqual({ disabled: false }),
+        );
+        expect(screen.getAllByText(SIN_CONEXION)).toHaveLength(1);
+        expect(screen.getAllByRole('alert')).toHaveLength(1);
+        expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+        expect(navegacion.dispatch).not.toHaveBeenCalled();
+        expect(almacen.guardado.get('sesion')).toBe('tk-activa');
+        const { result } = await renderHook(() => useChat());
+        expect(result.current.escrito).toBe('sin enviar');
+      });
+
+      it('«Intentar de nuevo» sin conexión deja un solo aviso, el de la carga nueva', async () => {
+        const { fetchFalso } = instalarFetchFalso(sinRed(), sinRed(), sinRed());
+        await mostrar();
+        await screen.findByText(SIN_CONEXION);
+        await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
+        await waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(2));
+        await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+        await waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(3));
+        expect(await screen.findByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+        expect(screen.getAllByText(SIN_CONEXION)).toHaveLength(1);
+      });
+
+      it('si la carga vuelve, no queda el aviso viejo de «Cerrar sesión»', async () => {
+        instalarFetchFalso(sinRed(), sinRed(), respuestaJson(200, { ingreso_anterior: null }));
+        await mostrar();
+        await screen.findByText(SIN_CONEXION);
+        await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'Cerrar sesión' }).props.accessibilityState).toEqual({ disabled: false }),
+        );
+        await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+        expect(await screen.findByText('Este es tu primer ingreso.')).toBeOnTheScreen();
+        expect(screen.queryByText(SIN_CONEXION)).not.toBeOnTheScreen();
+      });
+
+      it('un error de carga distinto se sigue viendo junto al aviso de «Cerrar sesión»', async () => {
+        instalarFetchFalso(respuestaJson(500), sinRed());
+        await mostrar();
+        await screen.findByText('No pudimos cargar tu último ingreso.');
+        await fireEvent.press(screen.getByRole('button', { name: 'Cerrar sesión' }));
+        expect(await screen.findByText(SIN_CONEXION)).toBeOnTheScreen();
+        expect(screen.getByText('No pudimos cargar tu último ingreso.')).toBeOnTheScreen();
+        expect(screen.getAllByRole('alert')).toHaveLength(2);
+      });
     });
   });
 
