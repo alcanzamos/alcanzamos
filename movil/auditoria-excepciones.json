@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "ghsa": "GHSA-42h4-gpjh-8xhf",
+    "paquete": "domutils",
+    "rutas": ["react-native-svg > css-select > domutils"],
+    "motivo": "GHSA-42h4-gpjh-8xhf (alto, publicado el 2026-12-22): removeSubsets() de domutils gasta CPU en proporción al cuadrado de los nodos con documentos HTML o XML muy anidados o anchos; afectadas >= 1.3.0, <= 4.0.2, corregida en 4.1.0 y sin corrección para domutils 3. Llega por la cadena react-native-svg 15.16.0 > css-select 5.2.2 > domutils 3.2.2: css-select 5 pide domutils ^3.0.1 y ninguna versión de react-native-svg (la última es la 15.16.2) usa css-select 7, la primera que pide domutils 4; forzar domutils 4.1.0 sería un salto mayor fuera de ese rango (otro domhandler y solo ESM). css-select solo lo carga el subpaquete react-native-svg/css (SvgCss), que la app no importa: la app usa Svg, Circle, Path, Rect y SvgXml, y además react-native-svg/css le pasa a css-select su propio removeSubsets. npm run comprobar-bundle falla si css-select o domutils entran en el paquete de la app. Vence antes de la salida a producción del 2027-01-18: hasta entonces se quita si react-native-svg publica una versión con css-select 7 (y domutils 4.1.0 o posterior) que cumpla 7 días.",
+    "revisado": "2026-12-22",
+    "revisar_antes_de": "2027-01-15"
+  },
+  {
+    "ghsa": "GHSA-67qx-9g9r-35qr",
+    "paquete": "domutils",
+    "rutas": ["react-native-svg > css-select > domutils"],
+    "motivo": "GHSA-67qx-9g9r-35qr (alto, publicado el 2026-12-22): getFeed() de domutils (el código de feeds RSS y Atom de feeds.js) toma como ítems propios los item o entry anidados dentro de otro y vuelve a juntar sus elementos media por cada ítem que los rodea, así que un feed pequeño y malicioso produce millones de objetos y agota la memoria; afectadas >= 2.8.0, <= 4.0.2, corregida en 4.1.0 y sin corrección para domutils 3. Es la misma cadena y la misma corrección inalcanzable que GHSA-42h4-gpjh-8xhf: react-native-svg 15.16.0 > css-select 5.2.2 > domutils 3.2.2; css-select 5 pide domutils ^3.0.1 y ninguna versión de react-native-svg (la última es la 15.16.2) usa css-select 7, la primera que pide domutils 4. css-select no llama a getFeed() y solo lo carga el subpaquete react-native-svg/css (SvgCss), que la app no importa. npm run comprobar-bundle falla si domutils entra en el paquete de la app, y sus marcas son justamente nombres de campos de feeds.js (managingEditor, lastBuildDate y samplingrate). Misma decisión y misma fecha que la otra excepción de domutils: vence antes de la salida a producción del 2027-01-18 y se quita junto con ella cuando react-native-svg publique una versión con css-select 7 (y domutils 4.1.0 o posterior) que cumpla 7 días.",
+    "revisado": "2026-12-22",
+    "revisar_antes_de": "2027-01-15"
+  }
+]
