@@ -57,18 +57,19 @@ function HojaDelChat({ navegacion }: { navegacion: Navegacion }) {
   useEffect(() => hojaVisible(), []);
   return (
     <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={minimizar}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={[estilos.hoja, { paddingTop: margenes.top, paddingBottom: margenes.bottom }]}
-      >
-        <View style={estilos.encabezado}>
-          <BotonDeTexto alTocar={minimizar}>{c.panel.minimizar}</BotonDeTexto>
-        </View>
-        <Pantalla conBarra enHoja ref={pantalla}>
-          <Conversacion navegacion={navegacion} pantalla={pantalla} nombre={null} cuadro={cuadro} />
-        </Pantalla>
-        <CuadroDelChat navegacion={navegacion} cuadro={cuadro} />
-      </KeyboardAvoidingView>
+      {/* Los márgenes van en una caja de afuera: `KeyboardAvoidingView` pisa su propio `paddingBottom` con el alto del
+          teclado (0 si está cerrado). Así, sin teclado el pie queda sobre la barra de Android y, con él, justo encima. */}
+      <View style={[estilos.hoja, { paddingTop: margenes.top, paddingBottom: margenes.bottom }]}>
+        <KeyboardAvoidingView behavior="padding" style={estilos.contenido}>
+          <View style={estilos.encabezado}>
+            <BotonDeTexto alTocar={minimizar}>{c.panel.minimizar}</BotonDeTexto>
+          </View>
+          <Pantalla conBarra enHoja ref={pantalla}>
+            <Conversacion navegacion={navegacion} pantalla={pantalla} nombre={null} cuadro={cuadro} />
+          </Pantalla>
+          <CuadroDelChat navegacion={navegacion} cuadro={cuadro} />
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
