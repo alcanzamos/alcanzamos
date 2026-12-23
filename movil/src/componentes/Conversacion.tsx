@@ -26,7 +26,9 @@ export const mandarAlChat = (navegacion: Navegacion, texto: string, fallido?: nu
 // siguiente y, con la conversación vacía, el saludo con el primer nombre (sin nombre, no hay saludo) y las sugerencias:
 // las dos preguntas que sí responde el chat y el ejemplo, que solo llena el cuadro y le deja el foco (E14-PPN 4.1.2.10).
 // Lo que dice «Alcanzamos» (el saludo, los tres puntos y cada respuesta) lleva su avatar (4.1.2.3). Se desplaza con el
-// resumen en Inicio y sola en la hoja de la burbuja; lo último que llega queda a la vista.
+// resumen en Inicio y sola en la hoja de la burbuja; lo último que llega queda a la vista, como en la web: termina justo
+// encima del cuadro, con su comienzo a la vista, también el error con «Intentar de nuevo» (sesión 8 del celular; dueño,
+// 2026-12-22: «igual que en la web, sobre el cuadro se ve el comienzo de la respuesta, también «Intentar de nuevo»»).
 export function Conversacion({
   navegacion,
   pantalla,
@@ -42,7 +44,7 @@ export function Conversacion({
   const ultimo = useRef<HostInstance>(null);
   const cuantos = chat.mensajes.length;
   useEffect(() => {
-    if (cuantos > 0 && ultimo.current) pantalla.current?.desplazarHasta(ultimo.current, () => undefined);
+    if (cuantos > 0 && ultimo.current) pantalla.current?.mostrarLoUltimo(ultimo.current);
   }, [cuantos, chat.pendiente, pantalla]);
 
   const mandar = (texto: string, fallido?: number) => mandarAlChat(navegacion, texto, fallido);

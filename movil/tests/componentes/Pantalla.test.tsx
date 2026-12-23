@@ -1,8 +1,9 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pantalla } from '../../src/componentes/Pantalla';
 import { avisos } from '../../src/textos';
+import { tokens } from '../../src/tokens/tokens.generated';
 
 describe('Pantalla', () => {
   beforeEach(() => {
@@ -39,13 +40,16 @@ describe('Pantalla', () => {
     expect(screen.queryByRole('header')).not.toBeOnTheScreen();
   });
 
-  it('deja los márgenes de la barra de estado arriba, salvo con la barra nativa', async () => {
+  // Sesión 8 del celular: el margen de la barra de estado va fuera de la lista, no dentro de lo que se desplaza; así, al
+  // desplazar, el contenido no pasa por detrás de la hora y los íconos. En reposo, todo queda donde estaba (24 + 24).
+  it('deja la barra de estado fuera de la lista, con el fondo de la página, salvo con la barra nativa', async () => {
     await render(<Pantalla titulo="Sin barra" />);
-    const sinBarra = JSON.stringify(screen.toJSON());
+    let lista = screen.getByTestId('desplazable');
+    expect(StyleSheet.flatten(lista.props.style)).toMatchObject({ marginTop: 24, backgroundColor: tokens.color.fondo.pagina });
+    expect(StyleSheet.flatten(lista.props.contentContainerStyle)).toMatchObject({ paddingTop: 24, paddingBottom: 40 });
     await screen.rerender(<Pantalla conBarra titulo="Con barra" />);
-    const conBarra = JSON.stringify(screen.toJSON());
-    expect(sinBarra).toContain('"paddingTop":48');
-    expect(conBarra).toContain('"paddingTop":16');
-    expect(conBarra).toContain('"paddingBottom":40');
+    lista = screen.getByTestId('desplazable');
+    expect(StyleSheet.flatten(lista.props.style).marginTop).toBeUndefined();
+    expect(StyleSheet.flatten(lista.props.contentContainerStyle)).toMatchObject({ paddingTop: 16, paddingBottom: 40 });
   });
 });
