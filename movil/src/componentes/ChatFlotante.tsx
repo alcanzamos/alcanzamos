@@ -1,7 +1,13 @@
 import { useFocusEffect, useIsFocused, type NavigationProp } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+  type EdgeInsets,
+} from 'react-native-safe-area-context';
 import { abrirConversacion, minimizar, useChat } from '../chat';
 import { hojaVisible } from '../estadoDeHojas';
 import type { Rutas } from '../navegacion/rutas';
@@ -50,13 +56,26 @@ export function ChatFlotante({ navegacion, children }: { navegacion: Navegacion;
 }
 
 // La hoja es otra ventana: mientras está, la pantalla de atrás no es importante para TalkBack (`estadoDeHojas.ts`).
+// Se dibuja bajo la barra de navegación, así que sus márgenes los mide un `SafeAreaProvider` propio, dentro de ella: el
+// de la ventana principal da 0 abajo. La conversación sigue con los de la ventana principal: el pie ya deja la barra.
 function HojaDelChat({ navegacion }: { navegacion: Navegacion }) {
-  const margenes = useSafeAreaInsets();
-  const pantalla = useRef<ControlDePantalla>(null);
-  const cuadro = useRef<TextInputInstance>(null);
+  const exterior = useSafeAreaInsets();
   useEffect(() => hojaVisible(), []);
   return (
     <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={minimizar}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <ContenidoDeLaHoja navegacion={navegacion} exterior={exterior} />
+      </SafeAreaProvider>
+    </Modal>
+  );
+}
+
+function ContenidoDeLaHoja({ navegacion, exterior }: { navegacion: Navegacion; exterior: EdgeInsets }) {
+  const margenes = useSafeAreaInsets();
+  const pantalla = useRef<ControlDePantalla>(null);
+  const cuadro = useRef<TextInputInstance>(null);
+  return (
+    <>
       {/* Los márgenes van en una caja de afuera: `KeyboardAvoidingView` pisa su propio `paddingBottom` con el alto del
           teclado (0 si está cerrado). Así, sin teclado el pie queda sobre la barra de Android y, con él, justo encima. */}
       <View style={[estilos.hoja, { paddingTop: margenes.top, paddingBottom: margenes.bottom }]}>
@@ -64,13 +83,15 @@ function HojaDelChat({ navegacion }: { navegacion: Navegacion }) {
           <View style={estilos.encabezado}>
             <BotonDeTexto alTocar={minimizar}>{c.panel.minimizar}</BotonDeTexto>
           </View>
-          <Pantalla conBarra enHoja ref={pantalla}>
-            <Conversacion navegacion={navegacion} pantalla={pantalla} nombre={null} cuadro={cuadro} />
-          </Pantalla>
+          <SafeAreaInsetsContext.Provider value={exterior}>
+            <Pantalla conBarra enHoja ref={pantalla}>
+              <Conversacion navegacion={navegacion} pantalla={pantalla} nombre={null} cuadro={cuadro} />
+            </Pantalla>
+          </SafeAreaInsetsContext.Provider>
           <CuadroDelChat navegacion={navegacion} cuadro={cuadro} />
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </>
   );
 }
 
