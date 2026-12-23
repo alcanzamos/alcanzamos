@@ -464,9 +464,33 @@ def informe_de_govulncheck(orden, antes):
     return orden[-1] if len(orden) > len(resto) and not orden[-1].startswith(("-", ">", "|", "&")) else None
 
 
+def errexit_y_pipefail(ordenes):
+    """(-e, pipefail) que dejan las órdenes `set` de `ordenes` (cada una, palabras unidas por espacios), en orden: `-e`/`+e`
+    (también dentro de `-eu`, `+eu`, `-euo pipefail`) y `-o`/`+o` con `errexit` o `pipefail`. Las dos empiezan apagadas."""
+    estado = {"errexit": False, "pipefail": False}
+    for orden in ordenes:
+        palabras = orden.split(" ")
+        if palabras[0] != "set":
+            continue
+        n = 1
+        while n < len(palabras):
+            bandera, n = palabras[n], n + 1
+            if len(bandera) < 2 or bandera[0] not in "-+":
+                continue
+            for letra in bandera[1:]:
+                if letra == "e":
+                    estado["errexit"] = bandera[0] == "-"
+                elif letra == "o" and n < len(palabras):
+                    if palabras[n] in estado:
+                        estado[palabras[n]] = bandera[0] == "-"
+                    n += 1
+    return estado["errexit"], estado["pipefail"]
+
+
 def revisa_el_informe(informe):
     """Predicado para `ejecuta`: el paso corre `vulnerabilidades.py revisar <informe>` como última orden, o con
-    `| tee <archivo>` (la forma de la revisión diaria) después de un `set` con -e y `-o pipefail`, que conserva su código."""
+    `| tee <archivo>` (la forma de la revisión diaria) con -e y pipefail encendidos justo antes (`errexit_y_pipefail`): un
+    `set +e`, `set +eu` o `set +o pipefail` posterior los apaga y pipefail es lo que conserva el código de la revisión."""
     orden_sola = REVISAR_INFORME + [informe]
 
     def es_la_orden(orden, antes):
@@ -475,17 +499,55 @@ def revisa_el_informe(informe):
         for n, linea in enumerate(antes):
             palabras = linea.split(" ")
             if palabras[:-3] == orden_sola and palabras[-3:-1] == ["|", "tee"]:
-                return any(re.fullmatch(r"set -[a-z]*e[a-z]* -o pipefail", a) for a in antes[:n])
+                return errexit_y_pipefail(antes[:n]) == (True, True)
         return False
     return es_la_orden
 
 
-def revisar_vulnerabilidades_go(texto, modulos, nombre):
+# Claves de un trabajo que pueden apagar todos sus pasos, con el valor que los deja correr (`condition`: CONDICIONES_QUE_CORREN).
+CLAVES_DEL_TRABAJO = {"condition": None, "enabled": "true", "continueOnError": "false"}
+
+
+def trabajos_apagados(texto):
+    """{nombre del trabajo: ["clave: valor", ...]} de cada `- job:` con un `condition` que no está en CONDICIONES_QUE_CORREN,
+    `enabled` distinto de true o `continueOnError` distinto de false, leídos antes de su `steps:`, y la lista de líneas del
+    texto sin esos trabajos."""
+    lineas, apagados, fuera = texto.splitlines(), {}, set()
+    for i, linea in enumerate(lineas):
+        inicio = re.match(r"( *)- job: *(\S+)", linea)
+        if not inicio:
+            continue
+        sangria = len(inicio.group(1))
+        fin = next((j for j in range(i + 1, len(lineas)) if lineas[j].strip() and not lineas[j].lstrip().startswith("#")
+                    and len(lineas[j]) - len(lineas[j].lstrip()) <= sangria), len(lineas))
+        for linea_del_trabajo in lineas[i + 1:fin]:
+            if len(linea_del_trabajo) - len(linea_del_trabajo.lstrip()) != sangria + 2 or linea_del_trabajo.lstrip().startswith("#"):
+                continue
+            nombre, _, valor = linea_del_trabajo.strip().partition(":")
+            if nombre == "steps":
+                break
+            corre = CONDICIONES_QUE_CORREN if nombre == "condition" else (CLAVES_DEL_TRABAJO.get(nombre),)
+            if nombre in CLAVES_DEL_TRABAJO and limpiar(valor) not in corre:
+                apagados.setdefault(inicio.group(2), []).append(f"{nombre}: {limpiar(valor)}")
+        if inicio.group(2) in apagados:
+            fuera.update(range(i, fin))
+    return apagados, [l for n, l in enumerate(lineas) if n not in fuera]
+
+
+def revisar_vulnerabilidades_go(texto, modulos, nombre, trabajos=True):
     """Cada módulo de `modulos` corre govulncheck en su carpeta hacia un informe propio (`informe_de_govulncheck`) y un paso
     posterior lo revisa con `vulnerabilidades.py revisar` (`revisa_el_informe`). `texto` va con sus plantillas de pasos
     incluidas (`con_pasos_incluidos`). Si no, una vulnerabilidad que el código de ese módulo alcanza no frenaría nada: la
-    imagen de ca-web lleva el binario de web/servidor. Devuelve la lista de fallas."""
-    fallas, pasos, informes = [], pasos_de(texto), {}
+    imagen de ca-web lleva el binario de web/servidor. Con `trabajos`, los pasos de un trabajo apagado (`trabajos_apagados`)
+    no cuentan y cada uno es una falla; `revisar_modulos_go` lo pasa en False porque revisa el trabajo por su cuenta.
+    Devuelve la lista de fallas."""
+    fallas = []
+    if trabajos:
+        apagados, lineas = trabajos_apagados(texto)
+        fallas += [f"{nombre}: el trabajo {trabajo} tiene {', '.join(claves)} y puede apagar todos sus pasos"
+                   for trabajo, claves in apagados.items()]
+        texto = "\n".join(lineas) + "\n"
+    pasos, informes = pasos_de(texto), {}
     for i, paso in enumerate(pasos):
         ordenes = ordenes_de(paso)
         if ordenes and ejecuta(paso, lambda o, antes: informe_de_govulncheck(o, antes) is not None):
@@ -558,6 +620,17 @@ def leer_pasos(nombre):
     return (CARPETA / "plantillas" / "pasos" / nombre).read_text(encoding="utf-8")
 
 
+def con_pasos_de(ruta):
+    """(texto, fallas): .azure-pipelines/<ruta> con sus plantillas de pasos incluidas (`con_pasos_incluidos`). Una plantilla
+    de pasos nombrada que no existe es una falla que la nombra, no una excepción: queda sin pasos y las demás revisiones
+    siguen."""
+    texto = (CARPETA / ruta).read_text(encoding="utf-8")
+    faltan = sorted({uso.group(2) for uso in map(USO_DE_PASOS.match, texto.splitlines())
+                     if uso and not (CARPETA / "plantillas" / "pasos" / uso.group(2)).is_file()})
+    incluido = con_pasos_incluidos(texto, lambda nombre: "" if nombre in faltan else leer_pasos(nombre))
+    return incluido, [f"{ruta}: falta la plantilla de pasos plantillas/pasos/{nombre}" for nombre in faltan]
+
+
 def modulos_go():
     """Carpetas (relativas a la raíz del repositorio, con «/») que tienen un go.mod."""
     modulos = []
@@ -591,7 +664,7 @@ def revisar_modulos_go(plantilla, modulos, filtros_api):
             if not any(ejecuta(p, es_la_orden) for p in propios):
                 fallas.append(f"{carpeta}: plantillas/api.yml no ejecuta {nombre} con workingDirectory: {carpeta} "
                               "(como última orden del script, sin condition, enabled: false ni continueOnError que lo apaguen)")
-    fallas += revisar_vulnerabilidades_go(plantilla, [c for c in modulos if c and c != "api"], "plantillas/api.yml")
+    fallas += revisar_vulnerabilidades_go(plantilla, [c for c in modulos if c and c != "api"], "plantillas/api.yml", trabajos=False)
     return fallas
 
 
@@ -1842,12 +1915,13 @@ def main():
         print(f"FALLA {falla}")
     print(f"{'ok' if not plantillas else 'FALLA':5} cada pipeline corre su plantilla y las plantillas existen")
     fallas += plantillas
-    plantilla_api = con_pasos_incluidos((CARPETA / "plantillas" / "api.yml").read_text(encoding="utf-8"), leer_pasos)
-    modulos = revisar_modulos_go(plantilla_api, modulos_go(), por_carpeta["api"] or [])
+    plantilla_api, modulos = con_pasos_de("plantillas/api.yml")
+    diaria, faltan = con_pasos_de("revision-diaria.yml")
+    modulos += faltan
+    modulos += revisar_modulos_go(plantilla_api, modulos_go(), por_carpeta["api"] or [])
     modulos += revisar_mutaciones_modulos_go(plantilla_api, modulos_go(), por_carpeta["api"] or [])
     modulos += revisar_vulnerabilidades_go(plantilla_api, ["api"], "plantillas/api.yml")
-    modulos += revisar_vulnerabilidades_go(con_pasos_incluidos((CARPETA / "revision-diaria.yml").read_text(encoding="utf-8"), leer_pasos),
-                                           [m for m in modulos_go() if m], "revision-diaria.yml")
+    modulos += revisar_vulnerabilidades_go(diaria, [m for m in modulos_go() if m], "revision-diaria.yml")
     for falla in modulos:
         print(f"FALLA {falla}")
     print(f"{'ok' if not modulos else 'FALLA':5} cada módulo de Go aparte (web/servidor) corre sus pruebas en plantillas/api.yml; "
