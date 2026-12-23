@@ -115,6 +115,19 @@ describe('La burbuja del chat (E14-PPN 4.1.2.7)', () => {
     expect(screen.queryByRole('button', { name: 'Registrar' })).not.toBeOnTheScreen();
   });
 
+  it('«Usar el formulario» desde la hoja deja el chat en la burbuja: el Atrás del formulario vuelve a Movimientos sin la hoja', async () => {
+    await abrir();
+    await irAMovimientosDesdeElChat();
+    await fireEvent.press(screen.getByRole('button', { name: ABRIR }));
+    const formulario = screen.getAllByRole('button', { name: 'Usar el formulario' });
+    await fireEvent.press(formulario.at(-1)!);
+    await buscarCampo('Monto en pesos');
+    expect(await atras()).toBe(true);
+    expect(await screen.findByRole('button', { name: ABRIR })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Minimizar' })).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeOnTheScreen();
+  });
+
   it('lo que se dice en la hoja sigue en Inicio: es una sola conversación', async () => {
     await abrir();
     await irAMovimientosDesdeElChat();

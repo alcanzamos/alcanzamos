@@ -1,5 +1,5 @@
-import { useIsFocused, type NavigationProp } from '@react-navigation/native';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useFocusEffect, useIsFocused, type NavigationProp } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { abrirConversacion, minimizar, useChat } from '../chat';
@@ -20,11 +20,14 @@ const c = textos.inicio.chat;
 // que va fijo abajo: 64 de lado, en el color del botón primario y con el símbolo; su nombre es «Abrir la conversación» y,
 // si llegó una respuesta con el chat minimizado, lleva un punto y lo dice. Tocarla abre la misma conversación en una hoja
 // a pantalla completa (el teléfono está bajo el corte de 600 de E14-GDA 12), en el último mensaje y con el cuadro de
-// texto abajo. «Minimizar» y el Atrás de Android la cierran y se queda en la pantalla de la burbuja. Solo la pantalla que
-// está a la vista la dibuja: otra de la pila no abre una segunda hoja.
+// texto abajo. «Minimizar» y el Atrás de Android la cierran y se queda en la pantalla de la burbuja. Ir a otra pantalla
+// desde la hoja («Usar el formulario», como seguir la acción de una respuesta) deja el chat minimizado en la burbuja: al
+// volver, la hoja no tapa la pantalla ni su aviso («Listo, registramos tu gasto…»). Solo la pantalla que está a la vista
+// la dibuja: otra de la pila no abre una segunda hoja.
 export function ChatFlotante({ navegacion, children }: { navegacion: Navegacion; children: ReactNode }) {
   const chat = useChat();
   const aLaVista = useIsFocused();
+  useFocusEffect(useCallback(() => minimizar, []));
   const conBurbuja = chat.burbuja && aLaVista;
   return (
     <View style={estilos.contenido}>
