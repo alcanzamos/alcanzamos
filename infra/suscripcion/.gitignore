@@ -3,4 +3,8 @@
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+*.tfvars.json
+# Planes guardados (tofu plan -out): llevan valores de las variables y del estado.
+*.tfplan
+plan*.out
 crash.log

@@ -5,17 +5,29 @@ import { alCambiarLaSesion } from './sesion/token';
 import { textos } from './textos/es.generated';
 
 // La conversación de Inicio (E14-PPN 4.1.2.7). Vive fuera de la pantalla para seguir igual al ir a otra pantalla y
-// volver. Es de la sesión: se borra al entrar, al salir, con un 401 y al borrar la cuenta (`alCambiarLaSesion`).
+// volver, y para reabrirla desde la burbuja. Es de la sesión: se borra, con la burbuja, al entrar, al salir, con un 401 y
+// al borrar la cuenta (`alCambiarLaSesion`).
 export type Mensaje =
   | { id: number; de: 'persona'; texto: string }
   /** `reintento` es lo que se envió si la respuesta fue un error: «Intentar de nuevo» lo manda otra vez. */
   | { id: number; de: 'alcanzamos'; respuesta: RespuestaDelChat; reintento: string | null };
 
-type Estado = { mensajes: Mensaje[]; /** Lo que hay en el cuadro. */ escrito: string; pendiente: boolean };
+type Estado = {
+  mensajes: Mensaje[];
+  /** Lo que hay en el cuadro. */
+  escrito: string;
+  pendiente: boolean;
+  /** El chat quedó minimizado en la burbuja: se siguió la acción de una respuesta. */
+  burbuja: boolean;
+  /** La conversación reabierta en la hoja, sobre la pantalla de la burbuja. */
+  abierto: boolean;
+  /** Llegó una respuesta con el chat minimizado. */
+  nueva: boolean;
+};
 
 export type Fallo = Extract<Respuesta<unknown>, { ok: false }>;
 
-const inicial: Estado = { mensajes: [], escrito: '', pendiente: false };
+const inicial: Estado = { mensajes: [], escrito: '', pendiente: false, burbuja: false, abierto: false, nueva: false };
 let estado = inicial;
 // Cambia con la sesión: una respuesta que llega después ya no es de esta conversación.
 let epoca = 0;
@@ -41,6 +53,12 @@ export function reiniciarChat() {
 alCambiarLaSesion(reiniciarChat);
 
 export const escribir = (escrito: string) => poner({ escrito });
+export const abrirConversacion = () => poner({ abierto: true, nueva: false });
+export const minimizar = () => poner({ abierto: false });
+/** La acción de una respuesta lleva a otra pantalla: el chat pasa a la burbuja. */
+export const llevarALaBurbuja = () => poner({ burbuja: true, abierto: false });
+/** En Inicio la conversación está en la pantalla: no hay burbuja ni hoja. */
+export const volverAInicio = () => poner({ burbuja: false, abierto: false, nueva: false });
 
 /** Quita un turno que falló: la respuesta de error y lo que dijo la persona justo antes. */
 function sinElTurno(mensajes: Mensaje[], id: number): Mensaje[] {
@@ -86,6 +104,7 @@ export async function enviar(texto: string, alNegar: (fallo: Fallo) => boolean, 
     pendiente: false,
     // Lo escrito vuelve al cuadro si falló (E14-PPN 4.1.2.7, «Error»), salvo que la persona ya haya escrito otra cosa.
     escrito: fallo && estado.escrito === '' ? dicho : estado.escrito,
+    nueva: estado.burbuja && !estado.abierto,
     mensajes: [...estado.mensajes, { id: ++ultimoId, de: 'alcanzamos', respuesta: cuerpo, reintento: fallo ? dicho : null }],
   });
 }

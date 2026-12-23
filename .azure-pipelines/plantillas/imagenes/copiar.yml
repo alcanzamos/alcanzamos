@@ -1,0 +1,157 @@
+# Paso que copia a ghcr.io la imagen oficial de PostgreSQL 18 que usa `caj-psql`, el acceso de emergencia a la base (E11-INF 2.3 bis;
+# D-207, nota del 2026-11-20: el paquete privado `alcanzamos-psql`, para no depender de Docker Hub en un incidente), y anota su digest
+# en imagen_psql. No construye nada: copia de registro a registro, por digest y tal cual, el manifiesto linux/amd64 de la imagen
+# fijada (`docker buildx imagetools create`, el buildx con que el pipeline ya construye). No baja la imagen al demonio del agente, así
+# que no deja nada que quitar. Por eso volver a correr la misma etiqueta da siempre el mismo digest.
+# - Origen: ORIGEN es la misma imagen que POSTGRES_IMAGEN de plantillas/api.yml, con la que la barrera de cobertura prueba el API
+#   (postgres:18.6-alpine, la etiqueta de infra/local/compose.yaml; pruebas/imagenes.py exige que sean iguales). Ese digest es el del
+#   índice multiarquitectura; DIGEST_AMD64 es el de su manifiesto linux/amd64, resuelto el 2026-12-22 con
+#   `docker buildx imagetools inspect --raw` sobre el índice fijado. Cambiar POSTGRES_IMAGEN obliga a cambiar ORIGEN y DIGEST_AMD64.
+# - Regla de los 7 días (D-201, E17-ECO 12): como las bases de los Dockerfile, la imagen se fija a mano por etiqueta y digest, con la
+#   fecha en que se resolvió, y entra por un PR revisado. Además, este paso lee la anotación org.opencontainers.image.created del
+#   manifiesto (del 2026-10-21 en esta imagen) y falla si no la tiene o si tiene menos de 7 días. Esa fecha es la de construcción y
+#   la de publicación es igual o posterior: la comprobación no reemplaza la de quien fija la imagen.
+# - Falla cerrado ante cualquier diferencia de digest, sin anotar imagen_psql. Antes de entrar a ghcr.io: (1) los bytes del índice
+#   que da Docker Hub tienen el digest de ORIGEN, y el índice tiene una sola imagen linux/amd64, la de DIGEST_AMD64; (2) los bytes del
+#   manifiesto tienen DIGEST_AMD64 y es el manifiesto de una imagen, no un índice; (3) la copia en seco (`--dry-run`) imprime los
+#   bytes que subiría más un salto de línea: sin ese último salto, tienen DIGEST_AMD64 (se comparan los bytes, no el JSON leído:
+#   el mismo JSON escrito de otra forma daría otro digest). Sin `--prefer-index=false`, buildx lo envolvería en un índice nuevo, con
+#   otro digest. Después de copiar: (4) los bytes que da ghcr.io por la etiqueta de la versión tienen DIGEST_AMD64.
+# - Credencial: la misma de subir.yml, con el mismo manejo. GHCR_TOKEN_ESCRITURA (solo `write:packages`) entra solo por `env`, pasa
+#   a una variable de la shell que no se exporta y llega a `docker login --password-stdin` por la entrada estándar. La sesión va a
+#   DOCKER_CONFIG, la carpeta de $(Agent.TempDirectory) que también cierra la limpieza de publicar.yml, y se cierra al salir (trap).
+# - La copia no puede llevar la etiqueta OCI `source`, porque cambiaría el digest. El dueño vincula el paquete a
+#   alcanzamos/alcanzamos y comprueba que siga privado después de la primera corrida.
+# El script lee todo de `env` (nada de macros de Azure adentro): pruebas/imagenes.py lo corre con un docker falso, con índices y
+# manifiestos de ejemplo.
+steps:
+  - script: |
+      set -euo pipefail
+      fallo() {
+        echo "##vso[task.logissue type=error]copiar: $1"
+        exit 1
+      }
+      # Comprueba los bytes de un índice o un manifiesto contra su digest (falla con «copiar: …»).
+      verificar() {
+        python3 -I -B - "$@" <<'PYTHON'
+      import datetime, hashlib, json, sys
+
+      MANIFIESTO = {"application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"}
+      INDICE = {"application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"}
+
+
+      def falla(mensaje):
+          print(f"##vso[task.logissue type=error]copiar: {mensaje}")
+          sys.exit(1)
+
+
+      def leer(ruta, digest):
+          """El JSON de `ruta`, solo si sus bytes tienen `digest`."""
+          with open(ruta, "rb") as archivo:
+              datos = archivo.read()
+          real = "sha256:" + hashlib.sha256(datos).hexdigest()
+          if real != digest:
+              falla(f"{ruta} tiene el digest {real}, no {digest}")
+          try:
+              return json.loads(datos)
+          except ValueError:
+              falla(f"{ruta} no es JSON")
+
+
+      modo, *argumentos = sys.argv[1:]
+      if modo == "origen":
+          ruta_indice, digest_indice, ruta_amd64, digest_amd64 = argumentos
+          indice = leer(ruta_indice, digest_indice)
+          if indice.get("mediaType") not in INDICE:
+              falla(f"ORIGEN ({digest_indice}) no es un índice multiarquitectura: {indice.get('mediaType')}")
+          amd64 = []
+          for m in indice.get("manifests") or []:
+              plataforma = m.get("platform") or {}
+              if plataforma.get("os") == "linux" and plataforma.get("architecture") == "amd64":
+                  amd64.append(m)
+          if [m.get("digest") for m in amd64] != [digest_amd64] or amd64[0].get("mediaType") not in MANIFIESTO:
+              falla(f"el índice {digest_indice} debe tener una sola imagen linux/amd64, el manifiesto {digest_amd64} (DIGEST_AMD64); "
+                    f"tiene {[(m.get('digest'), m.get('mediaType')) for m in amd64]}")
+          manifiesto = leer(ruta_amd64, digest_amd64)
+          if manifiesto.get("mediaType") not in MANIFIESTO:
+              falla(f"{digest_amd64} no es el manifiesto de una imagen: {manifiesto.get('mediaType')}")
+          creado = (manifiesto.get("annotations") or {}).get("org.opencontainers.image.created", "")
+          try:
+              fecha = datetime.datetime.fromisoformat(creado.replace("Z", "+00:00"))
+          except ValueError:
+              falla(f"la imagen {digest_amd64} no dice su fecha (org.opencontainers.image.created: {creado!r}): no se sabe si tiene 7 días")
+          if fecha.tzinfo is None:
+              falla(f"la fecha de la imagen {digest_amd64} no tiene zona horaria: {creado!r}")
+          if datetime.datetime.now(datetime.timezone.utc) - fecha < datetime.timedelta(days=7):
+              falla(f"la imagen {digest_amd64} es del {creado}: tiene menos de 7 días (regla de los 7 días, D-201)")
+          print(f"Origen verificado: linux/amd64 {digest_amd64} del índice {digest_indice}, construida el {creado}.")
+      elif modo == "seco":
+          # buildx imprime los bytes que subiría y un salto de línea; sin ese último salto, tienen que dar DIGEST_AMD64.
+          ruta_seco, digest_amd64 = argumentos
+          with open(ruta_seco, "rb") as archivo:
+              seco = archivo.read()
+          if seco.endswith(b"\n"):
+              seco = seco[:-1]
+          real = "sha256:" + hashlib.sha256(seco).hexdigest()
+          if real != digest_amd64:
+              falla(f"buildx no copiaría el manifiesto linux/amd64 tal cual: la copia en seco da {real}, no {digest_amd64}")
+      elif modo == "copia":
+          ruta_copia, digest_amd64 = argumentos
+          if leer(ruta_copia, digest_amd64).get("mediaType") not in MANIFIESTO:
+              falla(f"la copia en ghcr.io no es el manifiesto de una imagen: {ruta_copia}")
+      else:
+          falla(f"modo desconocido: {modo}")
+      PYTHON
+      }
+      case "${GHCR_TOKEN:-}" in
+        ''|'$('*) fallo "falta la variable secreta GHCR_TOKEN_ESCRITURA del grupo ghcr-escritura (token clásico con solo write:packages)" ;;
+      esac
+      case "${GHCR_USUARIO:-}" in
+        ''|'$('*) fallo "falta la variable GHCR_USUARIO del grupo ghcr-escritura (el usuario de GitHub dueño del token)" ;;
+      esac
+      token="$GHCR_TOKEN"
+      unset GHCR_TOKEN
+      [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
+      [[ "$ORIGEN" =~ ^postgres:[0-9][^@/]*@(sha256:[0-9a-f]{64})$ ]] \
+        || fallo "ORIGEN no es la imagen oficial de PostgreSQL fijada por etiqueta y digest: $ORIGEN"
+      indice="${BASH_REMATCH[1]}"
+      [[ "$DIGEST_AMD64" =~ ^sha256:[0-9a-f]{64}$ ]] || fallo "DIGEST_AMD64 no es un digest: $DIGEST_AMD64"
+      [ "$IMAGEN" = ghcr.io/alcanzamos/alcanzamos-psql ] || fallo "IMAGEN debe ser ghcr.io/alcanzamos/alcanzamos-psql: $IMAGEN"
+      version="${RAMA#refs/tags/}"
+      fuente="docker.io/library/postgres@$DIGEST_AMD64"
+      if [ -z "${DOCKER_HOST:-}" ]; then
+        DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+        export DOCKER_HOST
+      fi
+      mkdir -p "$CONFIG_DOCKER" "$DIGESTS"
+      export DOCKER_CONFIG="$CONFIG_DOCKER"
+      trap 'docker logout ghcr.io > /dev/null' EXIT
+      docker buildx imagetools inspect --raw "docker.io/library/$ORIGEN" > "$TEMPORAL/psql-indice.json" \
+        || fallo "no se pudo leer el índice de $ORIGEN en Docker Hub"
+      docker buildx imagetools inspect --raw "$fuente" > "$TEMPORAL/psql-amd64.json" || fallo "no se pudo leer el manifiesto $fuente"
+      verificar origen "$TEMPORAL/psql-indice.json" "$indice" "$TEMPORAL/psql-amd64.json" "$DIGEST_AMD64"
+      docker buildx imagetools create --dry-run --prefer-index=false --tag "$IMAGEN:$version" "$fuente" > "$TEMPORAL/psql-seco.json" \
+        || fallo "no se pudo probar la copia en seco de $fuente"
+      verificar seco "$TEMPORAL/psql-seco.json" "$DIGEST_AMD64"
+      printf '%s' "$token" | docker login ghcr.io --username "$GHCR_USUARIO" --password-stdin
+      unset token
+      docker buildx imagetools create --prefer-index=false --tag "$IMAGEN:$version" "$fuente" \
+        || fallo "no se pudo copiar $fuente a $IMAGEN:$version"
+      docker buildx imagetools inspect --raw "$IMAGEN:$version" > "$TEMPORAL/psql-copia.json" \
+        || fallo "no se pudo leer la copia $IMAGEN:$version en ghcr.io"
+      verificar copia "$TEMPORAL/psql-copia.json" "$DIGEST_AMD64"
+      referencia="$IMAGEN@$DIGEST_AMD64"
+      [[ "$referencia" =~ ^ghcr\.io/alcanzamos/alcanzamos-psql@sha256:[0-9a-f]{64}$ ]] || fallo "referencia inesperada: $referencia"
+      printf '%s\n' "$referencia" > "$DIGESTS/imagen_psql"
+      echo "imagen_psql = $referencia"
+    env:
+      GHCR_TOKEN: $(GHCR_TOKEN_ESCRITURA)
+      GHCR_USUARIO: $(GHCR_USUARIO)
+      RAMA: $(Build.SourceBranch)
+      ORIGEN: postgres:18.6-alpine@sha256:898c60cb390d1085bc97bdd6a1ae968757421df394b071848b52b1c09c89d6a5
+      DIGEST_AMD64: sha256:3b0ef735388b2cb097fc29b8bb421d86d57d0ddbe7aa1fbd6493e06d65028503
+      IMAGEN: ghcr.io/alcanzamos/alcanzamos-psql
+      CONFIG_DOCKER: $(Agent.TempDirectory)/docker-ghcr
+      DIGESTS: $(Agent.TempDirectory)/digests
+      TEMPORAL: $(Agent.TempDirectory)
+    displayName: Copiar a ghcr.io la imagen de PostgreSQL de caj-psql (linux/amd64, por digest, tal cual) y anotar su digest

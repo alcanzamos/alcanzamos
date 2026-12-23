@@ -729,8 +729,9 @@ run "el_key_vault_de_uat_tambien_va_cerrado" {
 
 # --- La región ----------------------------------------------------------------------------------------------------------------------
 
-# D-208: East US 2. Nada de lo que está en infra/azure (código, ejemplos y README) conserva la región anterior.
-run "no_queda_la_region_anterior" {
+# D-208: producción va en East US 2. UAT puede ir en mexicocentral mientras esté en la suscripción del SENA (decisión del dueño del
+# 2026-12-22), así que el código y el README ya la nombran; producción y su archivo de ejemplo no.
+run "produccion_no_vuelve_a_la_region_anterior" {
   command = plan
 
   variables {
@@ -741,14 +742,14 @@ run "no_queda_la_region_anterior" {
 
   assert {
     condition = alltrue([
-      for f in concat(tolist(fileset(path.module, "*.tf")), tolist(fileset(path.module, "*.example")), ["README.md"]) :
-      !can(regex("(?i)-mxc|mexicocentral|m[eé]xico ?central|mexico ?central", file("${path.module}/${f}")))
+      !can(regex("(?i)-mxc|mexicocentral|m[eé]xico ?central|mexico ?central", file("${path.module}/produccion.tfvars.example"))),
+      var.ubicacion == "eastus2",
     ])
-    error_message = "En infra/azure no queda -mxc, mexicocentral ni México Central: la región es East US 2 (eastus2, -eus2; D-208)."
+    error_message = "Producción no nombra -mxc, mexicocentral ni México Central: su región es East US 2 (eastus2, -eus2; D-208)."
   }
 
   assert {
     condition     = endswith(local.sufijo, "-eus2")
-    error_message = "El sufijo de los nombres termina en -eus2."
+    error_message = "El sufijo de los nombres de producción termina en -eus2."
   }
 }

@@ -18,6 +18,7 @@ import { obtenerCategorias, type CategoriaDelApi } from '../api/registro';
 import { cambiarBorrador, reiniciarBorrador } from '../borradorDeRegistro';
 import { Aviso } from '../componentes/Aviso';
 import { Boton, BotonDeTexto } from '../componentes/Boton';
+import { ChatFlotante } from '../componentes/ChatFlotante';
 import { cifras } from '../componentes/Cifras';
 import { HojaDeElecciones } from '../componentes/HojaDeElecciones';
 import { HojaQueSale } from '../componentes/HojaQueSale';
@@ -288,49 +289,51 @@ export function Presupuesto({ navigation, route }: NativeStackScreenProps<Rutas,
 
   return (
     <View style={estilos.pantalla}>
-      <Pantalla conBarra estado={route.params?.aviso}>
-        {estado.fase === 'error' && (
-          <>
-            <Aviso {...estado.aviso} />
-            <Boton
-              variante="secundario"
-              alTocar={() => {
-                setEstado({ fase: 'cargando' });
-                cargar();
-              }}
-            >
-              {textos.acciones.intentarDeNuevo}
-            </Boton>
-          </>
-        )}
-        {datos && r && (
-          <>
-            <Resumen
-              datos={datos}
-              refDelTitulo={tituloDelResumen}
-              alVerIngresos={() => navigation.navigate('IngresosDelPeriodo')}
-            />
-            {r.modo !== 'normal' && (
-              <Boton variante="secundario" alTocar={() => registrar(true)}>
-                {t.registrarUnIngreso}
+      <ChatFlotante navegacion={navigation}>
+        <Pantalla conBarra estado={route.params?.aviso}>
+          {estado.fase === 'error' && (
+            <>
+              <Aviso {...estado.aviso} />
+              <Boton
+                variante="secundario"
+                alTocar={() => {
+                  setEstado({ fase: 'cargando' });
+                  cargar();
+                }}
+              >
+                {textos.acciones.intentarDeNuevo}
               </Boton>
-            )}
-            {avisoDeEnCero && <Aviso {...avisoDeEnCero} />}
-            {ofreceEnCero && (
-              <BotonDeTexto ocupado={enviando} alTocar={() => void enCero()}>
-                {t.resumen.dejarEnCero}
-              </BotonDeTexto>
-            )}
-            {avisoDePantalla && <Aviso ref={refDelAvisoDePantalla} {...avisoDePantalla} />}
-            <PorCategoria datos={datos} alAbrir={abrir} />
-            {datos.editable && (
-              <Boton ref={agregarOtra} variante="secundario" alTocar={() => setVerOtras(true)}>
-                {t.categorias.agregarOtra}
-              </Boton>
-            )}
-          </>
-        )}
-      </Pantalla>
+            </>
+          )}
+          {datos && r && (
+            <>
+              <Resumen
+                datos={datos}
+                refDelTitulo={tituloDelResumen}
+                alVerIngresos={() => navigation.navigate('IngresosDelPeriodo')}
+              />
+              {r.modo !== 'normal' && (
+                <Boton variante="secundario" alTocar={() => registrar(true)}>
+                  {t.registrarUnIngreso}
+                </Boton>
+              )}
+              {avisoDeEnCero && <Aviso {...avisoDeEnCero} />}
+              {ofreceEnCero && (
+                <BotonDeTexto ocupado={enviando} alTocar={() => void enCero()}>
+                  {t.resumen.dejarEnCero}
+                </BotonDeTexto>
+              )}
+              {avisoDePantalla && <Aviso ref={refDelAvisoDePantalla} {...avisoDePantalla} />}
+              <PorCategoria datos={datos} alAbrir={abrir} />
+              {datos.editable && (
+                <Boton ref={agregarOtra} variante="secundario" alTocar={() => setVerOtras(true)}>
+                  {t.categorias.agregarOtra}
+                </Boton>
+              )}
+            </>
+          )}
+        </Pantalla>
+      </ChatFlotante>
       <View style={[estilos.fijo, { paddingBottom: margenes.bottom + tokens.espacio['4'] }]}>
         <Boton alTocar={() => registrar(false)}>{textos.movimientos.registrar}</Boton>
       </View>
