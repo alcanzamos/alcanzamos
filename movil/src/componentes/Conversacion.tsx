@@ -7,6 +7,7 @@ import { seguirPorAccesoNegado } from '../navegacion/accesoNegado';
 import type { Rutas } from '../navegacion/rutas';
 import { formatear, textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
+import { Avatar } from './Avatar';
 import { Boton, BotonDeTexto } from './Boton';
 import { cifras } from './Cifras';
 import { IconoAtencion } from './Iconos';
@@ -24,7 +25,8 @@ export const mandarAlChat = (navegacion: Navegacion, texto: string, fallido?: nu
 // La conversación de Inicio (E14-PPN 4.1.2.7): lo que dijo la persona, las respuestas, los tres puntos mientras llega la
 // siguiente y, con la conversación vacía, el saludo con el primer nombre (sin nombre, no hay saludo) y las sugerencias:
 // las dos preguntas que sí responde el chat y el ejemplo, que solo llena el cuadro y le deja el foco (E14-PPN 4.1.2.10).
-// Se desplaza con el resumen; lo último que llega queda a la vista.
+// Lo que dice «Alcanzamos» (el saludo, los tres puntos y cada respuesta) lleva su avatar (4.1.2.3). Se desplaza con el
+// resumen en Inicio y sola en la hoja de la burbuja; lo último que llega queda a la vista.
 export function Conversacion({
   navegacion,
   pantalla,
@@ -47,7 +49,12 @@ export function Conversacion({
   if (cuantos === 0)
     return (
       <>
-        {nombre && <Text style={estilos.saludo}>{formatear(c.saludo, { nombre })}</Text>}
+        {nombre && (
+          <View style={estilos.conAvatar}>
+            <Avatar />
+            <Text style={estilos.saludo}>{formatear(c.saludo, { nombre })}</Text>
+          </View>
+        )}
         <View style={estilos.sugerencias}>
           {[c.sugerencia.queda, c.sugerencia.gasto].map((pregunta) => (
             <Boton key={pregunta} variante="secundario" alTocar={() => mandar(pregunta)}>
@@ -83,10 +90,13 @@ export function Conversacion({
         </View>
       ))}
       {chat.pendiente && (
-        <View ref={ultimo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={estilos.puntos}>
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={estilos.punto} />
-          ))}
+        <View ref={ultimo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={estilos.conAvatar}>
+          <Avatar />
+          <View style={estilos.puntos}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={estilos.punto} />
+            ))}
+          </View>
         </View>
       )}
     </View>
@@ -137,7 +147,8 @@ export function CuadroDelChat({ navegacion, cuadro }: { navegacion: Navegacion; 
 }
 
 const estilos = StyleSheet.create({
-  saludo: { ...estiloDeTipografia('titulo-3'), color: tokens.color.texto.principal },
+  conAvatar: { flexDirection: 'row', alignItems: 'center', gap: tokens.espacio['2'] },
+  saludo: { ...estiloDeTipografia('titulo-3'), flex: 1, color: tokens.color.texto.principal },
   sugerencias: { gap: tokens.espacio['2'], alignItems: 'flex-start' },
   mensajes: { gap: tokens.espacio['4'] },
   persona: {

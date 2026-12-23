@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react
 import { miCuenta } from '../api/acceso';
 import { leerPulso, type Pulso } from '../api/pulso';
 import { listarPendientes, type Pendientes } from '../api/repeticiones';
+import { volverAInicio } from '../chat';
 import { Aviso } from '../componentes/Aviso';
 import { Boton, BotonDeTexto } from '../componentes/Boton';
 import { Conversacion, CuadroDelChat, mandarAlChat } from '../componentes/Conversacion';
@@ -43,7 +44,8 @@ const errorAlCargar: DatosDeAviso = {
 // lo decide el API (E17-ECO 4.7): aquí solo se muestra. Sin «Registrar» fijo en 360 px (4.1.2.9); la navegación inferior
 // lleva a Movimientos y Presupuesto y el ícono de arriba a la derecha abre PN-71 (E14-GDA 5), que es el Perfil hasta que
 // haya PN-66. Esta pantalla hace de sonda de la sesión: un 401 lleva a PN-60 y una cuenta sin autorización, a PN-63 o PN-64
-// (`seguirPorAccesoNegado`). Al volver de otra pantalla se pide el pulso otra vez.
+// (`seguirPorAccesoNegado`). Al volver de otra pantalla se pide el pulso otra vez, y la burbuja de esa pantalla se quita: aquí
+// la conversación está en la pantalla.
 export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDelMes'>) {
   const [estado, setEstado] = useState<Estado>({ fase: 'cargando' });
   const [aviso, setAviso] = useState<DatosDeAviso | null>(null);
@@ -72,6 +74,7 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
     });
   }, [navigation]);
   useFocusEffect(cargar);
+  useFocusEffect(useCallback(() => volverAInicio(), []));
 
   // Solo el primer nombre, después del pulso: el pulso es el que sabe si la sesión vale. Sin el nombre no hay saludo y nada
   // más cambia: un 401 lo atiende el pedido del pulso.

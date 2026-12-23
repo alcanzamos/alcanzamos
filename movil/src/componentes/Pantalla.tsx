@@ -21,13 +21,15 @@ import { RegionDeAnuncios } from './RegionDeAnuncios';
 // - `ref`: `desplazarHasta(vista, alLlegar)` baja o sube lo justo para que `vista` (un hijo) quede a la vista y, ya
 //   dibujada ahí, llama a `alLlegar`; así el foco de TalkBack llega a algo que se ve (`useAvisarErrores`, bug 304).
 // Mientras hay una hoja inferior en pantalla y TalkBack está encendido, su contenido no es importante para TalkBack (bug
-// 304, `estadoDeHojas.ts`): la hoja es otra ventana y la región viva de arriba no se oculta.
+// 304, `estadoDeHojas.ts`): la hoja es otra ventana y la región viva de arriba no se oculta. Con `enHoja`, la pantalla es la
+// de la hoja misma (la conversación reabierta desde la burbuja) y no se oculta.
 export type ControlDePantalla = { desplazarHasta: (vista: HostInstance, alLlegar: () => void) => void };
 
 export function Pantalla({
   titulo,
   conLogo = false,
   conBarra = false,
+  enHoja = false,
   estado,
   ref,
   children,
@@ -35,6 +37,7 @@ export function Pantalla({
   titulo?: string;
   conLogo?: boolean;
   conBarra?: boolean;
+  enHoja?: boolean;
   estado?: DatosDeAviso | null;
   ref?: Ref<ControlDePantalla>;
   children?: ReactNode;
@@ -43,7 +46,7 @@ export function Pantalla({
   // Ocultar lo de atrás solo importa con un lector de pantalla encendido.
   const hayHoja = useHayHojaVisible();
   const hayLector = useLectorDePantalla();
-  const ocultarElFondo = hayHoja && hayLector;
+  const ocultarElFondo = hayHoja && hayLector && !enHoja;
   const desplazable = useRef<ScrollViewInstance>(null);
   useImperativeHandle(
     ref,

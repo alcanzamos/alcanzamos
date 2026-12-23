@@ -4,7 +4,7 @@ import { rechazar } from '../src/api/autorizaciones';
 import { borrarLaCuenta, cerrarSesion } from '../src/api/cuentas';
 import { descargarMisDatos } from '../src/api/descarga';
 import { leerPulso } from '../src/api/pulso';
-import { enviar, escribir, reiniciarChat, useChat, type Fallo } from '../src/chat';
+import { abrirConversacion, enviar, escribir, llevarALaBurbuja, reiniciarChat, useChat, type Fallo } from '../src/chat';
 import { guardarToken, leerToken } from '../src/sesion/token';
 import * as d from './ayudas/chatFalso';
 import { respuestaJson } from './ayudas/fetchFalso';
@@ -23,19 +23,21 @@ let contestar: Contesta;
 const delChat: string[] = [];
 const nunca = () => false;
 const sinRed: Contesta = () => Promise.reject(new Error('sin red'));
-const VACIA = { mensajes: [], escrito: '', pendiente: false };
+const VACIA = { mensajes: [], escrito: '', pendiente: false, burbuja: false, abierto: false, nueva: false };
 
 async function conversacion() {
   const { result } = await renderHook(() => useChat());
   return () => result.current;
 }
 
-/** Deja un turno contestado y algo escrito sin enviar. */
+/** Deja un turno contestado, algo escrito sin enviar y la conversación reabierta desde la burbuja. */
 async function sembrar() {
   contestar = () => respuestaJson(200, d.desglose);
   await act(async () => {
     await enviar('hola', nunca);
     escribir('sin enviar');
+    llevarALaBurbuja();
+    abrirConversacion();
   });
 }
 
@@ -101,6 +103,7 @@ describe('la conversación se borra solo cuando cambia la sesión', () => {
     await act(async () => void (await accion()));
     expect(estado().mensajes).toHaveLength(2);
     expect(estado().escrito).toBe('sin enviar');
+    expect(estado()).toMatchObject({ burbuja: true, abierto: true });
     expect(await leerToken()).toBe('tk-activa');
   });
 });
