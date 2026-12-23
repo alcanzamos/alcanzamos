@@ -28,7 +28,7 @@ import { PorConfirmar } from './PorConfirmar';
 type Estado =
   | { fase: 'cargando' }
   | { fase: 'error'; aviso: DatosDeAviso }
-  | { fase: 'listo'; pulso: Pulso; pendientes: Pendientes };
+  | { fase: 'listo'; pulso: Pulso; pendientes: Pendientes; aviso?: DatosDeAviso };
 
 const errorAlCargar: DatosDeAviso = {
   tipo: 'informacion',
@@ -69,8 +69,11 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
         return;
       }
       const fallo = pulso.ok ? pendientes : pulso;
-      if (!fallo.ok && !seguirPorAccesoNegado(navigation, fallo))
-        setEstado({ fase: 'error', aviso: avisoDeFallo(fallo, errorAlCargar) });
+      if (!fallo.ok && !seguirPorAccesoNegado(navigation, fallo)) {
+        const aviso = avisoDeFallo(fallo, errorAlCargar);
+        // Lo ya cargado se queda a la vista, con el aviso encima.
+        setEstado((antes) => (antes.fase === 'listo' ? { ...antes, aviso } : { fase: 'error', aviso }));
+      }
     });
   }, [navigation]);
   useFocusEffect(cargar);
@@ -90,6 +93,7 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
   }, []);
 
   const listo = estado.fase === 'listo' ? estado : null;
+  const avisoDeCarga = estado.fase === 'error' ? estado.aviso : listo?.aviso;
   const periodo = listo?.pulso.periodo ?? hoyEnColombia().slice(0, 7);
   return (
     <View style={estilos.pantalla}>
@@ -108,13 +112,14 @@ export function Inicio({ navigation }: NativeStackScreenProps<Rutas, 'ResumenDel
             <IconoPerfil color={tokens.color.texto.principal} />
           </Pressable>
         </View>
-        {estado.fase === 'error' && (
+        {avisoDeCarga && (
           <>
-            <Aviso {...estado.aviso} />
+            <Aviso {...avisoDeCarga} />
             <Boton
               variante="secundario"
               alTocar={() => {
-                setEstado({ fase: 'cargando' });
+                // Con el resumen a la vista no se esconde mientras se vuelve a pedir.
+                if (!listo) setEstado({ fase: 'cargando' });
                 cargar();
               }}
             >

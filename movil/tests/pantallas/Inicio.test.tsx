@@ -220,6 +220,77 @@ describe('Inicio, la primera pantalla de quien entra (E14-PPN 4.1 y 4.1.2)', () 
       expect(await screen.findByText('Te quedan $350.000')).toBeOnTheScreen();
       expect(screen.queryByText('No pudimos cargar el resumen.')).not.toBeOnTheScreen();
     });
+
+    describe('sin red al volver, con el resumen ya cargado', () => {
+      const SIN_CONEXION = 'Sin conexión. Intenta de nuevo cuando vuelvas a tener internet.';
+      const sinRed = () => Promise.reject(new TypeError('Network request failed')) as unknown as Response;
+
+      // Carga el resumen, va a Movimientos, se va la red y vuelve a Inicio.
+      async function volverSinRed(estadoDeLaRed: { conRed: boolean; quedan: string }) {
+        const pedidos = await abrir({
+          pulso: () => (estadoDeLaRed.conRed ? respuestaJson(200, pulso({ quedan_centavos: estadoDeLaRed.quedan })) : sinRed()),
+        });
+        expect(await screen.findByText('Te quedan $350.000')).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
+        await screen.findByRole('button', { name: 'Registrar' });
+        estadoDeLaRed.conRed = false;
+        expect(await atras()).toBe(true);
+        expect(await screen.findByText(SIN_CONEXION)).toBeOnTheScreen();
+        return pedidos;
+      }
+      const pedidosDelPulso = (pedidos: { ruta: string }[]) => pedidos.filter((p) => p.ruta === '/api/v1/pulso').length;
+
+      it('el resumen sigue a la vista, con el aviso «Sin conexión» y «Intentar de nuevo»', async () => {
+        await volverSinRed({ conRed: true, quedan: '35000000' });
+        expect(screen.getByText('Te quedan $350.000')).toBeOnTheScreen();
+        expect(screen.getByText('Lo que has gastado este mes')).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+      });
+
+      it('con la red de vuelta, «Intentar de nuevo» quita el aviso y muestra el resumen al día', async () => {
+        const red = { conRed: true, quedan: '35000000' };
+        await volverSinRed(red);
+        red.conRed = true;
+        red.quedan = '30000000';
+        await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+        expect(await screen.findByText('Te quedan $300.000')).toBeOnTheScreen();
+        expect(screen.queryByText(SIN_CONEXION)).not.toBeOnTheScreen();
+        expect(screen.queryByRole('button', { name: 'Intentar de nuevo' })).not.toBeOnTheScreen();
+      });
+
+      it('todavía sin red, «Intentar de nuevo» vuelve a pedir y el resumen no se va', async () => {
+        const pedidos = await volverSinRed({ conRed: true, quedan: '35000000' });
+        const antes = pedidosDelPulso(pedidos);
+        await fireEvent.press(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+        expect(screen.getByText('Te quedan $350.000')).toBeOnTheScreen();
+        await waitFor(() => expect(pedidosDelPulso(pedidos)).toBe(antes + 1));
+        expect(await screen.findByText(SIN_CONEXION)).toBeOnTheScreen();
+        expect(screen.getByText('Te quedan $350.000')).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+      });
+
+      it('sin nada cargado antes, sin red se ve solo el aviso y «Intentar de nuevo», como hasta ahora', async () => {
+        await abrir({ pulso: sinRed });
+        expect(await screen.findByText(SIN_CONEXION)).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeOnTheScreen();
+        expect(screen.queryByText('Tu plata este mes')).not.toBeOnTheScreen();
+      });
+
+      it('con el resumen cargado, un 401 al volver lleva a PN-60, como hasta ahora', async () => {
+        let sesion = true;
+        await abrir({
+          pulso: () => (sesion ? respuestaJson(200, conGastos) : respuestaJson(401, { error: 'sin_sesion' })),
+        });
+        expect(await screen.findByText('Te quedan $350.000')).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
+        await screen.findByRole('button', { name: 'Registrar' });
+        sesion = false;
+        await atras();
+        expect(await screen.findByText('Tu sesión se cerró. Entra de nuevo.')).toBeOnTheScreen();
+        expect(screen.getByRole('header', { name: 'Inicia sesión' })).toBeOnTheScreen();
+        expect(almacen.guardado.has('sesion')).toBe(false);
+      });
+    });
   });
 
   describe('la navegación', () => {
