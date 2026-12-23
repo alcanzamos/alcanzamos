@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DeviceEventEmitter, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reiniciarBorrador } from '../../src/borradorDeRegistro';
 import { reiniciarChat } from '../../src/chat';
 import { Navegacion } from '../../src/navegacion/Navegacion';
@@ -191,6 +193,68 @@ describe('La burbuja del chat (E14-PPN 4.1.2.7)', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Movimientos' }));
     await screen.findByRole('button', { name: 'Registrar' });
     expect(screen.queryByRole('button', { name: ABRIR })).not.toBeOnTheScreen();
+  });
+});
+
+// Con la navegación de tres botones, la barra de Android ocupa 48 abajo: el cuadro y «Usar el formulario» van encima.
+describe('el pie de la hoja queda sobre la barra de navegación de Android', () => {
+  type Nodo = { type: unknown; props: Record<string, unknown>; parent: Nodo | null };
+  const ALTO_DE_PANTALLA = 800;
+  const margenesReales = jest.mocked(useSafeAreaInsets).getMockImplementation();
+  beforeEach(() => jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 24, left: 0, right: 0, bottom: 48 }));
+  afterEach(() => jest.mocked(useSafeAreaInsets).mockImplementation(margenesReales!));
+
+  const relleno = (n: Nodo, lado: 'paddingTop' | 'paddingBottom') =>
+    Number(StyleSheet.flatten(n.props.style as StyleProp<ViewStyle>)?.[lado] ?? 0);
+  /** Las cajas de la hoja que llevan juntos la conversación y el pie, de adentro hacia afuera, hasta el `Modal`. */
+  function cajasDeLaHoja() {
+    const desplazable = screen.getAllByTestId('desplazable').at(-1)!;
+    const cajas: Nodo[] = [];
+    let n = (desplazable as unknown as Nodo).parent;
+    for (; n && n.type !== 'Modal'; n = n.parent) cajas.push(n);
+    expect(n?.type).toBe('Modal');
+    expect(within(cajas[0] as never).getByPlaceholderText(INDICACION)).toBeOnTheScreen();
+    expect(within(cajas[0] as never).getByRole('button', { name: 'Usar el formulario' })).toBeOnTheScreen();
+    return cajas;
+  }
+  const suma = (cajas: Nodo[], lado: 'paddingTop' | 'paddingBottom') => cajas.reduce((t, n) => t + relleno(n, lado), 0);
+
+  async function abrirLaHoja() {
+    await abrir();
+    await irAMovimientosDesdeElChat();
+    await fireEvent.press(screen.getByRole('button', { name: ABRIR }));
+    expect(hoja()).toBeOnTheScreen();
+  }
+
+  it('sin teclado, el pie deja abajo el margen de la barra una sola vez, y arriba el de la barra de estado', async () => {
+    await abrirLaHoja();
+    const cajas = cajasDeLaHoja();
+    expect(suma(cajas, 'paddingBottom')).toBe(48);
+    expect(suma(cajas, 'paddingTop')).toBe(24);
+  });
+
+  it('con el teclado abierto, el pie queda justo sobre el teclado, sin sumarle el margen de la barra', async () => {
+    await abrirLaHoja();
+    const cajas = cajasDeLaHoja();
+    // Android mide la caja que evita el teclado dentro de lo que dejan las cajas de afuera.
+    const evita = cajas.findIndex((n) => typeof n.props.onLayout === 'function');
+    const afuera = cajas.slice(evita + 1);
+    const y = suma(afuera, 'paddingTop');
+    const height = ALTO_DE_PANTALLA - y - suma(afuera, 'paddingBottom');
+    await act(async () => {
+      (cajas[evita]!.props.onLayout as (e: unknown) => void)({
+        persist: () => undefined,
+        nativeEvent: { layout: { x: 0, y, width: 360, height } },
+      });
+    });
+    await act(async () => {
+      DeviceEventEmitter.emit(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', {
+        duration: 0,
+        easing: 'keyboard',
+        endCoordinates: { screenX: 0, screenY: 500, width: 360, height: 300 },
+      });
+    });
+    expect(suma(cajasDeLaHoja(), 'paddingBottom')).toBe(300);
   });
 });
 
