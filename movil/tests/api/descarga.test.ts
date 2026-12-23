@@ -111,7 +111,7 @@ describe('«Descargar mis datos» en Android (PN-69, D-180)', () => {
     expect(mockArchivos.size).toBe(0);
   });
 
-  it('un 401 sin_sesion borra el token del Keystore, como todo pedido del cliente; los demás errores lo dejan', async () => {
+  it('un 401 sin_sesion con el token que se mandó todavía guardado lo borra del Keystore, como en `pedir`; los demás errores lo dejan', async () => {
     instalarFetchFalso(respuestaJson(401, { error: 'sin_sesion' }));
     await descargarMisDatos();
     expect(almacen.guardado.has('sesion')).toBe(false);
@@ -119,6 +119,21 @@ describe('«Descargar mis datos» en Android (PN-69, D-180)', () => {
     instalarFetchFalso(respuestaJson(403, { error: 'autorizacion_pendiente' }));
     await descargarMisDatos();
     expect(almacen.guardado.get('sesion')).toBe('tk-activa');
+  });
+
+  it('un 401 sin_sesion que llega cuando el token ya cambió (salió o entró otra cuenta) no borra el de ahora, como en `pedir`', async () => {
+    for (const ahora of ['tk-de-otra', null]) {
+      almacen.guardado.set('sesion', 'tk-activa');
+      global.fetch = jest.fn(async () => {
+        if (ahora) almacen.guardado.set('sesion', ahora);
+        else almacen.guardado.delete('sesion');
+        return respuestaJson(401, { error: 'sin_sesion' });
+      }) as unknown as typeof fetch;
+      almacen.llamadas.length = 0;
+      expect(await descargarMisDatos()).toEqual({ ok: false, estado: 401, codigo: 'sin_sesion', campos: {} });
+      expect(almacen.guardado.get('sesion') ?? null).toBe(ahora);
+      expect(almacen.llamadas.filter((l) => l.metodo === 'delete')).toEqual([]);
+    }
   });
 
   it('una respuesta de error sin JSON da «desconocido»', async () => {
