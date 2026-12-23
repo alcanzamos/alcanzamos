@@ -17,8 +17,28 @@ locals {
     "Microsoft.Storage",
   ]
 
-  # P1 (D-208): East US 2, Central US solo para restaurar el respaldo georredundante de PostgreSQL, y global.
-  regiones_permitidas = ["eastus2", "centralus", "global"]
+  # Lo que cambia según la suscripción (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA).
+  #  - pago-por-uso, P1 (D-208): East US 2, Central US solo para restaurar el respaldo georredundante de PostgreSQL, y global. Lleva los
+  #    presupuestos de la suscripción.
+  #  - estudiante: solo mexicocentral, la región de UAT, y global. La política de regiones asignada a la suscripción ya permite solo cinco; la propia
+  #    se asigna igual, porque es más estricta (UAT no puede quedar en Europa ni en Chile por error) y no depende de que esa asignación se
+  #    mantenga. No lleva
+  #    presupuestos de la suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
+  por_oferta = {
+    "pago-por-uso" = {
+      regiones     = ["eastus2", "centralus", "global"]
+      ubicacion    = "eastus2"
+      descripcion  = "Solo eastus2, centralus (para restaurar el respaldo georredundante) y global (P1, D-208)."
+      presupuestos = true
+    }
+    "estudiante" = {
+      regiones     = ["mexicocentral", "global"]
+      ubicacion    = "mexicocentral"
+      descripcion  = "Solo mexicocentral, la región de UAT en la suscripción Azure for Students, y global."
+      presupuestos = false
+    }
+  }
+  regiones_permitidas = local.por_oferta[var.oferta].regiones
 
   # Definiciones integradas de Azure Policy de regiones, por su ID fijo (Azure/azure-policy, built-in-policies). Siguen con efecto Deny.
   definiciones = {
@@ -85,7 +105,7 @@ resource "azurerm_subscription_policy_assignment" "regiones" {
 
   name                 = each.value.nombre
   display_name         = each.value.titulo
-  description          = "Solo eastus2, centralus (para restaurar el respaldo georredundante) y global (P1, D-208)."
+  description          = local.por_oferta[var.oferta].descripcion
   subscription_id      = local.alcance
   policy_definition_id = each.value.definicion
   enforce              = true
@@ -149,7 +169,7 @@ resource "azurerm_subscription_policy_assignment" "etiquetas" {
   subscription_id      = local.alcance
   policy_definition_id = azurerm_policy_definition.etiquetas[each.value.objeto].id
   enforce              = true
-  location             = "eastus2"
+  location             = local.por_oferta[var.oferta].ubicacion
   parameters = jsonencode(
     each.value.objeto == "recursos"
     ? { tagName = { value = each.value.etiqueta } }
@@ -183,9 +203,9 @@ resource "azurerm_role_assignment" "etiquetas" {
   }
 }
 
-# T9: presupuestos de la suscripción. Avisan por correo; no detienen nada.
+# T9: presupuestos de la suscripción de pago por uso. Avisan por correo; no detienen nada. La de estudiante no los lleva.
 resource "azurerm_consumption_budget_subscription" "suscripcion" {
-  for_each = local.presupuestos
+  for_each = local.por_oferta[var.oferta].presupuestos ? local.presupuestos : {}
 
   name            = "alcanzamos-${each.key}"
   subscription_id = local.alcance
