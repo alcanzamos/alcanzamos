@@ -1,16 +1,19 @@
-# Trabajo de despliegue de un ambiente (despliegue.yml): aplica infra/azure con los digests del artefacto `imagenes`, corre las
+# Trabajo de despliegue de un ambiente (despliegue.yml): aplica infra/azure con los tres digests del artefacto `imagenes` (imagen_api,
+# imagen_web e imagen_psql, la copia de PostgreSQL 18 de caj-psql), corre las
 # migraciones antes de actualizar el API y comprueba lo desplegado. Cualquier error lo detiene (cada script: set -euo pipefail).
 # No sabe en qué suscripción, inquilino ni región está el ambiente: todo eso llega por los parámetros, el grupo de variables y el
 # archivo seguro, así que la etapa de producción la usa sin cambios. Parámetros:
 # - ambiente: uat o produccion. Nombra el environment de Azure DevOps (aprobaciones y bloqueo exclusivo), el archivo seguro con
-#   las variables de infra/azure (<ambiente>.tfvars: la suscripción, la región, imagen_psql, dominios_propios…, sin secretos) y la
+#   las variables de infra/azure (<ambiente>.tfvars: la suscripción, la región, dominios_propios…, sin imágenes ni secretos) y la
 #   clave del estado (<ambiente>.tfstate, infra/bootstrap);
 # - conexion: la conexión de servicio de Azure Resource Manager del ambiente, con la identidad administrada del pipeline y
 #   credencial federada (infra/bootstrap): sin secretos ni registro de aplicación;
 # - postgres_apagado: true en UAT, donde PostgreSQL vive apagado (D-231 (4)).
-# Del grupo de variables despliegue-<ambiente>: AZURE_SUSCRIPCION y AZURE_INQUILINO, que la sesión tiene que cumplir, y
+# Del grupo de variables despliegue-<ambiente>: AZURE_SUSCRIPCION y AZURE_INQUILINO (secretas, para que Azure DevOps las tape en los
+# registros; solo llegan por `env:`), que la sesión tiene que cumplir, y
 # ESTADO_GRUPO y ESTADO_CUENTA, el grupo y la cuenta del estado (salida `backend` del bootstrap). Ningún nombre de recurso está
-# escrito aquí: cada pieza se lee del estado por su dirección de OpenTofu y se usa por su id exacto (D-206 (6)).
+# escrito aquí: cada pieza se lee del estado por su dirección de OpenTofu y se usa por su id exacto (D-206 (6)); ningún mensaje imprime
+# un id, porque lleva la suscripción.
 # Cada paso que entra a Azure es su propia tarea AzureCLI@2, con una sesión nueva. OpenTofu usa el token federado de esa sesión
 # (use_oidc de infra/azure/versiones.tf), que solo pasa a su entorno y no se imprime.
 parameters:
@@ -68,25 +71,29 @@ jobs:
                 [ -f "$ARTEFACTO/imagenes.tfvars" ] && [ -f "$ARTEFACTO/imagenes.json" ] \
                   || fallo "falta imagenes.tfvars o imagenes.json en el artefacto imagenes"
                 mapfile -t lineas < "$ARTEFACTO/imagenes.tfvars"
-                [ "${#lineas[@]}" -eq 2 ] || fallo "imagenes.tfvars tiene que traer exactamente imagen_api e imagen_web"
+                [ "${#lineas[@]}" -eq 3 ] || fallo "imagenes.tfvars tiene que traer exactamente imagen_api, imagen_web e imagen_psql"
                 patron_api='^imagen_api = "(ghcr\.io/alcanzamos/alcanzamos-api@sha256:[0-9a-f]{64})"$'
                 patron_web='^imagen_web = "(ghcr\.io/alcanzamos/alcanzamos-web@sha256:[0-9a-f]{64})"$'
+                patron_psql='^imagen_psql = "(ghcr\.io/alcanzamos/alcanzamos-psql@sha256:[0-9a-f]{64})"$'
                 [[ "${lineas[0]}" =~ $patron_api ]] || fallo "imagen_api no es alcanzamos-api por digest: ${lineas[0]}"
                 api="${BASH_REMATCH[1]}"
                 [[ "${lineas[1]}" =~ $patron_web ]] || fallo "imagen_web no es alcanzamos-web por digest: ${lineas[1]}"
                 web="${BASH_REMATCH[1]}"
+                [[ "${lineas[2]}" =~ $patron_psql ]] || fallo "imagen_psql no es alcanzamos-psql por digest: ${lineas[2]}"
+                psql="${BASH_REMATCH[1]}"
                 datos="$(python3 -I -c 'import json, sys
                 d = json.load(open(sys.argv[1], encoding="utf-8"))
-                claves = ("version", "commit", "imagen_api", "imagen_web")
+                claves = ("version", "commit", "imagen_api", "imagen_web", "imagen_psql")
                 if sorted(d) != sorted(claves) or not all(isinstance(d[c], str) and "\n" not in d[c] for c in claves):
-                    sys.exit("imagenes.json no trae solo version, commit, imagen_api e imagen_web")
+                    sys.exit("imagenes.json no trae solo version, commit, imagen_api, imagen_web e imagen_psql")
                 print("\n".join(d[c] for c in claves))' "$ARTEFACTO/imagenes.json")" || fallo "imagenes.json no se puede leer"
                 mapfile -t campos <<< "$datos"
                 [ "${campos[0]}" = "${RAMA_IMAGENES#refs/tags/}" ] \
                   || fallo "el artefacto es de la versión ${campos[0]} y no de ${RAMA_IMAGENES#refs/tags/}"
                 [[ "${campos[1]}" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" = "${campos[1]}" ] \
                   || fallo "el checkout no está en el commit de las imágenes (${campos[1]}): infra/azure tiene que ser el de esa versión"
-                [ "${campos[2]}" = "$api" ] && [ "${campos[3]}" = "$web" ] || fallo "imagenes.json e imagenes.tfvars no traen los mismos digests"
+                [ "${campos[2]}" = "$api" ] && [ "${campos[3]}" = "$web" ] && [ "${campos[4]}" = "$psql" ] \
+                  || fallo "imagenes.json e imagenes.tfvars no traen los mismos digests"
                 mkdir -p "$TRABAJO"
                 {
                   echo "## Despliegue de ${campos[0]} en $AMBIENTE"
@@ -98,10 +105,12 @@ jobs:
                   echo "|---|---|"
                   echo "| \`imagen_api\` | \`$api\` |"
                   echo "| \`imagen_web\` | \`$web\` |"
+                  echo "| \`imagen_psql\` | \`$psql\` |"
                 } > "$TRABAJO/resumen.md"
                 echo "##vso[task.uploadsummary]$TRABAJO/resumen.md"
                 echo "##vso[task.setvariable variable=IMAGEN_API]$api"
                 echo "##vso[task.setvariable variable=IMAGEN_WEB]$web"
+                echo "##vso[task.setvariable variable=IMAGEN_PSQL]$psql"
               env:
                 MOTIVO: $(Build.Reason)
                 RAMA: $(Build.SourceBranch)
@@ -125,7 +134,7 @@ jobs:
               displayName: Instalar OpenTofu $(OPENTOFU_VERSION) (SHA-256 verificado)
 
             # Las variables de infra/azure del ambiente, sin secretos, que el dueño carga como archivo seguro de la Library. No traen
-            # imagen_api ni imagen_web: esas salen solo del artefacto.
+            # imagen_api, imagen_web ni imagen_psql: las tres salen solo del artefacto.
             - task: DownloadSecureFile@1
               name: variablesDelAmbiente
               displayName: Bajar ${{ parameters.ambiente }}.tfvars (archivo seguro)
@@ -165,8 +174,8 @@ jobs:
                     || fallo "la conexión de servicio entra a otro inquilino, no a AZURE_INQUILINO"
                   [ -n "${idToken:-}" ] || fallo "la conexión de servicio no da un token federado: tiene que ser de identidad federada, sin secretos"
                   [ -f "$VARIABLES_DEL_AMBIENTE" ] || fallo "falta el archivo seguro $AMBIENTE.tfvars"
-                  if grep -Eq '^[[:space:]]*"?imagen_(api|web)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then
-                    fallo "$AMBIENTE.tfvars no puede traer imagen_api ni imagen_web: los digests salen solo del artefacto imagenes"
+                  if grep -Eq '^[[:space:]]*"?imagen_(api|web|psql)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then
+                    fallo "$AMBIENTE.tfvars no puede traer imagen_api, imagen_web ni imagen_psql: los digests salen solo del artefacto imagenes"
                   fi
                   # Si el archivo trae la suscripción o el inquilino, tienen que ser los del grupo de variables, que son los que se aplican.
                   for par in "subscription_id $AZURE_SUSCRIPCION" "tenant_id $AZURE_INQUILINO"; do
@@ -185,7 +194,8 @@ jobs:
                     -backend-config="subscription_id=$AZURE_SUSCRIPCION" \
                     -backend-config="tenant_id=$AZURE_INQUILINO"
 
-            # Si estaba apagado, la marca se deja antes de encenderlo: así el último paso lo apaga aunque el arranque falle a medias.
+            # Si estaba apagado, la marca (y la variable que deja correr el último paso) se deja antes de encenderlo: así el último paso
+            # lo apaga aunque el arranque falle a medias. Sin esa variable, el último paso ni siquiera entra a Azure.
             # Si estaba encendido, queda encendido. Si está a medio camino (Starting, Stopping, Updating…), falla antes del primer plan.
             - task: AzureCLI@2
               displayName: PostgreSQL encendido antes del primer plan (solo donde vive apagado)
@@ -212,7 +222,7 @@ jobs:
                     export ARM_USE_OIDC=true ARM_OIDC_TOKEN="$idToken" ARM_CLIENT_ID="$servicePrincipalId" ARM_TENANT_ID="$tenantId"
                     id="$(tofu output -raw id_de_postgres)"
                     [[ "$id" =~ ^/subscriptions/$AZURE_SUSCRIPCION/resourceGroups/[^/]+/providers/Microsoft\.DBforPostgreSQL/flexibleServers/[a-z0-9-]+$ ]] \
-                      || fallo "id_de_postgres no es un servidor de PostgreSQL de AZURE_SUSCRIPCION: $id"
+                      || fallo "id_de_postgres no es un servidor de PostgreSQL de AZURE_SUSCRIPCION"
                     estado="$(az postgres flexible-server show --ids "$id" --query state --output tsv)"
                     case "$estado" in
                       Ready)
@@ -220,6 +230,7 @@ jobs:
                         ;;
                       Stopped)
                         printf '%s\n' "$id" > "$MARCA"
+                        echo "##vso[task.setvariable variable=POSTGRES_ENCENDIDO_POR_EL_PIPELINE]true"
                         az postgres flexible-server start --ids "$id" --output none
                         estado="$(az postgres flexible-server show --ids "$id" --query state --output tsv)"
                         [ "$estado" = Ready ] || fallo "PostgreSQL no quedó encendido (estado: $estado)"
@@ -266,7 +277,7 @@ jobs:
                   ids = [r["values"]["id"] for r in json.load(sys.stdin)["values"]["root_module"]["resources"] if r["address"] == sys.argv[1]]
                   print(ids[0] if len(ids) == 1 else "")' azurerm_container_app_job.migrar)"
                   [[ "$id" =~ ^/subscriptions/$AZURE_SUSCRIPCION/resourceGroups/([^/]+)/providers/Microsoft\.App/jobs/([^/]+)$ ]] \
-                    || fallo "el estado no da el id de caj-migrar en AZURE_SUSCRIPCION: $id"
+                    || fallo "el estado no da el id de caj-migrar en AZURE_SUSCRIPCION"
                   grupo="${BASH_REMATCH[1]}"
                   nombre="${BASH_REMATCH[2]}"
                   imagen="$(az containerapp job show --ids "$id" --query 'properties.template.containers[0].image' --output tsv)"
@@ -301,7 +312,8 @@ jobs:
                 conexion: ${{ parameters.conexion }}
                 fase: todo
 
-            # Lo desplegado: el digest del artefacto en ca-api, caj-migrar y caj-tareas (imagen_api) y en ca-web (imagen_web), la
+            # Lo desplegado: el digest del artefacto en ca-api, caj-migrar y caj-tareas (imagen_api), en ca-web (imagen_web) y en caj-psql
+            # (imagen_psql), la
             # última revisión de cada app lista, y /salud de cada app por su dirección de Azure (salidas url_del_api y url_de_la_web,
             # que no dependen de los dominios propios). Con 0 réplicas mínimas, la primera consulta espera el arranque.
             - task: AzureCLI@2
@@ -311,6 +323,7 @@ jobs:
                 AZURE_SUSCRIPCION: $(AZURE_SUSCRIPCION)
                 IMAGEN_API: $(IMAGEN_API)
                 IMAGEN_WEB: $(IMAGEN_WEB)
+                IMAGEN_PSQL: $(IMAGEN_PSQL)
                 TRABAJO: $(Agent.TempDirectory)/despliegue
                 ESPERA: 300
                 PAUSA: 10
@@ -329,23 +342,27 @@ jobs:
                   }
                   export ARM_USE_OIDC=true ARM_OIDC_TOKEN="$idToken" ARM_CLIENT_ID="$servicePrincipalId" ARM_TENANT_ID="$tenantId"
                   estado="$(tofu show -json)"
+                  # Las dos direcciones, antes de las esperas: después la sesión ya puede tener muchos minutos.
+                  url_api="$(tofu output -raw url_del_api)"
+                  url_web="$(tofu output -raw url_de_la_web)"
                   id_de() {
                     python3 -I -c 'import json, sys
                   ids = [r["values"]["id"] for r in json.load(sys.stdin)["values"]["root_module"]["resources"] if r["address"] == sys.argv[1]]
                   print(ids[0] if len(ids) == 1 else "")' "$1" <<< "$estado"
                   }
                   base="^/subscriptions/$AZURE_SUSCRIPCION/resourceGroups/[^/]+/providers/Microsoft\.App"
-                  for direccion in azurerm_container_app_job.migrar azurerm_container_app_job.tareas; do
+                  for trabajo in "azurerm_container_app_job.migrar $IMAGEN_API" "azurerm_container_app_job.tareas $IMAGEN_API" "azurerm_container_app_job.psql $IMAGEN_PSQL"; do
+                    read -r direccion esperada <<< "$trabajo"
                     id="$(id_de "$direccion")"
-                    [[ "$id" =~ $base/jobs/[^/]+$ ]] || fallo "el estado no da el id de $direccion en AZURE_SUSCRIPCION: $id"
+                    [[ "$id" =~ $base/jobs/[^/]+$ ]] || fallo "el estado no da el id de $direccion en AZURE_SUSCRIPCION"
                     imagen="$(az containerapp job show --ids "$id" --query 'properties.template.containers[0].image' --output tsv)"
-                    [ "$imagen" = "$IMAGEN_API" ] || fallo "$direccion tiene $imagen y no $IMAGEN_API"
+                    [ "$imagen" = "$esperada" ] || fallo "$direccion tiene $imagen y no $esperada"
                   done
                   resultado=()
-                  for app in "azurerm_container_app.api $IMAGEN_API url_del_api" "azurerm_container_app.web $IMAGEN_WEB url_de_la_web"; do
-                    read -r direccion esperada salida <<< "$app"
+                  for app in "azurerm_container_app.api $IMAGEN_API $url_api" "azurerm_container_app.web $IMAGEN_WEB $url_web"; do
+                    read -r direccion esperada url <<< "$app"
                     id="$(id_de "$direccion")"
-                    [[ "$id" =~ $base/containerApps/[^/]+$ ]] || fallo "el estado no da el id de $direccion en AZURE_SUSCRIPCION: $id"
+                    [[ "$id" =~ $base/containerApps/[^/]+$ ]] || fallo "el estado no da el id de $direccion en AZURE_SUSCRIPCION"
                     imagen="$(az containerapp show --ids "$id" --query 'properties.template.containers[0].image' --output tsv)"
                     [ "$imagen" = "$esperada" ] || fallo "$direccion tiene $imagen y no $esperada"
                     limite=$((SECONDS + ESPERA))
@@ -356,8 +373,7 @@ jobs:
                       [ "$SECONDS" -lt "$limite" ] || fallo "la revisión $ultima de $direccion no quedó lista en $ESPERA s"
                       sleep "$PAUSA"
                     done
-                    url="$(tofu output -raw "$salida")"
-                    [[ "$url" =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fallo "la salida $salida no es una dirección https: $url"
+                    [[ "$url" =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || fallo "la dirección de $direccion no es https: $url"
                     limite=$((SECONDS + ESPERA))
                     until respuesta="$(curl --fail --silent --show-error --proto '=https' --max-time 30 "$url/salud")" \
                         && [ "$(printf '%s' "$respuesta" | tr -d '[:space:]')" = '{"estado":"ok"}' ]; do
@@ -369,7 +385,7 @@ jobs:
                   {
                     echo "## Probado en $AMBIENTE"
                     echo
-                    echo "caj-migrar terminó bien y caj-tareas tiene \`$IMAGEN_API\`."
+                    echo "caj-migrar terminó bien, caj-tareas tiene \`$IMAGEN_API\` y caj-psql, \`$IMAGEN_PSQL\`."
                     echo
                     echo "| App | Imagen | Revisión lista | Salud |"
                     echo "|---|---|---|---|"
@@ -377,9 +393,10 @@ jobs:
                   } > "$TRABAJO/probado.md"
                   echo "##vso[task.uploadsummary]$TRABAJO/probado.md"
 
-            # Siempre, también si un paso falló o la corrida se canceló: deja PostgreSQL como estaba antes del despliegue.
+            # Siempre que el pipeline haya encendido PostgreSQL, también si un paso falló o la corrida se canceló: lo deja como estaba.
+            # Si no lo encendió (estaba encendido, otro ambiente, o la corrida falló antes), este paso no corre ni entra a Azure.
             - task: AzureCLI@2
-              condition: always()
+              condition: and(always(), eq(variables['POSTGRES_ENCENDIDO_POR_EL_PIPELINE'], 'true'))
               displayName: PostgreSQL queda como estaba (apagado si lo encendió el pipeline)
               env:
                 AZURE_SUSCRIPCION: $(AZURE_SUSCRIPCION)
@@ -398,11 +415,11 @@ jobs:
                   if [ -f "$MARCA" ]; then
                     id="$(cat "$MARCA")"
                     [[ "$id" =~ ^/subscriptions/$AZURE_SUSCRIPCION/resourceGroups/[^/]+/providers/Microsoft\.DBforPostgreSQL/flexibleServers/[a-z0-9-]+$ ]] \
-                      || fallo "la marca no tiene el id de un servidor de PostgreSQL de AZURE_SUSCRIPCION: $id"
+                      || fallo "la marca no tiene el id de un servidor de PostgreSQL de AZURE_SUSCRIPCION"
                     estado="$(az postgres flexible-server show --ids "$id" --query state --output tsv)"
                     if [ "$estado" != Stopped ]; then
                       az postgres flexible-server stop --ids "$id" --output none \
-                        || fallo "no se pudo apagar PostgreSQL ($id, estado «$estado»): hay que apagarlo a mano"
+                        || fallo "no se pudo apagar PostgreSQL (estado «$estado»): hay que apagarlo a mano"
                     fi
                     estado="$(az postgres flexible-server show --ids "$id" --query state --output tsv)"
                     [ "$estado" = Stopped ] || fallo "PostgreSQL quedó «$estado» y no apagado: hay que apagarlo a mano"

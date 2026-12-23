@@ -65,6 +65,7 @@ BASE = f"/subscriptions/{SUS}/resourceGroups/{GRUPO}/providers"
 ID_PG = f"{BASE}/Microsoft.DBforPostgreSQL/flexibleServers/psql-prueba-x"
 ID_MIGRAR = f"{BASE}/Microsoft.App/jobs/caj-migrar-prueba"
 ID_TAREAS = f"{BASE}/Microsoft.App/jobs/caj-tareas-prueba"
+ID_PSQL = f"{BASE}/Microsoft.App/jobs/caj-psql-prueba"
 ID_API = f"{BASE}/Microsoft.App/containerApps/ca-api-prueba"
 ID_WEB = f"{BASE}/Microsoft.App/containerApps/ca-web-prueba"
 URL_API = "https://ca-api-prueba.x1.region.azurecontainerapps.io"
@@ -74,12 +75,43 @@ WEB_NUEVA = "ghcr.io/alcanzamos/alcanzamos-web@sha256:" + "b2" * 32
 API_VIEJA = "ghcr.io/alcanzamos/alcanzamos-api@sha256:" + "c3" * 32
 WEB_VIEJA = "ghcr.io/alcanzamos/alcanzamos-web@sha256:" + "d4" * 32
 PSQL = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:" + "e5" * 32
+PSQL_VIEJA = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:" + "f6" * 32
 # Valor de prueba del token federado: no es un token de nada.
 TOKEN = "zzzz-token-federado-falso-zzzz"
 CORRIDA = "4242"
 VERSION = "v1.2.3"
+# El archivo seguro del ambiente: sin imágenes (las tres salen del artefacto).
 DATOS_DEL_AMBIENTE = (f'ambiente = "uat"\nsubscription_id = "{SUS}"\ntenant_id = "{INQ}"\nubicacion = "region-de-prueba"\n'
-                      f'ghcr_usuario = "dueno"\nimagen_psql = "{PSQL}"\npresupuesto_del_grupo_usd = 10\n')
+                      'ghcr_usuario = "dueno"\npresupuesto_del_grupo_usd = 10\n')
+# La condición del último paso: corre siempre, pero solo si el pipeline encendió PostgreSQL (si no, ni entra a Azure).
+CONDICION_APAGAR = "and(always(), eq(variables['POSTGRES_ENCENDIDO_POR_EL_PIPELINE'], 'true'))"
+PUBLICAR = CARPETA / "plantillas" / "imagenes" / "publicar.yml"
+
+
+def tfvars_de(api=API_NUEVA, web=WEB_NUEVA, psql=PSQL):
+    """imagenes.tfvars como lo arma plantillas/imagenes/publicar.yml."""
+    return f'imagen_api = "{api}"\nimagen_web = "{web}"\nimagen_psql = "{psql}"\n'
+
+
+def json_de(commit, **cambios):
+    """imagenes.json como lo arma plantillas/imagenes/publicar.yml, con `cambios` (None quita la clave)."""
+    datos = {"version": VERSION, "commit": commit, "imagen_api": API_NUEVA, "imagen_web": WEB_NUEVA, "imagen_psql": PSQL, **cambios}
+    return json.dumps({k: v for k, v in datos.items() if v is not None}, indent=2) + "\n"
+
+
+def artefacto_de_publicar(commit):
+    """El artefacto que arman los printf de verdad de plantillas/imagenes/publicar.yml: de la primera línea `printf 'imagen_api` a la
+    que termina en `> "$SALIDA/imagenes.json"`, corridas con bash. Si publicar.yml cambia el formato, el despliegue lo tiene que leer."""
+    lineas = PUBLICAR.read_text(encoding="utf-8").splitlines()
+    inicio = next(i for i, l in enumerate(lineas) if l.strip().startswith("printf 'imagen_api"))
+    fin = next(i for i in range(inicio, len(lineas)) if lineas[i].rstrip().endswith('> "$SALIDA/imagenes.json"'))
+    script = "set -euo pipefail\n" + textwrap.dedent("\n".join(lineas[inicio:fin + 1])) + "\n"
+    with tempfile.TemporaryDirectory() as salida:
+        entorno = {"PATH": os.environ["PATH"], "LANG": "C.UTF-8", "SALIDA": salida, "api": API_NUEVA, "web": WEB_NUEVA, "psql": PSQL,
+                   "version": VERSION, "commit": commit}
+        subprocess.run(["bash", "-c", script], env=entorno, capture_output=True, text=True, stdin=subprocess.DEVNULL, check=True,
+                       timeout=30)
+        return {n: (pathlib.Path(salida) / n).read_text(encoding="utf-8") for n in ("imagenes.tfvars", "imagenes.json")}
 
 
 # --- lectura de los YAML -------------------------------------------------------------------------------------------------------
@@ -289,6 +321,16 @@ def revisar_plantillas(textos, versiones):
     for clave in ("pool", "condition", "continueOnError", "dependsOn"):
         if clave in trabajo:
             fallas.append(f"{AMBIENTE}: el trabajo no lleva `{clave}`")
+    if (trabajo.get("timeoutInMinutes"), trabajo.get("cancelTimeoutInMinutes")) != ("60", "15"):
+        fallas.append(f"{AMBIENTE}: el trabajo lleva timeoutInMinutes: 60 y cancelTimeoutInMinutes: 15 (para apagar PostgreSQL al cancelar)")
+    # AZURE_SUSCRIPCION y AZURE_INQUILINO son variables secretas del grupo: solo llegan por `env:` con su mismo nombre.
+    for ruta in (AMBIENTE, APLICAR):
+        for linea in textos[ruta].splitlines():
+            for variable in ("AZURE_SUSCRIPCION", "AZURE_INQUILINO"):
+                if f"$({variable})" in linea and linea.strip() != f"{variable}: $({variable})":
+                    fallas.append(f"{ruta}: {variable} es secreta: solo va en `env:` como `{variable}: $({variable})`: {linea.strip()}")
+            if re.search(r'(fallo|echo) "[^"]*\$\{?id\b', linea):
+                fallas.append(f"{ruta}: un mensaje no imprime el id de un recurso (lleva la suscripción): {linea.strip()}")
     if set(trabajo["strategy"]) != {"runOnce"} or set(trabajo["strategy"]["runOnce"]) != {"deploy"}:
         fallas.append(f"{AMBIENTE}: solo runOnce con deploy (sin ganchos que corran otros pasos)")
     # OpenTofu: lo mismo que plantillas/infra.yml y lo que exige infra/azure.
@@ -309,8 +351,8 @@ def revisar_plantillas(textos, versiones):
         nombre = paso.get("displayName") or f"paso {n + 1}"
         ultimo = n == len(pasos) - 1
         condicion = paso.get("condition")
-        if ultimo and condicion != "always()":
-            fallas.append(f"{AMBIENTE}: el último paso (apagar PostgreSQL) corre siempre: condition: always()")
+        if ultimo and condicion != CONDICION_APAGAR:
+            fallas.append(f"{AMBIENTE}: el último paso (apagar PostgreSQL) lleva condition: {CONDICION_APAGAR}")
         if not ultimo and condicion is not None:
             fallas.append(f"{AMBIENTE}: {nombre}: solo el último paso lleva condición; este tiene {condicion}")
         for clave in ("continueOnError", "enabled", "retryCountOnTaskFailure"):
@@ -500,7 +542,7 @@ elif argv[0] == "apply":
         if direccion in m["apply_omite"]:
             continue
         if direccion.startswith("azurerm_container_app_job."):
-            m["trabajos"][ident]["imagen"] = plan["variables"]["imagen_api"]
+            m["trabajos"][ident]["imagen"] = plan["variables"]["imagen_psql" if direccion.endswith(".psql") else "imagen_api"]
         elif direccion.startswith("azurerm_container_app."):
             app = m["apps"][ident]
             app["imagen"] = plan["variables"]["imagen_" + ("api" if direccion.endswith(".api") else "web")]
@@ -564,21 +606,20 @@ class Banco:
                           "resources.pipeline.imagenes.runID": CORRIDA, "AZURE_SUSCRIPCION": SUS, "AZURE_INQUILINO": INQ,
                           "ESTADO_GRUPO": "rg-estado-prueba", "ESTADO_CUENTA": "stestadoprueba"},
             "parametros": None,
-            "artefacto": {"imagenes.tfvars": f'imagen_api = "{API_NUEVA}"\nimagen_web = "{WEB_NUEVA}"\n',
-                          "imagenes.json": json.dumps({"version": VERSION, "commit": self.head, "imagen_api": API_NUEVA,
-                                                       "imagen_web": WEB_NUEVA}, indent=2) + "\n"},
+            "artefacto": {"imagenes.tfvars": tfvars_de(), "imagenes.json": json_de(self.head)},
             "seguros": {"uat.tfvars": DATOS_DEL_AMBIENTE},
             "mundo": {
                 "token": TOKEN, "cliente": CLIENTE, "sesion": {"suscripcion": SUS, "inquilino": INQ},
                 "postgres": {"id": ID_PG, "estado": "Stopped"},
-                "trabajos": {ID_MIGRAR: {"imagen": API_VIEJA}, ID_TAREAS: {"imagen": API_VIEJA}},
+                "trabajos": {ID_MIGRAR: {"imagen": API_VIEJA}, ID_TAREAS: {"imagen": API_VIEJA}, ID_PSQL: {"imagen": PSQL_VIEJA}},
                 "apps": {ID_API: {"imagen": API_VIEJA, "ultima": "rev-0", "lista": "rev-0"},
                          ID_WEB: {"imagen": WEB_VIEJA, "ultima": "rev-0", "lista": "rev-0"}},
                 "ejecuciones": ["Running", "Succeeded"],
                 "salud": {URL_API + "/salud": '{"estado":"ok"}', URL_WEB + "/salud": '{"estado":"ok"}\n'},
                 "cambios": [{"address": "azurerm_container_app.api", "type": "azurerm_container_app", "change": {"actions": ["update"]}}],
                 "estado": {"azurerm_postgresql_flexible_server.datos": ID_PG, "azurerm_container_app_job.migrar": ID_MIGRAR,
-                           "azurerm_container_app_job.tareas": ID_TAREAS, "azurerm_container_app.api": ID_API,
+                           "azurerm_container_app_job.tareas": ID_TAREAS, "azurerm_container_app_job.psql": ID_PSQL,
+                           "azurerm_container_app.api": ID_API,
                            "azurerm_container_app.web": ID_WEB},
                 "salidas": {"id_de_postgres": ID_PG, "url_del_api": URL_API, "url_de_la_web": URL_WEB},
                 "fallar": [], "apply_omite": [], "revision_no_lista": [], "planes": [], "aplicados": [],
@@ -609,7 +650,7 @@ class Banco:
         fallo = False
         for n, paso in enumerate(pasos):
             nombre = paso.get("displayName") or next(iter(paso))
-            if not (paso.get("condition") == "always()" or (not fallo and paso.get("condition") in (None, "succeeded()"))):
+            if not corre(paso.get("condition"), fallo, variables):
                 resultado["pasos"].append((nombre, "saltado"))
                 continue
             entorno = dict(base)
@@ -665,7 +706,22 @@ class Banco:
         resultado["registro"] = [l for i, l in enumerate(lineas) if i == 0 or l != lineas[i - 1]]
         resultado["llamadas"] = [json.loads(l) for l in llamadas.read_text(encoding="utf-8").splitlines()] if llamadas.is_file() else []
         resultado.update(mundo=final, init=final.get("init"), planes=final["planes"], fallo=fallo)
+        # El token federado solo puede estar en la Azure simulada (mundo.json): en ningún archivo que deja la corrida.
+        resultado["archivos_con_token"] = sorted(str(a.relative_to(caso)) for a in caso.rglob("*")
+                                                 if a.is_file() and a != mundo_ruta and TOKEN in a.read_text(encoding="utf-8", errors="replace"))
         return resultado
+
+
+def corre(condicion, fallo, variables):
+    """Si el agente corre un paso con esa condición: la de siempre (succeeded()), always() o la del último paso."""
+    if condicion in (None, "succeeded()"):
+        return not fallo
+    if condicion == "always()":
+        return True
+    m = re.fullmatch(r"and\(always\(\), eq\(variables\['([\w.]+)'\], '(\w+)'\)\)", condicion)
+    if m:
+        return variables.get(m.group(1), "").lower() == m.group(2).lower()
+    raise ValueError(f"condición que la prueba no sabe evaluar: {condicion}")
 
 
 # --- casos de ejecución ---------------------------------------------------------------------------------------------------------
@@ -719,10 +775,12 @@ def casos(banco):
                                   f"-backend-config=tenant_id={INQ}"]
                 and r["mundo"]["postgres"]["estado"] == "Stopped"
                 and [r["mundo"]["apps"][i]["imagen"] for i in (ID_API, ID_WEB)] == [API_NUEVA, WEB_NUEVA]
-                and [r["mundo"]["trabajos"][i]["imagen"] for i in (ID_MIGRAR, ID_TAREAS)] == [API_NUEVA, API_NUEVA]
+                and [r["mundo"]["trabajos"][i]["imagen"] for i in (ID_MIGRAR, ID_TAREAS, ID_PSQL)] == [API_NUEVA, API_NUEVA, PSQL]
+                and r["archivos_con_token"] == []
                 and set(r["conexiones"]) == {CONEXION} and len(r["conexiones"]) == 8
                 and TOKEN not in r["salida"] and not any(TOKEN in " ".join(l["argv"]) for l in r["llamadas"])
-                and any(CORRIDA in s and VERSION in s and banco.head in s and API_NUEVA in s and WEB_NUEVA in s for s in r["resumenes"])
+                and any(CORRIDA in s and VERSION in s and banco.head in s and API_NUEVA in s and WEB_NUEVA in s and PSQL in s
+                        for s in r["resumenes"])
                 and any("/salud" in s and API_NUEVA in s for s in r["resumenes"][1:]))
 
     pg_estado = lambda estado: con(mundo__postgres={"id": ID_PG, "estado": estado})
@@ -730,8 +788,9 @@ def casos(banco):
     return [
         ("una corrida buena enciende PostgreSQL, migra con la imagen nueva antes de tocar ca-api, aplica ca-api y después todo, "
          "comprueba /salud y lo apaga", con(), feliz),
-        ("con PostgreSQL ya encendido, lo deja encendido", pg_estado("Ready"),
-         lambda r: not r["fallo"] and r["registro"] == orden_feliz(False) and r["mundo"]["postgres"]["estado"] == "Ready"),
+        ("con PostgreSQL ya encendido, lo deja encendido y el último paso no entra a Azure", pg_estado("Ready"),
+         lambda r: not r["fallo"] and r["registro"] == orden_feliz(False) and r["mundo"]["postgres"]["estado"] == "Ready"
+         and len(r["conexiones"]) == 7 and r["pasos"][-1][1] == "saltado"),
         ("PostgreSQL arrancando falla antes del primer plan y no lo apaga", pg_estado("Starting"),
          falla_en("PostgreSQL está", lambda r: r["registro"] == ["tofu init"] and r["mundo"]["postgres"]["estado"] == "Starting")),
         ("PostgreSQL deteniéndose falla antes del primer plan", pg_estado("Stopping"),
@@ -753,6 +812,18 @@ def casos(banco):
          falla_en("azurerm_container_app.web tiene", apagado_al_final)),
         ("caj-tareas sin el digest nuevo falla", con(mundo__apply_omite=["azurerm_container_app_job.tareas"]),
          falla_en("azurerm_container_app_job.tareas tiene")),
+        ("caj-psql sin el digest del artefacto falla", con(mundo__apply_omite=["azurerm_container_app_job.psql"]),
+         falla_en("azurerm_container_app_job.psql tiene", apagado_al_final)),
+        ("un apagado de PostgreSQL que falla deja la corrida en rojo y pide apagarlo a mano", con(mundo__fallar=["postgres stop"]),
+         falla_en("hay que apagarlo a mano", lambda r: "tofu apply todo" in r["registro"] and r["pasos"][-1][1] == "falla")),
+        ("id_de_postgres de otra suscripción falla sin encenderlo",
+         con(mundo__salidas={"id_de_postgres": ID_PG.replace(SUS, OTRO), "url_del_api": URL_API, "url_de_la_web": URL_WEB}),
+         falla_en("id_de_postgres no es un servidor", lambda r: "postgres start" not in r["registro"] and OTRO not in r["salida"])),
+        ("caj-migrar de otra suscripción en el estado falla sin arrancarlo",
+         lambda esc: (esc["mundo"]["estado"].update({"azurerm_container_app_job.migrar": ID_MIGRAR.replace(SUS, OTRO)}),
+                      esc["mundo"]["trabajos"].update({ID_MIGRAR.replace(SUS, OTRO): {"imagen": API_VIEJA}})),
+         falla_en("el estado no da el id de caj-migrar", lambda r: not any(l.startswith("migrar ") for l in r["registro"])
+                  and OTRO not in r["salida"])),
         ("una revisión de ca-api que no queda lista falla", con(mundo__revision_no_lista=["azurerm_container_app.api"]),
          falla_en("no quedó lista", apagado_al_final)),
         ("un plan que reemplaza PostgreSQL no se aplica",
@@ -762,8 +833,12 @@ def casos(banco):
         ("un plan que borra el Key Vault no se aplica",
          con(mundo__cambios=[{"address": "azurerm_key_vault.secretos", "type": "azurerm_key_vault", "change": {"actions": ["delete"]}}]),
          falla_en("el plan migrar no se aplica", nada_aplicado)),
-        ("una corrida a mano falla sin entrar a Azure", con(variables__Build_Reason="Manual"),
-         falla_en("la corrida no la disparó", sin_tofu_ni_azure)),
+        ("un plan que reemplaza la base de PostgreSQL no se aplica",
+         con(mundo__cambios=[{"address": "azurerm_postgresql_flexible_server_database.alcanzamos",
+                              "type": "azurerm_postgresql_flexible_server_database", "change": {"actions": ["create", "delete"]}}]),
+         falla_en("el plan migrar no se aplica", nada_aplicado)),
+        ("una corrida a mano falla sin entrar a Azure, ni siquiera para apagar PostgreSQL", con(variables__Build_Reason="Manual"),
+         falla_en("la corrida no la disparó", sin_tofu_ni_azure, lambda r: r["conexiones"] == [])),
         ("una corrida de la etiqueta (no del recurso) falla", con(variables__Build_Reason="IndividualCI"), falla_en("la corrida no la disparó")),
         ("una corrida programada falla", con(variables__Build_Reason="Schedule"), falla_en("la corrida no la disparó")),
         ("una corrida sobre main falla", rama("refs/heads/main"), falla_en("la corrida no es de la etiqueta", sin_tofu_ni_azure)),
@@ -778,32 +853,49 @@ def casos(banco):
         ("sin el id de la corrida de imagenes falla", con(variables__resources_pipeline_imagenes_runID="$(resources.pipeline.imagenes.runID)"),
          falla_en("falta el id de la corrida")),
         ("un artefacto de otra versión falla",
-         con(artefacto__imagenes_json=json.dumps({"version": "v1.2.2", "commit": banco.head, "imagen_api": API_NUEVA, "imagen_web": WEB_NUEVA})),
+         con(artefacto__imagenes_json=json_de(banco.head, version="v1.2.2")),
          falla_en("el artefacto es de la versión", sin_tofu_ni_azure)),
         ("un artefacto de otro commit falla",
-         con(artefacto__imagenes_json=json.dumps({"version": VERSION, "commit": "f" * 40, "imagen_api": API_NUEVA, "imagen_web": WEB_NUEVA})),
+         con(artefacto__imagenes_json=json_de("f" * 40)),
          falla_en("el checkout no está en el commit")),
         ("digests distintos en imagenes.json e imagenes.tfvars fallan",
-         con(artefacto__imagenes_json=json.dumps({"version": VERSION, "commit": banco.head, "imagen_api": API_VIEJA, "imagen_web": WEB_NUEVA})),
+         con(artefacto__imagenes_json=json_de(banco.head, imagen_api=API_VIEJA)), falla_en("no traen los mismos digests")),
+        ("otro imagen_psql en imagenes.json falla", con(artefacto__imagenes_json=json_de(banco.head, imagen_psql=PSQL_VIEJA)),
          falla_en("no traen los mismos digests")),
+        ("un imagenes.json sin imagen_psql (el formato anterior) falla", con(artefacto__imagenes_json=json_de(banco.head, imagen_psql=None)),
+         falla_en("imagenes.json no se puede leer")),
         ("un imagenes.json con otra clave falla",
-         con(artefacto__imagenes_json=json.dumps({"version": VERSION, "commit": banco.head, "imagen_api": API_NUEVA, "imagen_web": WEB_NUEVA,
-                                                  "otra": "x"})), falla_en("imagenes.json no se puede leer")),
+         con(artefacto__imagenes_json=json_de(banco.head, otra="x")), falla_en("imagenes.json no se puede leer")),
         ("una imagen por etiqueta en imagenes.tfvars falla",
-         con(artefacto__imagenes_tfvars=f'imagen_api = "ghcr.io/alcanzamos/alcanzamos-api:{VERSION}"\nimagen_web = "{WEB_NUEVA}"\n'),
+         con(artefacto__imagenes_tfvars=tfvars_de(api=f"ghcr.io/alcanzamos/alcanzamos-api:{VERSION}")),
          falla_en("imagen_api no es alcanzamos-api por digest")),
-        ("la web en el lugar del API falla",
-         con(artefacto__imagenes_tfvars=f'imagen_api = "{WEB_NUEVA}"\nimagen_web = "{WEB_NUEVA}"\n'), falla_en("imagen_api no es")),
+        ("la web en el lugar del API falla", con(artefacto__imagenes_tfvars=tfvars_de(api=WEB_NUEVA)), falla_en("imagen_api no es")),
+        ("imagen_psql por etiqueta en imagenes.tfvars falla",
+         con(artefacto__imagenes_tfvars=tfvars_de(psql="ghcr.io/alcanzamos/alcanzamos-psql:18")),
+         falla_en("imagen_psql no es alcanzamos-psql por digest")),
+        ("la imagen oficial de Docker Hub como imagen_psql falla",
+         con(artefacto__imagenes_tfvars=tfvars_de(psql="docker.io/library/postgres@sha256:" + "e5" * 32)), falla_en("imagen_psql no es")),
         ("una línea de más en imagenes.tfvars falla",
-         con(artefacto__imagenes_tfvars=f'imagen_api = "{API_NUEVA}"\nimagen_web = "{WEB_NUEVA}"\nimagen_psql = "{PSQL}"\n'),
+         con(artefacto__imagenes_tfvars=tfvars_de() + 'ambiente = "produccion"\n'), falla_en("imagenes.tfvars tiene que traer exactamente")),
+        ("imagenes.tfvars sin imagen_psql (el formato anterior) falla",
+         con(artefacto__imagenes_tfvars=f'imagen_api = "{API_NUEVA}"\nimagen_web = "{WEB_NUEVA}"\n'),
          falla_en("imagenes.tfvars tiene que traer exactamente")),
-        ("sin imagenes.json falla", con(artefacto={"imagenes.tfvars": f'imagen_api = "{API_NUEVA}"\nimagen_web = "{WEB_NUEVA}"\n'}),
-         falla_en("falta imagenes.tfvars o imagenes.json")),
+        ("sin imagenes.json falla", con(artefacto={"imagenes.tfvars": tfvars_de()}), falla_en("falta imagenes.tfvars o imagenes.json")),
+        ("el artefacto que arman los printf de verdad de imagenes/publicar.yml se despliega",
+         con(artefacto=artefacto_de_publicar(banco.head)),
+         lambda r: not r["fallo"] and r["registro"] == orden_feliz()
+         and all((p["variables"]["imagen_api"], p["variables"]["imagen_web"], p["variables"]["imagen_psql"]) == (API_NUEVA, WEB_NUEVA, PSQL)
+                 for p in r["planes"])),
         ("uat.tfvars con imagen_api falla antes de iniciar OpenTofu",
          con(seguros={"uat.tfvars": DATOS_DEL_AMBIENTE + f'imagen_api = "{API_VIEJA}"\n'}),
          falla_en("uat.tfvars no puede traer imagen_api", lambda r: not r["init"])),
         ("uat.tfvars con imagen_web sangrada falla", con(seguros={"uat.tfvars": DATOS_DEL_AMBIENTE + f'  imagen_web="{WEB_VIEJA}"\n'}),
-         falla_en("no puede traer imagen_api ni imagen_web")),
+         falla_en("no puede traer imagen_api, imagen_web ni imagen_psql")),
+        ("uat.tfvars con imagen_psql falla antes de iniciar OpenTofu", con(seguros={"uat.tfvars": DATOS_DEL_AMBIENTE + f'imagen_psql = "{PSQL_VIEJA}"\n'}),
+         falla_en("no puede traer imagen_api, imagen_web ni imagen_psql", lambda r: not r["init"])),
+        ("uat.tfvars con ambiente produccion igual despliega uat (gana el parámetro)",
+         con(seguros={"uat.tfvars": DATOS_DEL_AMBIENTE.replace('ambiente = "uat"', 'ambiente = "produccion"')}),
+         lambda r: not r["fallo"] and all(p["variables"]["ambiente"] == "uat" for p in r["planes"]) and "-backend-config=key=uat.tfstate" in r["init"]),
         ("sin uat.tfvars falla", con(seguros={}), lambda r: r["fallo"] and not r["init"]),
         ("uat.tfvars con otra suscripción falla antes de iniciar OpenTofu",
          con(seguros={"uat.tfvars": DATOS_DEL_AMBIENTE.replace(SUS, OTRO)}), falla_en("subscription_id de uat.tfvars", lambda r: not r["init"])),
@@ -889,19 +981,25 @@ MUTACIONES = (
     (AMBIENTE, '[ "$MOTIVO" = ResourceTrigger ] \\', '[ "$MOTIVO" = ResourceTrigger ] || [ "$MOTIVO" = Manual ] \\', 'una corrida a mano'),
     (AMBIENTE, r"version='^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'", "version='^refs/tags/v'", 'v1.2.3-rc.1'),
     (AMBIENTE, '[ "$RAMA" = "$RAMA_IMAGENES" ] || fallo', '[ -n "$RAMA" ] || fallo', 'una corrida sobre main'),
-    (AMBIENTE, '[ "${#lineas[@]}" -eq 2 ] || fallo', '[ "${#lineas[@]}" -ge 2 ] || fallo', 'una línea de más'),
+    (AMBIENTE, '[ "${#lineas[@]}" -eq 3 ] || fallo', '[ "${#lineas[@]}" -ge 3 ] || fallo', 'una línea de más'),
+    (AMBIENTE, '[ "${#lineas[@]}" -eq 3 ] || fallo', '[ "${#lineas[@]}" -ge 2 ] || fallo', 'sin imagen_psql (el formato anterior) falla'),
+    (AMBIENTE, r"""patron_psql='^imagen_psql = "(ghcr\.io/alcanzamos/alcanzamos-psql@sha256:[0-9a-f]{64})"$'""",
+     """patron_psql='^imagen_psql = "(.*)"$'""", 'imagen_psql por etiqueta'),
+    (AMBIENTE, '[ "${campos[4]}" = "$psql" ]', "true", 'otro imagen_psql en imagenes.json'),
     (AMBIENTE, r"""patron_api='^imagen_api = "(ghcr\.io/alcanzamos/alcanzamos-api@sha256:[0-9a-f]{64})"$'""",
      """patron_api='^imagen_api = "(.*)"$'""", 'una imagen por etiqueta'),
     (AMBIENTE, '[ "${campos[0]}" = "${RAMA_IMAGENES#refs/tags/}" ] \\', '[ -n "${campos[0]}" ] \\', 'un artefacto de otra versión'),
     (AMBIENTE, '[ "$(git rev-parse HEAD)" = "${campos[1]}" ]', "true", 'un artefacto de otro commit'),
-    (AMBIENTE, '[ "${campos[2]}" = "$api" ] && [ "${campos[3]}" = "$web" ] || fallo', "true || fallo", 'digests distintos'),
+    (AMBIENTE, '[ "${campos[2]}" = "$api" ] && [ "${campos[3]}" = "$web" ] && [ "${campos[4]}" = "$psql" ]', "true", 'digests distintos'),
     (AMBIENTE, "                set -euo pipefail\n                fallo() {", "                set -euxo pipefail\n                fallo() {", 'forma'),
     # La sesión, el archivo del ambiente y el estado.
     (AMBIENTE, '[ "$(az account show --query id --output tsv)" = "$AZURE_SUSCRIPCION" ]', '[ -n "$(az account show --query id --output tsv)" ]', 'otra suscripción'),
     (AMBIENTE, '[ "$(az account show --query tenantId --output tsv)" = "$AZURE_INQUILINO" ]',
      '[ -n "$(az account show --query tenantId --output tsv)" ]', 'otro inquilino'),
-    (AMBIENTE, """if grep -Eq '^[[:space:]]*"?imagen_(api|web)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then""",
-     """if grep -Eq '^imagen_(api|web) =' "$VARIABLES_DEL_AMBIENTE"; then""", 'imagen_web sangrada'),
+    (AMBIENTE, """if grep -Eq '^[[:space:]]*"?imagen_(api|web|psql)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then""",
+     """if grep -Eq '^imagen_(api|web|psql) =' "$VARIABLES_DEL_AMBIENTE"; then""", 'imagen_web sangrada'),
+    (AMBIENTE, """if grep -Eq '^[[:space:]]*"?imagen_(api|web|psql)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then""",
+     """if grep -Eq '^[[:space:]]*"?imagen_(api|web)"?[[:space:]]*=' "$VARIABLES_DEL_AMBIENTE"; then""", 'uat.tfvars con imagen_psql'),
     (AMBIENTE, '-backend-config="key=$AMBIENTE.tfstate"', '-backend-config="key=terraform.tfstate"', 'una corrida buena'),
     (AMBIENTE, "tofu init -input=false -lockfile=readonly -reconfigure", "tofu init -input=false -reconfigure", 'una corrida buena'),
     (AMBIENTE, "visibleAzLogin: false", "visibleAzLogin: true", 'forma'),
@@ -913,7 +1011,12 @@ MUTACIONES = (
     (AMBIENTE, 'if [ "$POSTGRES_APAGADO" != True ]; then', 'if [ "$POSTGRES_APAGADO" = True ]; then', 'una corrida buena'),
     (AMBIENTE, "                        printf '%s\\n' \"$id\" > \"$MARCA\"\n", "", 'una corrida buena'),
     (AMBIENTE, '                        fallo "PostgreSQL está', '                        echo "PostgreSQL está', 'PostgreSQL arrancando'),
-    (AMBIENTE, "              condition: always()\n", "", 'forma'),
+    (AMBIENTE, "              condition: " + CONDICION_APAGAR + "\n", "              condition: always()\n", 'forma'),
+    (AMBIENTE, "echo \"##vso[task.setvariable variable=POSTGRES_ENCENDIDO_POR_EL_PIPELINE]true\"\n", "", 'una corrida buena'),
+    (AMBIENTE, "    cancelTimeoutInMinutes: 15\n", "", 'forma'),
+    (AMBIENTE, '|| fallo "id_de_postgres no es un servidor', '|| echo "id_de_postgres no es un servidor', 'id_de_postgres de otra suscripción'),
+    (AMBIENTE, "[[ \"$id\" =~ ^/subscriptions/$AZURE_SUSCRIPCION/resourceGroups/([^/]+)/providers/Microsoft\\.App/jobs/([^/]+)$ ]]",
+     "[[ \"$id\" =~ ^/subscriptions/[^/]+/resourceGroups/([^/]+)/providers/Microsoft\\.App/jobs/([^/]+)$ ]]", 'caj-migrar de otra suscripción'),
     (AMBIENTE, 'if [ -f "$MARCA" ]; then', "if false; then", 'una corrida buena'),
     # Los tres planes y caj-migrar.
     (AMBIENTE, "                fase: migrar\n                objetivo: azurerm_container_app_job.migrar\n", "                fase: todo\n", 'forma'),
@@ -921,9 +1024,13 @@ MUTACIONES = (
     (AMBIENTE, '[ "$imagen" = "$IMAGEN_API" ] || fallo "caj-migrar no tiene', 'true || fallo "caj-migrar no tiene', 'caj-migrar sin la imagen'),
     (AMBIENTE, "Succeeded) break ;;", "Succeeded|Failed) break ;;", 'caj-migrar que falla'),
     # Lo desplegado.
-    (AMBIENTE, "for direccion in azurerm_container_app_job.migrar azurerm_container_app_job.tareas; do",
-     "for direccion in azurerm_container_app_job.migrar; do", 'caj-tareas sin el digest'),
-    (AMBIENTE, '[ "$imagen" = "$esperada" ] || fallo', "true || fallo", 'ca-web sin el digest'),
+    (AMBIENTE, ' "azurerm_container_app_job.tareas $IMAGEN_API"', "", 'caj-tareas sin el digest'),
+    (AMBIENTE, ' "azurerm_container_app_job.psql $IMAGEN_PSQL"', "", 'caj-psql sin el digest'),
+    (AMBIENTE, '[ "$imagen" = "$esperada" ] || fallo', "true || fallo", 'caj-psql sin el digest'),
+    (AMBIENTE, "az containerapp show --ids \"$id\" --query 'properties.template.containers[0].image' --output tsv)\"\n"
+               '                    [ "$imagen" = "$esperada" ] || fallo',
+     "az containerapp show --ids \"$id\" --query 'properties.template.containers[0].image' --output tsv)\"\n"
+     "                    true || fallo", 'ca-web sin el digest'),
     (AMBIENTE, '[ -n "$ultima" ] && [ "$ultima" = "$lista" ] && break', '[ -n "$ultima" ] && break', 'una revisión de ca-api'),
     (AMBIENTE, """= '{"estado":"ok"}' ]; do""", "!= '' ]; do", '/salud con otra respuesta'),
     (AMBIENTE, '"$url/salud")"', '"$url/")"', 'una corrida buena'),
@@ -935,6 +1042,9 @@ MUTACIONES = (
     (AMBIENTE, '[ -z "$valores" ] || [ "$valores" = "$esperado" ]', '[ -z "$valores" ] || true', 'uat.tfvars con otra suscripción'),
     (APLICAR, '"delete" in c["change"]["actions"]', '["delete"] == c["change"]["actions"]', 'reemplaza PostgreSQL'),
     (APLICAR, ', "azurerm_key_vault"}', "}", 'borra el Key Vault'),
+    (APLICAR, ' "azurerm_postgresql_flexible_server_database",', "", 'reemplaza la base de PostgreSQL'),
+    (APLICAR, '-var="ambiente=$AMBIENTE" ', "", 'ambiente produccion igual despliega uat'),
+    (APLICAR, "        tofu plan -input=false", '        env > "$TRABAJO/entorno.txt"\n        tofu plan -input=false', 'una corrida buena'),
     (APLICAR, '        if [ -n "$OBJETIVO" ]; then\n          objetivo=("-target=$OBJETIVO")\n        fi\n', "", 'una corrida buena'),
     (APLICAR, '|| fallo "el plan $FASE no se aplica"', "|| true", 'reemplaza PostgreSQL'),
 )
