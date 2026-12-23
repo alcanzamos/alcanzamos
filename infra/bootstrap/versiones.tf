@@ -15,10 +15,11 @@ terraform {
   backend "local" {}
 }
 
-# Los proveedores de recursos no se registran aquí: con una sola suscripción, los dos bootstraps serían dueños del
-# mismo registro. Los registra infra/suscripcion, una sola vez, antes de este bootstrap.
+# Los proveedores de recursos no se registran aquí: dos bootstraps en una suscripción serían dueños del mismo registro.
+# Los registra infra/suscripcion, una vez por suscripción, antes de este bootstrap.
 provider "azurerm" {
   features {}
   subscription_id                 = var.subscription_id
+  tenant_id                       = var.tenant_id
   resource_provider_registrations = "none"
 }

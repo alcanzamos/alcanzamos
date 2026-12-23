@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estiloDeTipografia } from '../fuentes';
 import type { Rutas } from '../navegacion/rutas';
+import { useTecladoAbierto } from '../teclado';
 import { textos } from '../textos/es.generated';
 import { tokens } from '../tokens/tokens.generated';
 import { IconoInicio, IconoMovimientos, IconoPresupuesto } from './Iconos';
@@ -22,8 +23,13 @@ const destinos: { lugar: Destino; nombre: string; Icono: ComponentType<{ color: 
 // Navegación inferior (E14-SDD 5.9): destinos de 64 de alto que se reparten el ancho. El activo lleva las tres señales a la
 // vez: el color `navegacion.activo`, la píldora `navegacion.indicador` tras el ícono y la etiqueta en seminegrita; los demás,
 // `navegacion.inactivo`. Tocar el destino activo no hace nada. En Inicio no lleva «Registrar» fijo encima (E14-PPN 4.1.2.9).
+// Mientras el teclado está abierto se oculta y vuelve al cerrarlo: el dueño, textual, «mientras el teclado esté abierto, la
+// navegación inferior se oculta, y vuelve al cerrarlo» (2026-12-22). En la sesión 8 del celular, sobre el teclado, dejaba a la
+// vista un tercio de la conversación.
 export function NavegacionInferior({ activo, navigation }: { activo: Destino; navigation: Navegacion }) {
   const margenes = useSafeAreaInsets();
+  const conTeclado = useTecladoAbierto();
+  if (conTeclado) return null;
   return (
     <View accessibilityRole="tablist" style={[estilos.barra, { paddingBottom: margenes.bottom }]}>
       {destinos.map(({ lugar, nombre, Icono, ir }) => {

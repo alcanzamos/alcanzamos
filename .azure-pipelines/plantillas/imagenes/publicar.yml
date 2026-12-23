@@ -1,13 +1,17 @@
-# Trabajo `publicar` del pipeline de imágenes (imagenes.yml): construye las dos imágenes, las sube a ghcr.io y deja sus digests.
-# Orden: se construyen las dos (construir.yml) antes de subir ninguna (subir.yml), para que un Dockerfile roto no deje una sola
-# imagen subida. Después, el resumen arma el artefacto `imagenes` con lo que leen la infraestructura y el despliegue:
-# - imagenes.tfvars: `imagen_api` e `imagen_web`, solo por digest (la forma que valida infra/azure/variables.tf);
-# - imagenes.json: la versión, el commit y los dos digests. El commit es el del checkout: Build.SourceVersion pelado hasta su commit
+# Trabajo `publicar` del pipeline de imágenes (imagenes.yml): construye las imágenes del API y de la web, copia la de PostgreSQL de
+# caj-psql, las sube a ghcr.io y deja los tres digests.
+# Orden: se construyen las dos (construir.yml) y se copia la de PostgreSQL (copiar.yml) antes de subir ninguna (subir.yml), para que
+# un Dockerfile roto o una diferencia en el digest de PostgreSQL no dejen una imagen subida. Después, el resumen arma el artefacto
+# `imagenes` con lo que leen la infraestructura y el despliegue:
+# - imagenes.tfvars: `imagen_api`, `imagen_web` e `imagen_psql`, solo por digest (la forma que valida infra/azure/variables.tf);
+#   falta una y no hay artefacto;
+# - imagenes.json: la versión, el commit y los tres digests. El commit es el del checkout: Build.SourceVersion pelado hasta su commit
 #   (con una etiqueta anotada o firmada puede ser el objeto de la etiqueta), igual que la etiqueta OCI `revision` de construir.yml;
 # - resumen.md: lo mismo en una tabla, que también se ve en la pestaña Extensions de la corrida (task.uploadsummary).
 # Al final, con condition: always(), se quitan por nombre las dos imágenes de esta versión, solo si llevan la etiqueta
 # `alcanzamos.ci=imagenes` (AGENTS.md: nunca prune), y se cierra otra vez la sesión de ghcr.io de la carpeta temporal. Las bases
-# fijadas por digest no se quitan: no guardan nada de la corrida (mantenimiento mensual, D-213).
+# fijadas por digest no se quitan: no guardan nada de la corrida (mantenimiento mensual, D-213). La copia de PostgreSQL no pasa por
+# el demonio del agente: no deja nada que quitar.
 jobs:
   - job: publicar
     displayName: Construir, subir y anotar los digests
@@ -26,6 +30,8 @@ jobs:
       - template: construir.yml
         parameters:
           nombre: web
+
+      - template: copiar.yml
 
       - template: subir.yml
         parameters:
@@ -47,14 +53,17 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$commit" ] || fallo "el clon no está en el commit de la etiqueta ($commit)"
           version="${RAMA#refs/tags/}"
           [ -f "$DIGESTS/imagen_api" ] && [ -f "$DIGESTS/imagen_web" ] || fallo "falta el digest de alguna de las dos imágenes"
+          [ -f "$DIGESTS/imagen_psql" ] || fallo "falta imagen_psql, el digest de la copia de PostgreSQL (copiar.yml)"
           api="$(cat "$DIGESTS/imagen_api")"
           web="$(cat "$DIGESTS/imagen_web")"
+          psql="$(cat "$DIGESTS/imagen_psql")"
           [[ "$api" =~ ^ghcr\.io/alcanzamos/alcanzamos-api@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_api no es alcanzamos-api por digest: $api"
           [[ "$web" =~ ^ghcr\.io/alcanzamos/alcanzamos-web@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_web no es alcanzamos-web por digest: $web"
+          [[ "$psql" =~ ^ghcr\.io/alcanzamos/alcanzamos-psql@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_psql no es alcanzamos-psql por digest: $psql"
           mkdir -p "$SALIDA"
-          printf 'imagen_api = "%s"\nimagen_web = "%s"\n' "$api" "$web" > "$SALIDA/imagenes.tfvars"
-          printf '{\n  "version": "%s",\n  "commit": "%s",\n  "imagen_api": "%s",\n  "imagen_web": "%s"\n}\n' \
-            "$version" "$commit" "$api" "$web" > "$SALIDA/imagenes.json"
+          printf 'imagen_api = "%s"\nimagen_web = "%s"\nimagen_psql = "%s"\n' "$api" "$web" "$psql" > "$SALIDA/imagenes.tfvars"
+          printf '{\n  "version": "%s",\n  "commit": "%s",\n  "imagen_api": "%s",\n  "imagen_web": "%s",\n  "imagen_psql": "%s"\n}\n' \
+            "$version" "$commit" "$api" "$web" "$psql" > "$SALIDA/imagenes.json"
           {
             echo "## Imágenes de $version"
             echo
@@ -64,6 +73,7 @@ jobs:
             echo "|---|---|"
             echo "| \`imagen_api\` | \`$api\` |"
             echo "| \`imagen_web\` | \`$web\` |"
+            echo "| \`imagen_psql\` | \`$psql\` |"
           } > "$SALIDA/resumen.md"
           cat "$SALIDA/imagenes.tfvars"
           echo "##vso[task.uploadsummary]$SALIDA/resumen.md"
@@ -72,7 +82,7 @@ jobs:
           COMMIT: $(Build.SourceVersion)
           DIGESTS: $(Agent.TempDirectory)/digests
           SALIDA: $(Agent.TempDirectory)/imagenes
-        displayName: Resumen y artefacto con imagen_api e imagen_web por digest
+        displayName: Resumen y artefacto con imagen_api, imagen_web e imagen_psql por digest
 
       - publish: $(Agent.TempDirectory)/imagenes
         artifact: imagenes
