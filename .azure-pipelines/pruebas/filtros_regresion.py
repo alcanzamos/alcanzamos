@@ -555,10 +555,11 @@ class PipelineDeImagenes(unittest.TestCase):
     """El pipeline de imágenes (solo etiquetas v*) queda fuera de D-183 y de la simulación de los filtros solo por su nombre
     (POR_ETIQUETA), y sus plantillas de plantillas/imagenes/ siguen bajo la regla del agente y la de nunca prune."""
 
-    def test_solo_imagenes_es_de_etiqueta(self):
-        self.assertEqual(filtros.POR_ETIQUETA, {"imagenes"})
-        # imagenes.yml no cumple D-183 (no lo necesita: no corre en PR); un pipeline por carpeta sigue obligado a cumplirlo.
+    def test_solo_imagenes_y_despliegue_son_de_etiqueta(self):
+        self.assertEqual(filtros.POR_ETIQUETA, {"imagenes", "despliegue"})
+        # Ninguno de los dos cumple D-183 (no lo necesitan: no corren en PR); un pipeline por carpeta sigue obligado a cumplirlo.
         self.assertNotEqual(filtros.disparadores(filtros.CARPETA.joinpath("imagenes.yml").read_text(encoding="utf-8")), [])
+        self.assertEqual(filtros.disparadores(filtros.CARPETA.joinpath("despliegue.yml").read_text(encoding="utf-8")), ["pr.drafts: false"])
         self.assertEqual(filtros.disparadores(filtros.CARPETA.joinpath("web.yml").read_text(encoding="utf-8")), [])
         self.assertEqual(filtros.disparadores("pr: none\npool:\n  name: x\n"), ["trigger: none", "pr.drafts: false"])
 
@@ -568,7 +569,8 @@ class PipelineDeImagenes(unittest.TestCase):
         plantilla de plantillas/imagenes/: la nombran con su ruta o con un `template:` relativo (`imagenes/…`, `../imagenes/…`)."""
         usos = []
         for ruta, texto in sorted(textos.items()):
-            if "/" not in ruta and pathlib.PurePosixPath(ruta).stem in filtros.POR_ETIQUETA:
+            # Solo imagenes.yml: el pipeline de despliegue tampoco puede usar las plantillas del token de escritura.
+            if ruta == "imagenes.yml":
                 continue
             usos += [(ruta, l.strip()) for l in filtros.sin_comentarios(texto)
                      if "plantillas/imagenes/" in l or ("template:" in l and "imagenes/" in l)]
@@ -578,15 +580,20 @@ class PipelineDeImagenes(unittest.TestCase):
         # Las plantillas de plantillas/imagenes/ (las del token de escritura) solo las usa su pipeline de etiqueta: un pipeline que
         # corre en PR, al fusionar o programado no las puede usar, ni directo ni por otra plantilla.
         textos = {r.relative_to(filtros.CARPETA).as_posix(): r.read_text(encoding="utf-8")
-                  for patron in ("*.yml", "plantillas/*.yml", "plantillas/pasos/*.yml") for r in filtros.CARPETA.glob(patron)}
+                  for patron in ("*.yml", "plantillas/*.yml", "plantillas/pasos/*.yml", "plantillas/despliegue/*.yml")
+                  for r in filtros.CARPETA.glob(patron)}
         self.assertIn("control.yml", textos)
         self.assertIn("plantillas/web.yml", textos)
         self.assertIn("plantillas/pasos/go.yml", textos)
+        self.assertIn("despliegue.yml", textos)
+        self.assertIn("plantillas/despliegue/ambiente.yml", textos)
         self.assertEqual(self.usos_de_plantillas_de_imagenes(textos), [])
         for ruta, linea in (("control.yml", "      - template: plantillas/imagenes/subir.yml"),
                             ("plantillas/web.yml", "      - template: imagenes/subir.yml"),
                             ("plantillas/web.yml", "      - template: ./imagenes/construir.yml"),
-                            ("plantillas/pasos/go.yml", "  - template: ../imagenes/subir.yml")):
+                            ("plantillas/pasos/go.yml", "  - template: ../imagenes/subir.yml"),
+                            ("despliegue.yml", "      - template: plantillas/imagenes/subir.yml"),
+                            ("plantillas/despliegue/ambiente.yml", "            - template: ../imagenes/subir.yml")):
             with self.subTest(ruta=ruta, linea=linea):
                 mutados = {**textos, ruta: textos[ruta] + linea + "\n"}
                 self.assertEqual(self.usos_de_plantillas_de_imagenes(mutados), [(ruta, linea.strip())])
@@ -604,6 +611,47 @@ class PipelineDeImagenes(unittest.TestCase):
         fallas = filtros.revisar_limpieza_docker({**plantillas, "plantillas/imagenes/publicar.yml": con_prune})
         self.assertEqual(len(fallas), 1)
         self.assertIn("prune", fallas[0])
+
+
+class PipelineDeDespliegue(unittest.TestCase):
+    """El pipeline de despliegue (lo dispara la corrida de imagenes de una etiqueta v*) queda fuera de D-183 y de la simulación
+    por su nombre (POR_ETIQUETA); su trabajo de despliegue (`- deployment:`) sigue bajo la regla del agente y la de nunca prune, y
+    sus plantillas, las que entran a Azure, solo las usa despliegue.yml."""
+
+    def test_el_trabajo_de_despliegue_entra_en_la_regla_del_agente(self):
+        plantillas = filtros.plantillas_yml()
+        ambiente = plantillas.get("plantillas/despliegue/ambiente.yml", "")
+        self.assertIn("  - deployment: ${{ parameters.ambiente }}\n", ambiente)
+        self.assertEqual(list(filtros.trabajos_de(ambiente)), ["${{ parameters.ambiente }}"])
+        self.assertEqual(filtros.revisar_agente(plantillas), [])
+        self.assertEqual(filtros.revisar_limpieza_docker(plantillas), [])
+        sin_limpiar = ambiente.replace("    workspace:\n      clean: all\n", "", 1)
+        fallas = filtros.revisar_agente({**plantillas, "plantillas/despliegue/ambiente.yml": sin_limpiar})
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("debe llevar `workspace: clean: all`", fallas[0])
+        con_pool = ambiente.replace("    timeoutInMinutes: 60\n", "    timeoutInMinutes: 60\n    pool:\n      vmImage: ubuntu-24.04\n", 1)
+        self.assertNotEqual(con_pool, ambiente)
+        fallas = filtros.revisar_agente({**plantillas, "plantillas/despliegue/ambiente.yml": con_pool})
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("fija su propio pool", fallas[0])
+
+    def test_solo_despliegue_usa_sus_plantillas(self):
+        # Las plantillas de plantillas/despliegue/ entran a Azure con la conexión de servicio: ningún otro pipeline las usa.
+        textos = {r.relative_to(filtros.CARPETA).as_posix(): r.read_text(encoding="utf-8") for r in filtros.CARPETA.rglob("*.yml")
+                  if "node_modules" not in r.parts}
+
+        def usos(textos):
+            return [(ruta, l.strip()) for ruta, texto in sorted(textos.items()) if ruta != "despliegue.yml"
+                    and not ruta.startswith("plantillas/despliegue/") for l in filtros.sin_comentarios(texto)
+                    if "plantillas/despliegue/" in l or ("template:" in l and "despliegue/" in l)]
+
+        self.assertIn("plantillas/despliegue/aplicar.yml", textos)
+        self.assertEqual(usos(textos), [])
+        for ruta, linea in (("control.yml", "      - template: plantillas/despliegue/ambiente.yml"),
+                            ("imagenes.yml", "      - template: plantillas/despliegue/ambiente.yml"),
+                            ("plantillas/infra.yml", "      - template: despliegue/aplicar.yml")):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(usos({**textos, ruta: textos[ruta] + linea + "\n"}), [(ruta, linea.strip())])
 
 
 class PipelineDeImagenesSegundaVerificacion(unittest.TestCase):
@@ -900,8 +948,8 @@ class CondicionesDeLaPlantillaDePasos(unittest.TestCase):
 
 class LaBarreraDeCadaModuloEntraEnMain(unittest.TestCase):
     """`main()` exige la revisión de api y de web/servidor en el PR y en la revisión diaria: corre sobre una copia de
-    .azure-pipelines con una sola revisión rota (sin los casos de ejecución de gitleaks, las citas, estas pruebas ni la prueba
-    del pipeline de imágenes, que busca la raíz del repositorio desde su propia ruta)."""
+    .azure-pipelines con una sola revisión rota (sin los casos de ejecución de gitleaks, las citas, estas pruebas ni las pruebas
+    de los pipelines de imágenes y de despliegue, que buscan la raíz del repositorio desde su propia ruta)."""
     PASOS = "plantillas/pasos/vulnerabilidades.yml"
 
     def main_con(self, ruta=None, viejo=None, nuevo=None):
@@ -914,7 +962,8 @@ class LaBarreraDeCadaModuloEntraEnMain(unittest.TestCase):
             with patch.object(filtros, "CARPETA", copia), patch.object(filtros, "probar_script_gitleaks", lambda *a, **k: []), \
                     patch.object(filtros, "revisar_mutaciones_script_gitleaks", lambda *a, **k: []), \
                     patch.object(filtros, "revisar_regresion", lambda: []), patch.object(filtros, "revisar_citas", lambda: []), \
-                    patch.object(filtros, "revisar_pipeline_de_imagenes", lambda: [], create=True), contextlib.redirect_stdout(salida):
+                    patch.object(filtros, "revisar_pipeline_de_imagenes", lambda: [], create=True), \
+                    patch.object(filtros, "revisar_pipeline_de_despliegue", lambda: [], create=True), contextlib.redirect_stdout(salida):
                 codigo = filtros.main()
         return codigo, salida.getvalue()
 

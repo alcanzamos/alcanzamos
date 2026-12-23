@@ -1,0 +1,63 @@
+# Un plan guardado de infra/azure (plantillas/despliegue/ambiente.yml lo usa tres veces, en orden: caj-migrar, ca-api y todo lo
+# demás, E11-INF 2.3 y 2.16). El plan se calcula y se muestra, se revisa y se aplica ese mismo archivo: nunca `-auto-approve` ni
+# un plan nuevo al aplicar. Los digests salen solo del artefacto: imagenes.tfvars va después del archivo del ambiente, y
+# `ambiente`, `subscription_id` y `tenant_id` van al final, desde el parámetro y el grupo de variables (en OpenTofu gana el último).
+# Antes de aplicar, falla si el plan borra o reemplaza PostgreSQL, su base o el Key Vault: eso nunca lo hace un despliegue.
+parameters:
+  - name: ambiente
+    type: string
+  - name: conexion
+    type: string
+  - name: fase
+    type: string
+    values:
+      - migrar
+      - api
+      - todo
+  # El recurso de -target; vacío en la fase `todo`.
+  - name: objetivo
+    type: string
+    default: ''
+
+steps:
+  - task: AzureCLI@2
+    displayName: Plan guardado de infra/azure (${{ parameters.fase }}), mostrado, revisado y aplicado
+    env:
+      AMBIENTE: ${{ parameters.ambiente }}
+      FASE: ${{ parameters.fase }}
+      OBJETIVO: ${{ parameters.objetivo }}
+      AZURE_SUSCRIPCION: $(AZURE_SUSCRIPCION)
+      AZURE_INQUILINO: $(AZURE_INQUILINO)
+      VARIABLES_DEL_AMBIENTE: $(variablesDelAmbiente.secureFilePath)
+      IMAGENES: $(Pipeline.Workspace)/imagenes/imagenes/imagenes.tfvars
+      TRABAJO: $(Agent.TempDirectory)/despliegue
+    inputs:
+      azureSubscription: ${{ parameters.conexion }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true
+      visibleAzLogin: false
+      workingDirectory: $(Build.SourcesDirectory)/infra/azure
+      inlineScript: |
+        set -euo pipefail
+        fallo() {
+          echo "##vso[task.logissue type=error]despliegue: $1"
+          exit 1
+        }
+        export ARM_USE_OIDC=true ARM_OIDC_TOKEN="$idToken" ARM_CLIENT_ID="$servicePrincipalId" ARM_TENANT_ID="$tenantId"
+        plan="$TRABAJO/$FASE.tfplan"
+        objetivo=()
+        if [ -n "$OBJETIVO" ]; then
+          objetivo=("-target=$OBJETIVO")
+        fi
+        tofu plan -input=false -lock-timeout=5m -out="$plan" "${objetivo[@]}" \
+          -var-file="$VARIABLES_DEL_AMBIENTE" -var-file="$IMAGENES" \
+          -var="ambiente=$AMBIENTE" -var="subscription_id=$AZURE_SUSCRIPCION" -var="tenant_id=$AZURE_INQUILINO"
+        tofu show -json "$plan" | python3 -I -c 'import json, sys
+        protegidos = {"azurerm_postgresql_flexible_server", "azurerm_postgresql_flexible_server_database", "azurerm_key_vault"}
+        cambios = json.load(sys.stdin).get("resource_changes", [])
+        borra = [c["address"] for c in cambios if c["type"] in protegidos and "delete" in c["change"]["actions"]]
+        if borra:
+            sys.exit("el plan borra o reemplaza " + ", ".join(borra) + ": eso no lo hace un despliegue")' \
+          || fallo "el plan $FASE no se aplica"
+        tofu apply -input=false -lock-timeout=5m "$plan"
