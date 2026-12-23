@@ -1,0 +1,114 @@
+# Trabajo `publicar` del pipeline de imágenes (imagenes.yml): construye las dos imágenes, las sube a ghcr.io y deja sus digests.
+# Orden: se construyen las dos (construir.yml) antes de subir ninguna (subir.yml), para que un Dockerfile roto no deje una sola
+# imagen subida. Después, el resumen arma el artefacto `imagenes` con lo que leen la infraestructura y el despliegue:
+# - imagenes.tfvars: `imagen_api` e `imagen_web`, solo por digest (la forma que valida infra/azure/variables.tf);
+# - imagenes.json: la versión, el commit y los dos digests. El commit es el del checkout: Build.SourceVersion pelado hasta su commit
+#   (con una etiqueta anotada o firmada puede ser el objeto de la etiqueta), igual que la etiqueta OCI `revision` de construir.yml;
+# - resumen.md: lo mismo en una tabla, que también se ve en la pestaña Extensions de la corrida (task.uploadsummary).
+# Al final, con condition: always(), se quitan por nombre las dos imágenes de esta versión, solo si llevan la etiqueta
+# `alcanzamos.ci=imagenes` (AGENTS.md: nunca prune), y se cierra otra vez la sesión de ghcr.io de la carpeta temporal. Las bases
+# fijadas por digest no se quitan: no guardan nada de la corrida (mantenimiento mensual, D-213).
+jobs:
+  - job: publicar
+    displayName: Construir, subir y anotar los digests
+    timeoutInMinutes: 30
+    # Espacio de trabajo limpio al empezar (control.yml explica por qué). Sin `pool`: lo fija imagenes.yml.
+    workspace:
+      clean: all
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - template: construir.yml
+        parameters:
+          nombre: api
+
+      - template: construir.yml
+        parameters:
+          nombre: web
+
+      - template: subir.yml
+        parameters:
+          nombre: api
+
+      - template: subir.yml
+        parameters:
+          nombre: web
+
+      - script: |
+          set -euo pipefail
+          fallo() {
+            echo "##vso[task.logissue type=error]resumen: $1"
+            exit 1
+          }
+          [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fallo "la corrida no es de una etiqueta de versión: $RAMA"
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || fallo "Build.SourceVersion no es un commit: $COMMIT"
+          commit="$(git rev-parse --verify --quiet "$COMMIT^{commit}")" || fallo "Build.SourceVersion no lleva a un commit del clon: $COMMIT"
+          [ "$(git rev-parse HEAD)" = "$commit" ] || fallo "el clon no está en el commit de la etiqueta ($commit)"
+          version="${RAMA#refs/tags/}"
+          [ -f "$DIGESTS/imagen_api" ] && [ -f "$DIGESTS/imagen_web" ] || fallo "falta el digest de alguna de las dos imágenes"
+          api="$(cat "$DIGESTS/imagen_api")"
+          web="$(cat "$DIGESTS/imagen_web")"
+          [[ "$api" =~ ^ghcr\.io/alcanzamos/alcanzamos-api@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_api no es alcanzamos-api por digest: $api"
+          [[ "$web" =~ ^ghcr\.io/alcanzamos/alcanzamos-web@sha256:[0-9a-f]{64}$ ]] || fallo "imagen_web no es alcanzamos-web por digest: $web"
+          mkdir -p "$SALIDA"
+          printf 'imagen_api = "%s"\nimagen_web = "%s"\n' "$api" "$web" > "$SALIDA/imagenes.tfvars"
+          printf '{\n  "version": "%s",\n  "commit": "%s",\n  "imagen_api": "%s",\n  "imagen_web": "%s"\n}\n' \
+            "$version" "$commit" "$api" "$web" > "$SALIDA/imagenes.json"
+          {
+            echo "## Imágenes de $version"
+            echo
+            echo "Commit \`$commit\`. Se despliegan por digest, nunca por la etiqueta (D-200 (8)(b))."
+            echo
+            echo "| Variable | Imagen |"
+            echo "|---|---|"
+            echo "| \`imagen_api\` | \`$api\` |"
+            echo "| \`imagen_web\` | \`$web\` |"
+          } > "$SALIDA/resumen.md"
+          cat "$SALIDA/imagenes.tfvars"
+          echo "##vso[task.uploadsummary]$SALIDA/resumen.md"
+        env:
+          RAMA: $(Build.SourceBranch)
+          COMMIT: $(Build.SourceVersion)
+          DIGESTS: $(Agent.TempDirectory)/digests
+          SALIDA: $(Agent.TempDirectory)/imagenes
+        displayName: Resumen y artefacto con imagen_api e imagen_web por digest
+
+      - publish: $(Agent.TempDirectory)/imagenes
+        artifact: imagenes
+        displayName: Publicar el artefacto `imagenes` (imagenes.tfvars, imagenes.json y resumen.md)
+
+      # Limpieza por nombre y etiqueta (AGENTS.md: nada de prune; se lista con un filtro y se quita solo lo listado). Siempre corre,
+      # también si un paso falló, y no falla si la imagen no existe (el paso que la crea pudo no correr). Si no se puede quitar,
+      # avisa en el registro de la corrida y el último paso muestra lo que quedó.
+      - script: |
+          set -u
+          if ! [[ "$RAMA" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La corrida no es de una etiqueta de versión: no hay imágenes de esta corrida que quitar."
+            exit 0
+          fi
+          version="${RAMA#refs/tags/}"
+          for nombre in api web; do
+            etiquetada="ghcr.io/alcanzamos/alcanzamos-$nombre:$version"
+            docker image ls --filter "label=$ETIQUETA_CI" --filter "reference=$etiquetada"
+            if [ -n "$(docker image ls --quiet --filter "label=$ETIQUETA_CI" --filter "reference=$etiquetada")" ]; then
+              docker rmi "$etiquetada" || echo "##vso[task.logissue type=warning]No se pudo quitar la imagen $etiquetada"
+            fi
+          done
+          if [ -d "$CONFIG_DOCKER" ]; then
+            DOCKER_CONFIG="$CONFIG_DOCKER" docker logout ghcr.io \
+              || echo "##vso[task.logissue type=warning]No se pudo cerrar la sesión de ghcr.io en $CONFIG_DOCKER"
+          fi
+        env:
+          RAMA: $(Build.SourceBranch)
+          ETIQUETA_CI: alcanzamos.ci=imagenes
+          CONFIG_DOCKER: $(Agent.TempDirectory)/docker-ghcr
+        condition: always()
+        displayName: Quitar las imágenes de esta versión (por nombre y etiqueta) y cerrar la sesión de ghcr.io
+
+      # Evidencia E4: lo que queda en el demonio de Docker del CI al terminar el trabajo.
+      - script: |
+          docker ps --all
+          docker image ls --digests
+        condition: always()
+        displayName: Lo que queda en Docker (docker ps -a, docker image ls --digests)

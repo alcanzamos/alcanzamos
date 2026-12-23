@@ -1,0 +1,28 @@
+# Trabajo `comun` del pipeline de imágenes (imagenes.yml): lo de plantillas/comun.yml que tiene sentido en una versión.
+# - gitleaks con el mismo paso y la misma imagen fijada por digest (../pasos/gitleaks.yml), sobre todo el historial del commit
+#   etiquetado (`rango: HEAD`): lo que entra en la versión, no un rango de PR. Por eso el checkout lleva `fetchDepth: 0`;
+# - pruebas/filtros.py, que también corre pruebas/citas.py y pruebas/imagenes.py.
+# No corre commitlint ni instala Node: el título que revisa es el de un PR, y una etiqueta no tiene PR.
+jobs:
+  - job: comun
+    displayName: gitleaks sobre el historial etiquetado y pruebas/filtros.py
+    # Espacio de trabajo limpio al empezar (control.yml explica por qué). Sin `pool`: lo fija imagenes.yml.
+    workspace:
+      clean: all
+    steps:
+      - checkout: self
+        fetchDepth: 0
+
+      - template: ../pasos/gitleaks.yml
+        parameters:
+          rango: HEAD
+
+      - script: python3 -I -B .azure-pipelines/pruebas/filtros.py
+        displayName: Filtros, control único, pipeline de imágenes y sin citas a notas internas (pruebas/filtros.py)
+
+      # Evidencia E4: lo que queda en el demonio de Docker del CI al terminar el trabajo.
+      - script: |
+          docker ps --all
+          docker image ls --digests
+        condition: always()
+        displayName: Lo que queda en Docker (docker ps -a, docker image ls --digests)
