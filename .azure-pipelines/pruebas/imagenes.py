@@ -541,7 +541,8 @@ def git(cwd, *args):
     entorno = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
-    return subprocess.run(["git", *args], cwd=cwd, env=entorno, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, env=entorno, check=True, capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL).stdout.strip()
 
 
 def commit(repo, nombre):
@@ -623,7 +624,8 @@ class Banco:
                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, **{k: str(v) for k, v in archivos.items()}}
         env.update(entorno)
         env = {k: (v.replace("{caso}", str(caso)) if isinstance(v, str) else v) for k, v in env.items() if v is not None}
-        r = subprocess.run(["bash", "-c", script], cwd=cwd or caso, env=env, capture_output=True, text=True)
+        # Sin la entrada de quien corre la prueba: en el agente es una tubería que nunca se cierra (filtros_regresion.py).
+        r = subprocess.run(["bash", "-c", script], cwd=cwd or caso, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         leer = lambda p: p.read_text() if p.is_file() else None
         llamadas = (leer(archivos["DOCKER_LLAMADAS"]) or "").splitlines()
         args = leer(archivos["DOCKER_ARGS"])

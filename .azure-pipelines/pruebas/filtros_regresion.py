@@ -14,6 +14,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -511,7 +512,8 @@ class PipelineDeImagenesSegundaVerificacion(unittest.TestCase):
                     sha = im.commit(repo, f"r{n}")
                     im.git(repo, "update-ref", f"refs/remotes/origin/release/{nombre}", f"r{n}")
                     im.git(repo, "checkout", "-q", "--detach", sha)
-                    r = subprocess.run(["bash", "-c", guardia], cwd=repo, env={**entorno, "COMMIT": sha}, capture_output=True, text=True)
+                    r = subprocess.run(["bash", "-c", guardia], cwd=repo, env={**entorno, "COMMIT": sha}, capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL)
                     self.assertEqual(r.returncode == 0, pasa, r.stdout + r.stderr)
                     if not pasa:
                         self.assertIn("no está en origin/main ni en una rama origin/release/x.y", r.stdout)
@@ -554,7 +556,8 @@ class PipelineDeImagenesSegundaVerificacion(unittest.TestCase):
                 ("informe vacío en web/servidor", {"FLUJO_servidor": "vacio"}, False, "la salida de govulncheck está vacía"),
             ):
                 with self.subTest(caso=nombre):
-                    r = subprocess.run(["bash", "-c", estricta], cwd=fuente, env={**entorno, **cambio}, capture_output=True, text=True)
+                    r = subprocess.run(["bash", "-c", estricta], cwd=fuente, env={**entorno, **cambio}, capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL)
                     self.assertEqual(r.returncode == 0, pasa, r.stdout + r.stderr)
                     self.assertIn(mensaje, r.stdout)
                     if nombre.startswith("aviso"):
@@ -574,6 +577,57 @@ class PipelineDeImagenesSegundaVerificacion(unittest.TestCase):
             with self.subTest(copia=nombre):
                 roto = web.replace("COPY web/servidor ./", linea, 1)
                 self.assertNotEqual(im.revisar_modulos(self.textos, {**dockerfiles, "web/Dockerfile": roto}, es_modulo), [])
+
+
+class EntradaDeLosProcesos(unittest.TestCase):
+    """Ningún proceso que arrancan las pruebas hereda la entrada estándar. En el agente de Azure es una tubería que nunca se cierra:
+    un hijo que la lee (un `cat`, un `read`, el docker falso de `docker login --password-stdin`) esperaba para siempre, y la etapa
+    `comun` se canceló a los 60 minutos sin imprimir nada. Cada llamada lleva `input=` (si el caso le da entrada) o `stdin=`."""
+
+    LLAMADAS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
+
+    def test_cada_proceso_de_las_pruebas_tiene_su_entrada(self):
+        import ast
+
+        rutas = sorted((filtros.CARPETA / "pruebas").glob("*.py"))
+        self.assertIn("imagenes.py", [r.name for r in rutas])
+        faltan = []
+        for ruta in rutas:
+            for nodo in ast.walk(ast.parse(ruta.read_text(encoding="utf-8"))):
+                if isinstance(nodo, ast.ImportFrom) and nodo.module == "subprocess":
+                    faltan.append(f"{ruta.name}:{nodo.lineno}: `from subprocess import` (las llamadas se revisan como subprocess.<x>)")
+                if not isinstance(nodo, ast.Call) or not isinstance(nodo.func, ast.Attribute) \
+                        or not isinstance(nodo.func.value, ast.Name):
+                    continue
+                modulo, nombre = nodo.func.value.id, nodo.func.attr
+                if modulo == "os" and (nombre in ("system", "popen") or nombre.startswith(("spawn", "exec"))):
+                    faltan.append(f"{ruta.name}:{nodo.lineno}: os.{nombre} no deja fijar la entrada")
+                elif modulo == "subprocess" and nombre in self.LLAMADAS:
+                    claves = {k.arg for k in nodo.keywords}
+                    if nombre in ("getoutput", "getstatusoutput") or not claves & {"input", "stdin"}:
+                        faltan.append(f"{ruta.name}:{nodo.lineno}: subprocess.{nombre} sin input= ni stdin=")
+        self.assertEqual(faltan, [])
+
+    def test_un_script_que_lee_la_entrada_no_espera_la_del_agente(self):
+        # Como en el agente: la entrada de quien corre la prueba es una tubería abierta que nadie cierra. Un script de
+        # imagenes.py que la lee (`cat`) tiene que terminar enseguida, con la entrada vacía.
+        codigo = ("import importlib.util, pathlib, sys, tempfile\n"
+                  "spec = importlib.util.spec_from_file_location('imagenes', sys.argv[1])\n"
+                  "im = importlib.util.module_from_spec(spec)\n"
+                  "spec.loader.exec_module(im)\n"
+                  "with tempfile.TemporaryDirectory() as tmp:\n"
+                  "    r = im.Banco(pathlib.Path(tmp)).correr('cat; echo fin', {})\n"
+                  "    print(r[0], r[1].strip())\n")
+        lectura, escritura = os.pipe()
+        try:
+            r = subprocess.run([sys.executable, "-I", "-B", "-c", codigo, str(filtros.CARPETA / "pruebas" / "imagenes.py")],
+                               stdin=lectura, capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            self.fail("un script de imagenes.py esperó la entrada estándar de quien corre la prueba")
+        finally:
+            os.close(lectura)
+            os.close(escritura)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "0 fin"), r.stderr)
 
 
 class ComentariosContrato(unittest.TestCase):

@@ -1310,7 +1310,8 @@ def git(cwd, *args, check=True):
     entorno = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
-    return subprocess.run(["git", *args], cwd=cwd, env=entorno, check=check, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, env=entorno, check=check, capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL).stdout.strip()
 
 
 def padres_de_head(destino):
@@ -1401,7 +1402,8 @@ def correr_paso(raiz_repo, script, rango, salida_falsa, codigo=0, bin_falso=None
                "TEMPORAL": str(bin_falso), "DOCKER_ARGS": str(args), "DOCKER_LLAMADAS": str(llamadas),
                "FALSO_SALIDA": salida_falsa, "FALSO_CODIGO": str(codigo),
                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, **ENTORNO_DE_UN_PR, **(extra or {})}
-    r = subprocess.run(["bash", "-c", script], cwd=raiz_repo, env=entorno, capture_output=True, text=True)
+    # Sin la entrada de quien corre la prueba: en el agente es una tubería que nunca se cierra (filtros_regresion.py).
+    r = subprocess.run(["bash", "-c", script], cwd=raiz_repo, env=entorno, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     recibido = args.read_text().splitlines() if args.is_file() else None
     return r.returncode, r.stdout + r.stderr, recibido, llamadas.read_text().splitlines() if llamadas.is_file() else []
 
@@ -1467,7 +1469,7 @@ def probar_script_gitleaks(script, limpieza, callar=False):
         def superficial(c):
             repo_de_ejemplo(c)
             subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-local", "--branch", "pr", f"file://{c}", str(c / "r")],
-                           check=True, capture_output=True, env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull})
+                           check=True, capture_output=True, env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}, stdin=subprocess.DEVNULL)
 
         def completo(c):
             repo_de_ejemplo(c)
@@ -1509,8 +1511,10 @@ def probar_script_gitleaks(script, limpieza, callar=False):
             if opts is None:
                 return "docker no recibió --log-opts"
             entorno = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-            con = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True).stdout
-            sin = subprocess.run(["git", "log", "-p", "-U0", opts.split(" ")[-1]], cwd=repo, env=entorno, capture_output=True, text=True).stdout
+            con = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL).stdout
+            sin = subprocess.run(["git", "log", "-p", "-U0", opts.split(" ")[-1]], cwd=repo, env=entorno, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL).stdout
             if MARCA_DE_LA_FUSION in sin:
                 return "la prueba no distingue: el rango sin opciones ya muestra la línea de la fusión"
             if MARCA_DE_LA_FUSION not in con:
@@ -1525,8 +1529,10 @@ def probar_script_gitleaks(script, limpieza, callar=False):
             if opts is None:
                 return "docker no recibió --log-opts"
             entorno = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-            con = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True).stdout
-            sin = subprocess.run(["git", "log", "-p", "-U0", "HEAD"], cwd=repo, env=entorno, capture_output=True, text=True).stdout
+            con = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL).stdout
+            sin = subprocess.run(["git", "log", "-p", "-U0", "HEAD"], cwd=repo, env=entorno, capture_output=True, text=True,
+                                 stdin=subprocess.DEVNULL).stdout
             if MARCA_DE_LA_RAMA in sin:
                 return "la prueba no distingue: HEAD solo ya llega al commit de la rama remota"
             if MARCA_DE_LA_RAMA not in con:
@@ -1626,7 +1632,8 @@ def probar_script_gitleaks(script, limpieza, callar=False):
             if opts is None:
                 return "docker no recibió --log-opts"
             entorno = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
-            diff = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True).stdout
+            diff = subprocess.run(["git", "log", "-p", "-U0", *opts.split(" ")], cwd=repo, env=entorno, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL).stdout
             return "el rango del PR llegó al commit de otra rama remota" if MARCA_DE_LA_RAMA in diff else ""
 
         # El PR no cambia: sigue revisando solo su rango, aunque en el clon haya otras ramas remotas (corridas 718 y 719).
