@@ -20,10 +20,10 @@ locals {
   # Lo que cambia según la suscripción (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA).
   #  - pago-por-uso, P1 (D-208): East US 2, Central US solo para restaurar el respaldo georredundante de PostgreSQL, y global. Lleva los
   #    presupuestos de la suscripción.
-  #  - estudiante: solo mexicocentral, la región de UAT, y global. La política de regiones asignada a la suscripción ya permite solo cinco; la propia
-  #    se asigna igual, porque es más estricta (UAT no puede quedar en Europa ni en Chile por error) y no depende de que esa asignación se
-  #    mantenga. No lleva
-  #    presupuestos de la suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
+  #  - estudiante: solo la región de la variable ubicacion (UAT va en chilecentral, decisión del dueño del 2026-12-23) y global. La
+  #    política de regiones asignada a la suscripción ya permite solo cinco; la propia se asigna igual, porque es más estricta (UAT no
+  #    puede quedar en otra de las cinco por error) y no depende de que esa asignación se mantenga. No lleva presupuestos de la
+  #    suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
   #    Es compartida: allí vive también otro proyecto del dueño, que estas políticas no deben alcanzar (ver «suscripcion_compartida»).
   por_oferta = {
     "pago-por-uso" = {
@@ -34,9 +34,9 @@ locals {
       compartida   = false
     }
     "estudiante" = {
-      regiones     = ["mexicocentral", "global"]
-      ubicacion    = "mexicocentral"
-      descripcion  = "Solo mexicocentral, la región de UAT en la suscripción Azure for Students, y global. Solo en los grupos rg-alcanzamos-* y sus recursos."
+      regiones     = [var.ubicacion, "global"]
+      ubicacion    = var.ubicacion
+      descripcion  = "Solo ${var.ubicacion}, la región de UAT en la suscripción Azure for Students, y global. Solo en los grupos rg-alcanzamos-* y sus recursos."
       presupuestos = false
       compartida   = true
     }
@@ -191,7 +191,7 @@ resource "azurerm_policy_definition" "etiquetas" {
   policy_type  = "Custom"
   mode         = local.originales[each.key].mode
   display_name = "Copia de «${each.value.original}» con Tag Contributor"
-  description  = "Esta definición es una copia, tomada de Azure/azure-policy el 2026-11-18, de la integrada «${each.value.original}» (${each.value.original_id}), idéntica salvo roleDefinitionIds: usa Tag Contributor en lugar de Contributor, para que la identidad de la asignación solo pueda escribir etiquetas (decisión del dueño, 2026-11-18).${local.suscripcion_compartida ? " Además, solo evalúa los grupos de recursos rg-alcanzamos-* de esta suscripción y sus recursos, porque la suscripción es compartida con otros proyectos." : ""} No recibe las actualizaciones de la integrada."
+  description  = "Esta definición es una copia, tomada de Azure/azure-policy el 2026-11-18, de la integrada «${each.value.original}» (${each.value.original_id}), idéntica salvo roleDefinitionIds: usa Tag Contributor en lugar de Contributor, para que la identidad de la asignación solo pueda escribir etiquetas (decisión del dueño, 2026-11-18).${local.suscripcion_compartida ? " Además, solo evalúa los grupos rg-alcanzamos-* de esta suscripción y sus recursos." : ""} No recibe las actualizaciones de la integrada."
   parameters   = jsonencode(local.originales[each.key].parameters)
   metadata = jsonencode({
     category = "Tags"

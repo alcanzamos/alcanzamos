@@ -356,6 +356,15 @@ run "inicio_fuera_de_primer_dia_se_rechaza" {
   expect_failures = [var.presupuesto_inicio]
 }
 
+# Producción va en eastus2: otra región en la de pago por uso se rechaza (no se ignora en silencio).
+run "pago_por_uso_fuera_de_eastus2_se_rechaza" {
+  command = plan
+  variables {
+    ubicacion = "chilecentral"
+  }
+  expect_failures = [var.ubicacion]
+}
+
 run "subscription_id_invalido_se_rechaza" {
   command = plan
   variables {

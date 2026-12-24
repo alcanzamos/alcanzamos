@@ -44,6 +44,7 @@ variables {
   oferta          = "estudiante"
   subscription_id = "11111111-2222-3333-4444-555555555555"
   tenant_id       = "66666666-7777-8888-9999-aaaaaaaaaaaa"
+  ubicacion       = "chilecentral"
 }
 
 # Las dos copias de regiones: literales de las integradas de Azure/azure-policy (originales/), con su efecto parametrizado.
@@ -85,10 +86,10 @@ run "compartida_regiones_usan_copias_de_las_integradas" {
       azurerm_subscription_policy_assignment.regiones["grupos"].name == "alcanzamos-regiones-grupos",
       azurerm_subscription_policy_assignment.regiones["recursos"].policy_definition_id == azurerm_policy_definition.regiones["recursos"].id,
       azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == azurerm_policy_definition.regiones["grupos"].id,
-      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters) == { listOfAllowedLocations = { value = ["mexicocentral", "global"] }, effect = { value = "Deny" } }]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters) == { listOfAllowedLocations = { value = ["chilecentral", "global"] }, effect = { value = "Deny" } }]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.enforce == true && a.subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555"]),
     ])
-    error_message = "Las asignaciones de regiones apuntan a las copias, en la suscripción, con Deny y solo mexicocentral y global."
+    error_message = "Las asignaciones de regiones apuntan a las copias, en la suscripción, con Deny y solo chilecentral y global."
   }
 }
 
@@ -153,6 +154,12 @@ run "compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos" {
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/ME_cae-alcanzamos-uat_rg-alcanzamos-uat-mxc_mexicocentral", alcanzado = false },
           { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-alcanzamos-uat-mxc", alcanzado = false },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Security/pricings/VirtualMachines", alcanzado = false },
+          # El prefijo es «rg-alcanzamos-», con el guion, y va al principio del nombre del grupo: estos son de otro.
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos", alcanzado = false },
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamosotro/providers/Microsoft.Storage/storageAccounts/stotro", alcanzado = false },
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/otro-rg-alcanzamos-uat", alcanzado = false },
+          # Un recurso de rg-demo-6dic que se llama como un grupo de Alcanzamos sigue fuera: cuenta el grupo, no el nombre del recurso.
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.Storage/storageAccounts/rg-alcanzamos-uat-mxc", alcanzado = false },
         ] :
         # Alcanzado si se cumplen todas las condiciones «field: id» con «like» (allOf). Sin ninguna, la regla alcanza todo.
         alltrue([
@@ -176,6 +183,7 @@ run "produccion_queda_igual" {
 
   variables {
     oferta             = "pago-por-uso"
+    ubicacion          = "eastus2"
     subscription_id    = "00000000-0000-0000-0000-000000000000"
     tenant_id          = null
     correos_de_alerta  = ["dueno@example.com"]
@@ -237,5 +245,129 @@ run "produccion_queda_igual" {
       [for a in values(azurerm_subscription_policy_assignment.regiones) : !strcontains(a.parameters, "rg-alcanzamos-") && !strcontains(a.description, "rg-alcanzamos-")],
     ))
     error_message = "En producción ninguna regla ni asignación menciona rg-alcanzamos-*: alcanzan toda la suscripción, como antes."
+  }
+}
+
+# Crear un grupo en la suscripción compartida: la regla de regiones de grupos, evaluada sobre la solicitud que crea el grupo. Azure
+# Policy evalúa el grupo como un recurso de tipo Microsoft.Resources/subscriptions/resourceGroups: su «id» es
+# /subscriptions/<id>/resourceGroups/<nombre>, sin nada detrás del nombre (el comodín de «like» también vale por nada o por el resto
+# del nombre), y su «location» es la región pedida. La solicitud se niega si se cumplen todas las condiciones del «if» (allOf) y la
+# asignación lleva effect = Deny. Crear rg-alcanzamos-<x> fuera de las regiones permitidas se niega, también en mexicocentral, que la
+# política del SENA permite y la propia no; en chilecentral, la región de UAT, no; y rg-demo-6dic (el otro proyecto) no queda
+# alcanzado en ninguna región.
+run "compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega" {
+  command = plan
+
+  # El modelo de abajo sabe evaluar estas tres condiciones, en este orden. Si la regla cambia, esta prueba falla y se revisa el modelo.
+  assert {
+    condition = [
+      for c in jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).if.allOf : "${c.field}:${one(setsubtract(keys(c), ["field"]))}"
+    ] == ["id:like", "type:equals", "location:notIn"]
+    error_message = "La regla de regiones de grupos de la suscripción compartida tiene tres condiciones: id like, type equals y location notIn."
+  }
+
+  # La regla es la que niega: modo All (el único que evalúa grupos), efecto por parámetro, y la asignación la usa con Deny y la exige.
+  assert {
+    condition = alltrue([
+      azurerm_policy_definition.regiones["grupos"].mode == "All",
+      keys(jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).if) == ["allOf"],
+      jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).if.allOf[1] == { field = "type", equals = "Microsoft.Resources/subscriptions/resourceGroups" },
+      jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).if.allOf[2] == { field = "location", notIn = "[parameters('listOfAllowedLocations')]" },
+      jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).then == { effect = "[parameters('effect')]" },
+      azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/policyDefinitions/${azurerm_policy_definition.regiones["grupos"].name}",
+      jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).effect.value == "Deny",
+      jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value == ["chilecentral", "global"],
+      azurerm_subscription_policy_assignment.regiones["grupos"].enforce == true,
+      azurerm_subscription_policy_assignment.regiones["grupos"].subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555",
+    ])
+    error_message = "La asignación de regiones de grupos usa la copia (modo All, efecto por parámetro) con Deny, exigida, en toda la suscripción."
+  }
+
+  assert {
+    condition = alltrue([
+      for caso in [
+        # Lo que pidió el dueño: crear un grupo rg-alcanzamos-<x> en una región no permitida se niega.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = true },
+        # francecentral la permite la política que ya tenía la suscripción; la propia, no.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-uat-mxc", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "francecentral", se_niega = true },
+        # La CLI de Azure escribe «resourcegroups» en minúsculas, y ni «like» ni «equals» distinguen mayúsculas de minúsculas.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourcegroups/RG-ALCANZAMOS-X", type = "microsoft.resources/subscriptions/resourcegroups", location = "EastUS", se_niega = true },
+        # mexicocentral la permite también la política del SENA, y la propia no: es la comprobación que hace el dueño después de aplicar.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = true },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Mexico Central", se_niega = true },
+        # En la región permitida, la de UAT, el mismo grupo se crea.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "chilecentral", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Chile Central", se_niega = false },
+        # El otro proyecto y cualquier grupo con otro nombre: no quedan alcanzados, en ninguna región.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "chilecentral", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/NetworkWatcherRG", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        # El prefijo es «rg-alcanzamos-», con el guion: estos nombres son de otro.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamosotro", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/otro-rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        # Otra suscripción.
+        { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
+        # Un recurso dentro del grupo no es un grupo: esta regla no lo evalúa (lo niega la de recursos).
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x/providers/Microsoft.Storage/storageAccounts/stx", type = "Microsoft.Storage/storageAccounts", location = "eastus", se_niega = false },
+      ] :
+      alltrue([
+        for c in jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).if.allOf : (
+          # «like»: un solo comodín, sin distinguir mayúsculas de minúsculas.
+          c.field == "id" ? (
+            length(split("*", try(c.like, ""))) == 2
+            && startswith(lower(caso.id), lower(split("*", try(c.like, "*"))[0]))
+            && endswith(lower(caso.id), lower(split("*", try(c.like, "*"))[1]))
+            && length(caso.id) >= length(try(c.like, "")) - 1
+          ) :
+          # «equals» no distingue mayúsculas de minúsculas.
+          c.field == "type" ? lower(caso.type) == lower(try(c.equals, "")) :
+          # «notIn» con las regiones de la asignación; Azure Policy normaliza la región («Chile Central» es chilecentral).
+          c.field == "location" ? !contains([for r in jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value : lower(r)], replace(lower(caso.location), " ", "")) :
+          false
+        )
+      ]) == caso.se_niega
+    ])
+    error_message = "En la suscripción compartida, crear un grupo rg-alcanzamos-* fuera de chilecentral se niega, también en mexicocentral; en chilecentral se crea; y rg-demo-6dic, otros nombres y otra suscripción no quedan alcanzados."
+  }
+}
+
+# Azure Policy limita el nombre visible a 128 caracteres y la descripción a 512, en las definiciones y en las asignaciones, y el nombre
+# de una asignación de suscripción a 64 (documentación de Azure Policy, «definition structure basics» y «assignment structure»). El
+# proveedor simulado no lo comprueba: Azure rechazaría la definición al aplicar.
+run "compartida_textos_dentro_de_los_limites_de_azure" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      [for d in values(azurerm_policy_definition.regiones) : length(d.name) <= 64 && length(d.display_name) <= 128 && length(d.description) <= 512],
+      [for d in values(azurerm_policy_definition.etiquetas) : length(d.name) <= 64 && length(d.display_name) <= 128 && length(d.description) <= 512],
+      [for a in values(azurerm_subscription_policy_assignment.regiones) : length(a.name) <= 64 && length(a.display_name) <= 128 && length(a.description) <= 512],
+      [for a in values(azurerm_subscription_policy_assignment.etiquetas) : length(a.name) <= 64 && length(a.display_name) <= 128 && length(a.description) <= 512],
+    ]))
+    error_message = "En la suscripción compartida, ningún nombre pasa de 64 caracteres, ningún nombre visible de 128 ni ninguna descripción de 512: Azure rechazaría la definición o la asignación."
+  }
+}
+
+run "produccion_textos_dentro_de_los_limites_de_azure" {
+  command = plan
+
+  variables {
+    oferta             = "pago-por-uso"
+    ubicacion          = "eastus2"
+    subscription_id    = "00000000-0000-0000-0000-000000000000"
+    tenant_id          = null
+    correos_de_alerta  = ["dueno@example.com"]
+    presupuesto_inicio = "2026-12-01T00:00:00Z"
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      [for d in values(azurerm_policy_definition.etiquetas) : length(d.name) <= 64 && length(d.display_name) <= 128 && length(d.description) <= 512],
+      [for a in values(azurerm_subscription_policy_assignment.regiones) : length(a.name) <= 64 && length(a.display_name) <= 128 && length(a.description) <= 512],
+      [for a in values(azurerm_subscription_policy_assignment.etiquetas) : length(a.name) <= 64 && length(a.display_name) <= 128 && length(a.description) <= 512],
+    ]))
+    error_message = "En producción, ningún nombre pasa de 64 caracteres, ningún nombre visible de 128 ni ninguna descripción de 512."
   }
 }

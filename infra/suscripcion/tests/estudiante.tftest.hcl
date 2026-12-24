@@ -1,5 +1,6 @@
 # La suscripción Azure for Students del SENA, donde va UAT por ahora (decisión del dueño del 2026-12-22): mismos proveedores y mismas
-# etiquetas que la de pago por uso; regiones mexicocentral y global; sin presupuestos de suscripción, porque el dueño ya tiene el suyo
+# etiquetas que la de pago por uso; regiones: la de la variable ubicacion (chilecentral para UAT) y global; sin presupuestos de
+# suscripción, porque el dueño ya tiene el suyo
 # de 100 USD al año allí. Los ID son inventados: los reales van solo en los archivos de variables locales, que no se suben.
 #   tofu init -backend=false && tofu test
 mock_provider "azurerm" {}
@@ -23,9 +24,10 @@ variables {
   oferta          = "estudiante"
   subscription_id = "11111111-2222-3333-4444-555555555555"
   tenant_id       = "66666666-7777-8888-9999-aaaaaaaaaaaa"
+  ubicacion       = "chilecentral"
 }
 
-# Las mismas dos asignaciones de regiones, con Deny, pero solo mexicocentral y global.
+# Las mismas dos asignaciones de regiones, con Deny, pero solo chilecentral (la de UAT, de la variable ubicacion) y global.
 run "regiones_de_la_suscripcion_de_estudiante" {
   command = plan
 
@@ -37,28 +39,28 @@ run "regiones_de_la_suscripcion_de_estudiante" {
       azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/policyDefinitions/alcanzamos-copia-regiones-grupos",
       alltrue([for d in values(azurerm_policy_definition.regiones) : jsondecode(d.policy_rule).if.allOf[0] == { field = "id", like = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-*" }]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555"]),
-      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).listOfAllowedLocations.value == ["mexicocentral", "global"]]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).listOfAllowedLocations.value == ["chilecentral", "global"]]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).effect.value == "Deny"]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.enforce == true]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : !strcontains(a.description, "eastus2") && !strcontains(a.description, "centralus")]),
     ])
-    error_message = "En la suscripción de estudiante, la política de regiones niega todo lo que no sea mexicocentral o global, en recursos y en grupos."
+    error_message = "En la suscripción de estudiante, la política de regiones niega todo lo que no sea chilecentral o global, en recursos y en grupos."
   }
 }
 
-# Las etiquetas, como en la de pago por uso, con la identidad de cada asignación Modify en mexicocentral.
-run "etiquetas_en_mexico_central" {
+# Las etiquetas, como en la de pago por uso, con la identidad de cada asignación Modify en la región de UAT (chilecentral).
+run "etiquetas_en_la_region_de_uat" {
   command = plan
 
   assert {
     condition = alltrue([
       toset(keys(azurerm_subscription_policy_assignment.etiquetas)) == toset(["recursos-proyecto", "recursos-ambiente", "grupos-proyecto", "grupos-ambiente"]),
-      alltrue([for a in values(azurerm_subscription_policy_assignment.etiquetas) : a.location == "mexicocentral"]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.etiquetas) : a.location == "chilecentral"]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.etiquetas) : a.identity[0].type == "SystemAssigned"]),
       alltrue([for r in values(azurerm_role_assignment.etiquetas) : r.scope == "/subscriptions/11111111-2222-3333-4444-555555555555"]),
       alltrue([for r in values(azurerm_role_assignment.etiquetas) : r.role_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/roleDefinitions/4a9ae827-6dc8-4573-8ac7-8239d42aa03f"]),
     ])
-    error_message = "Las cuatro asignaciones de etiquetas van en mexicocentral, con Tag Contributor en la suscripción de estudiante."
+    error_message = "Las cuatro asignaciones de etiquetas van en chilecentral, con Tag Contributor en la suscripción de estudiante."
   }
 }
 
@@ -87,10 +89,62 @@ run "pago_por_uso_sin_correos_ni_inicio_se_rechaza" {
   command = plan
 
   variables {
-    oferta = "pago-por-uso"
+    oferta    = "pago-por-uso"
+    ubicacion = "eastus2"
   }
 
   expect_failures = [var.correos_de_alerta, var.presupuesto_inicio]
+}
+
+# La región de la suscripción de estudiante sale de la variable ubicacion: con otra de las cinco que permite el SENA, las regiones
+# permitidas, la ubicación de las identidades y la descripción la siguen.
+run "region_de_estudiante_sale_de_la_variable" {
+  command = plan
+
+  variables {
+    ubicacion = "mexicocentral"
+  }
+
+  assert {
+    condition = alltrue([
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).listOfAllowedLocations.value == ["mexicocentral", "global"]]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : strcontains(a.description, "mexicocentral") && !strcontains(a.description, "chilecentral")]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.etiquetas) : a.location == "mexicocentral"]),
+    ])
+    error_message = "En la suscripción de estudiante, la región permitida (con global), la de las identidades y la descripción salen de la variable ubicacion."
+  }
+}
+
+# Sin la región (su valor por defecto es eastus2, el de producción), la de estudiante se rechaza: hay que pasarla.
+run "estudiante_sin_region_se_rechaza" {
+  command = plan
+
+  variables {
+    ubicacion = "eastus2"
+  }
+
+  expect_failures = [var.ubicacion]
+}
+
+# Solo una de las cinco regiones que permite la política de regiones de la suscripción del SENA.
+run "estudiante_fuera_de_las_cinco_regiones_se_rechaza" {
+  command = plan
+
+  variables {
+    ubicacion = "brazilsouth"
+  }
+
+  expect_failures = [var.ubicacion]
+}
+
+run "estudiante_con_global_como_region_se_rechaza" {
+  command = plan
+
+  variables {
+    ubicacion = "global"
+  }
+
+  expect_failures = [var.ubicacion]
 }
 
 run "oferta_desconocida_se_rechaza" {

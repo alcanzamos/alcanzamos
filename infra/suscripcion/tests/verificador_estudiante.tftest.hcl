@@ -21,6 +21,7 @@ variables {
   oferta          = "estudiante"
   subscription_id = "11111111-2222-3333-4444-555555555555"
   tenant_id       = "66666666-7777-8888-9999-aaaaaaaaaaaa"
+  ubicacion       = "chilecentral"
 }
 
 # La de pago por uso pide las dos cosas, cada una por separado.
@@ -29,6 +30,7 @@ run "pago_por_uso_sin_inicio_se_rechaza" {
 
   variables {
     oferta            = "pago-por-uso"
+    ubicacion         = "eastus2"
     correos_de_alerta = ["dueno@example.com"]
   }
 
@@ -40,6 +42,7 @@ run "pago_por_uso_sin_correos_se_rechaza" {
 
   variables {
     oferta             = "pago-por-uso"
+    ubicacion          = "eastus2"
     presupuesto_inicio = "2026-12-01T00:00:00Z"
   }
 

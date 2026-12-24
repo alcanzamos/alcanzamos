@@ -23,7 +23,7 @@ variable "tenant_id" {
 # Qué suscripción es (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA). Cambia las regiones
 # permitidas, la ubicación de las identidades de la política y si lleva los presupuestos de la suscripción. Lo demás es igual.
 variable "oferta" {
-  description = "Oferta de la suscripción: «pago-por-uso» (producción, eastus2, con presupuestos) o «estudiante» (Azure for Students del SENA, UAT, mexicocentral, sin presupuestos de este código)."
+  description = "Oferta de la suscripción: «pago-por-uso» (producción, eastus2, con presupuestos) o «estudiante» (Azure for Students del SENA, UAT, en la región de ubicacion, sin presupuestos de este código)."
   type        = string
   default     = "pago-por-uso"
   nullable    = false
@@ -31,6 +31,27 @@ variable "oferta" {
   validation {
     condition     = contains(["pago-por-uso", "estudiante"], var.oferta)
     error_message = "La oferta es «pago-por-uso» o «estudiante»."
+  }
+}
+
+# Región de la suscripción. En la de pago por uso es eastus2, la de producción (allí se permiten eastus2, centralus y global), y no
+# se cambia: el valor por defecto deja su plan como antes. En la de estudiante es la única región permitida, con global, y la de las
+# identidades de las asignaciones de etiquetas: una de las cinco que permite la política de regiones del SENA. UAT va en chilecentral
+# (decisión del dueño del 2026-12-23). Allí no hay valor por defecto que sirva: eastus2 se rechaza, así que hay que pasarla.
+variable "ubicacion" {
+  description = "Región de la suscripción: eastus2 en la de pago por uso (producción; la única que acepta, y el valor por defecto) o, en la de estudiante, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en chilecentral."
+  type        = string
+  default     = "eastus2"
+  nullable    = false
+
+  validation {
+    condition     = var.oferta != "estudiante" || contains(["francecentral", "spaincentral", "chilecentral", "switzerlandnorth", "mexicocentral"], var.ubicacion)
+    error_message = "La suscripción de estudiante necesita su región, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en chilecentral (ubicacion = \"chilecentral\")."
+  }
+
+  validation {
+    condition     = var.oferta != "pago-por-uso" || var.ubicacion == "eastus2"
+    error_message = "La suscripción de pago por uso (producción) va en eastus2: no se pasa otra ubicacion."
   }
 }
 
