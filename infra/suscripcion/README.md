@@ -94,13 +94,13 @@ Las dos están en la versión `1.1.0`; el último commit que las cambió es `ea6
 
 **Lo que solo Azure confirma.** La condición se comprueba sin Azure aplicando `like` como lo describe la documentación (pruebas `compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos` y `compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega`). Con Azure, después de aplicar esta raíz en la del SENA:
 
-1. **Un grupo fuera de la región se niega, y lo niega la propia.** Una asignación nueva tarda unos cinco minutos en aplicarse ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/governance/policy/troubleshoot/general)): el dueño espera al menos cinco minutos después del `apply` y corre:
+1. **Un grupo fuera de la región se niega, y lo niega la propia.** Una asignación nueva tarda unos cinco minutos en aplicarse ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/governance/policy/troubleshoot/general)), pero puede tardar más. Por eso el dueño espera 15 minutos después del `apply` y corre (decisión del dueño del 2026-12-23):
 
    ```sh
    az group create --name rg-alcanzamos-prueba-region --location chilecentral
    ```
 
-   Tiene que fallar con `RequestDisallowedByPolicy`, y el mensaje tiene que nombrar la asignación de Alcanzamos (`alcanzamos-regiones-grupos`, «Regiones permitidas para grupos de recursos»), no la del SENA. `chilecentral` la permite la política del SENA y la propia no: si el rechazo viene de la propia, la condición `rg-alcanzamos-*` alcanza los grupos al crearlos. **Si el grupo se crea**, se borra enseguida por ese nombre (`az group delete --name rg-alcanzamos-prueba-region --yes`) y no se sigue con los bootstraps: la política propia no está actuando y hay que revisarla.
+   Tiene que fallar con `RequestDisallowedByPolicy`, y el mensaje tiene que nombrar la asignación de Alcanzamos (`alcanzamos-regiones-grupos`, «Regiones permitidas para grupos de recursos»), no la del SENA. `chilecentral` la permite la política del SENA y la propia no: si el rechazo viene de la propia, la condición `rg-alcanzamos-*` alcanza los grupos al crearlos. **Si el grupo se crea**, se borra enseguida por ese nombre (`az group delete --name rg-alcanzamos-prueba-region --yes`) y la prueba se repite a los 30 minutos del `apply`: puede que la asignación todavía no se haya aplicado. **Si a los 30 minutos todavía se crea**, se borra otra vez, no se sigue con los bootstraps y se revisa la regla: la política propia no está actuando.
 2. **Los grupos ajenos no quedan alcanzados.** Si la suscripción tiene grupos de otros proyectos, que ninguno de sus recursos haya recibido las etiquetas `proyecto` o `ambiente` ni un rechazo de las asignaciones `alcanzamos-*` (registro de actividad). En el cumplimiento (`az policy state list`), lo que no cumple el `if` aparece como conforme: esos grupos y sus recursos pueden figurar así, sin que la regla actúe sobre ellos.
 3. **Las etiquetas se heredan en `rg-alcanzamos-*`.** En el primer despliegue de UAT, que un recurso nuevo del grupo de UAT herede `proyecto` y `ambiente` del grupo.
 
