@@ -36,17 +36,17 @@ variable "oferta" {
 
 # Región de la suscripción. En la de pago por uso es eastus2, la de producción (allí se permiten eastus2, centralus y global), y no
 # se cambia: el valor por defecto deja su plan como antes. En la de estudiante es la única región permitida, con global, y la de las
-# identidades de las asignaciones de etiquetas: una de las cinco que permite la política de regiones del SENA. UAT va en chilecentral
-# (decisión del dueño del 2026-12-23). Allí no hay valor por defecto que sirva: eastus2 se rechaza, así que hay que pasarla.
+# identidades de las asignaciones de etiquetas: una de las cinco que permite la política de regiones del SENA. UAT va en mexicocentral
+# (decisión del dueño del 2026-12-23: la suscripción admite un solo entorno de Container Apps, en cualquier región). Allí no hay valor por defecto que sirva: eastus2 se rechaza, así que hay que pasarla.
 variable "ubicacion" {
-  description = "Región de la suscripción: eastus2 en la de pago por uso (producción; la única que acepta, y el valor por defecto) o, en la de estudiante, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en chilecentral."
+  description = "Región de la suscripción: eastus2 en la de pago por uso (producción; la única que acepta, y el valor por defecto) o, en la de estudiante, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en mexicocentral."
   type        = string
   default     = "eastus2"
   nullable    = false
 
   validation {
     condition     = var.oferta != "estudiante" || contains(["francecentral", "spaincentral", "chilecentral", "switzerlandnorth", "mexicocentral"], var.ubicacion)
-    error_message = "La suscripción de estudiante necesita su región, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en chilecentral (ubicacion = \"chilecentral\")."
+    error_message = "La suscripción de estudiante necesita su región, una de las cinco que permite la política del SENA: francecentral, spaincentral, chilecentral, switzerlandnorth o mexicocentral. UAT va en mexicocentral (ubicacion = \"mexicocentral\")."
   }
 
   validation {

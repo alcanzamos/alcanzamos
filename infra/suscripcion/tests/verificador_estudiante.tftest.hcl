@@ -21,7 +21,7 @@ variables {
   oferta          = "estudiante"
   subscription_id = "11111111-2222-3333-4444-555555555555"
   tenant_id       = "66666666-7777-8888-9999-aaaaaaaaaaaa"
-  ubicacion       = "chilecentral"
+  ubicacion       = "mexicocentral"
 }
 
 # La de pago por uso pide las dos cosas, cada una por separado.

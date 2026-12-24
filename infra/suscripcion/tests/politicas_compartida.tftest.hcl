@@ -1,7 +1,7 @@
-# Suscripción compartida con otros proyectos (la Azure for Students del SENA, oferta = "estudiante"): allí también vive otro proyecto
-# del dueño, en el grupo rg-demo-6dic. Las tres políticas (regiones y las dos de etiquetas) alcanzan solo los grupos cuyo nombre
-# empieza con rg-alcanzamos- y sus recursos. En la de pago por uso (producción) todo queda como antes: mismas definiciones
-# integradas de regiones, mismas reglas de etiquetas y ninguna definición nueva.
+# Suscripción compartida con otros proyectos (la Azure for Students del SENA, oferta = "estudiante"): allí puede haber grupos de
+# otros proyectos, con cualquier nombre (en las pruebas, rg-demo-6dic es el ejemplo de grupo ajeno). Las tres políticas (regiones y
+# las dos de etiquetas) alcanzan solo los grupos cuyo nombre empieza con rg-alcanzamos- y sus recursos. En la de pago por uso
+# (producción) todo queda como antes: mismas definiciones integradas de regiones, mismas reglas de etiquetas y ninguna definición nueva.
 # Corre sin credenciales ni Azure: el proveedor es un simulacro y solo se hace plan. Los ID son inventados.
 #   tofu init -backend=false && tofu test
 #
@@ -44,7 +44,7 @@ variables {
   oferta          = "estudiante"
   subscription_id = "11111111-2222-3333-4444-555555555555"
   tenant_id       = "66666666-7777-8888-9999-aaaaaaaaaaaa"
-  ubicacion       = "chilecentral"
+  ubicacion       = "mexicocentral"
 }
 
 # Las dos copias de regiones: literales de las integradas de Azure/azure-policy (originales/), con su efecto parametrizado.
@@ -86,10 +86,10 @@ run "compartida_regiones_usan_copias_de_las_integradas" {
       azurerm_subscription_policy_assignment.regiones["grupos"].name == "alcanzamos-regiones-grupos",
       azurerm_subscription_policy_assignment.regiones["recursos"].policy_definition_id == azurerm_policy_definition.regiones["recursos"].id,
       azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == azurerm_policy_definition.regiones["grupos"].id,
-      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters) == { listOfAllowedLocations = { value = ["chilecentral", "global"] }, effect = { value = "Deny" } }]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters) == { listOfAllowedLocations = { value = ["mexicocentral", "global"] }, effect = { value = "Deny" } }]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.enforce == true && a.subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555"]),
     ])
-    error_message = "Las asignaciones de regiones apuntan a las copias, en la suscripción, con Deny y solo chilecentral y global."
+    error_message = "Las asignaciones de regiones apuntan a las copias, en la suscripción, con Deny y solo mexicocentral y global."
   }
 }
 
@@ -129,7 +129,7 @@ run "compartida_reglas_agregan_solo_la_condicion_de_alcance" {
   }
 }
 
-# Qué alcanza cada regla: rg-alcanzamos-uat-mxc y sus recursos sí; rg-demo-6dic (el otro proyecto) y sus recursos, no. Tampoco un grupo
+# Qué alcanza cada regla: rg-alcanzamos-uat-mxc y sus recursos sí; un grupo ajeno (rg-demo-6dic) y sus recursos, no. Tampoco un grupo
 # que crea Azure (NetworkWatcherRG, ME_…), un grupo con el mismo nombre en otra suscripción ni un recurso de la suscripción sin grupo.
 run "compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos" {
   command = plan
@@ -148,8 +148,8 @@ run "compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos" {
           # La CLI de Azure escribe «resourcegroups» en minúsculas: «like» no distingue mayúsculas de minúsculas.
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourcegroups/RG-ALCANZAMOS-UAT-MXC/providers/Microsoft.KeyVault/vaults/kv-uat", alcanzado = true },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", alcanzado = false },
-          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.App/containerApps/licnia-api", alcanzado = false },
-          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.App/managedEnvironments/cae-licnia", alcanzado = false },
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.App/containerApps/ca-ajena", alcanzado = false },
+          { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.App/managedEnvironments/cae-ajeno", alcanzado = false },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/NetworkWatcherRG", alcanzado = false },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/ME_cae-alcanzamos-uat_rg-alcanzamos-uat-mxc_mexicocentral", alcanzado = false },
           { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-alcanzamos-uat-mxc", alcanzado = false },
@@ -158,7 +158,7 @@ run "compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos" {
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos", alcanzado = false },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamosotro/providers/Microsoft.Storage/storageAccounts/stotro", alcanzado = false },
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/otro-rg-alcanzamos-uat", alcanzado = false },
-          # Un recurso de rg-demo-6dic que se llama como un grupo de Alcanzamos sigue fuera: cuenta el grupo, no el nombre del recurso.
+          # Un recurso de un grupo ajeno que se llama como un grupo de Alcanzamos sigue fuera: cuenta el grupo, no el nombre del recurso.
           { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic/providers/Microsoft.Storage/storageAccounts/rg-alcanzamos-uat-mxc", alcanzado = false },
         ] :
         # Alcanzado si se cumplen todas las condiciones «field: id» con «like» (allOf). Sin ninguna, la regla alcanza todo.
@@ -172,7 +172,7 @@ run "compartida_alcanza_solo_rg_alcanzamos_y_sus_recursos" {
         ]) == caso.alcanzado
       ]
     ]))
-    error_message = "En la suscripción compartida, las cuatro reglas alcanzan rg-alcanzamos-* y sus recursos, y no rg-demo-6dic ni sus recursos, ni grupos de Azure, ni otra suscripción, ni recursos sin grupo."
+    error_message = "En la suscripción compartida, las cuatro reglas alcanzan rg-alcanzamos-* y sus recursos, y no un grupo ajeno ni sus recursos, ni grupos de Azure, ni otra suscripción, ni recursos sin grupo."
   }
 }
 
@@ -252,8 +252,8 @@ run "produccion_queda_igual" {
 # Policy evalúa el grupo como un recurso de tipo Microsoft.Resources/subscriptions/resourceGroups: su «id» es
 # /subscriptions/<id>/resourceGroups/<nombre>, sin nada detrás del nombre (el comodín de «like» también vale por nada o por el resto
 # del nombre), y su «location» es la región pedida. La solicitud se niega si se cumplen todas las condiciones del «if» (allOf) y la
-# asignación lleva effect = Deny. Crear rg-alcanzamos-<x> fuera de las regiones permitidas se niega, también en mexicocentral, que la
-# política del SENA permite y la propia no; en chilecentral, la región de UAT, no; y rg-demo-6dic (el otro proyecto) no queda
+# asignación lleva effect = Deny. Crear rg-alcanzamos-<x> fuera de las regiones permitidas se niega, también en chilecentral, que la
+# política del SENA permite y la propia no; en mexicocentral, la región de UAT, no; y un grupo ajeno (rg-demo-6dic) no queda
 # alcanzado en ninguna región.
 run "compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega" {
   command = plan
@@ -276,7 +276,7 @@ run "compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega" {
       jsondecode(azurerm_policy_definition.regiones["grupos"].policy_rule).then == { effect = "[parameters('effect')]" },
       azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/policyDefinitions/${azurerm_policy_definition.regiones["grupos"].name}",
       jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).effect.value == "Deny",
-      jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value == ["chilecentral", "global"],
+      jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value == ["mexicocentral", "global"],
       azurerm_subscription_policy_assignment.regiones["grupos"].enforce == true,
       azurerm_subscription_policy_assignment.regiones["grupos"].subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555",
     ])
@@ -292,16 +292,16 @@ run "compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega" {
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-uat-mxc", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "francecentral", se_niega = true },
         # La CLI de Azure escribe «resourcegroups» en minúsculas, y ni «like» ni «equals» distinguen mayúsculas de minúsculas.
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourcegroups/RG-ALCANZAMOS-X", type = "microsoft.resources/subscriptions/resourcegroups", location = "EastUS", se_niega = true },
-        # mexicocentral la permite también la política del SENA, y la propia no: es la comprobación que hace el dueño después de aplicar.
-        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = true },
-        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Mexico Central", se_niega = true },
+        # chilecentral la permite también la política del SENA, y la propia no: es la comprobación que hace el dueño después de aplicar.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "chilecentral", se_niega = true },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Chile Central", se_niega = true },
         # En la región permitida, la de UAT, el mismo grupo se crea.
-        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "chilecentral", se_niega = false },
-        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Chile Central", se_niega = false },
-        # El otro proyecto y cualquier grupo con otro nombre: no quedan alcanzados, en ninguna región.
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-x", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-prueba-region", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "Mexico Central", se_niega = false },
+        # Un grupo ajeno y cualquier grupo con otro nombre: no quedan alcanzados, en ninguna región.
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
-        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = false },
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "chilecentral", se_niega = false },
+        { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-demo-6dic", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "mexicocentral", se_niega = false },
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/NetworkWatcherRG", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
         # El prefijo es «rg-alcanzamos-», con el guion: estos nombres son de otro.
         { id = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos", type = "Microsoft.Resources/subscriptions/resourceGroups", location = "eastus", se_niega = false },
@@ -323,13 +323,13 @@ run "compartida_crear_grupo_rg_alcanzamos_fuera_de_region_se_niega" {
           ) :
           # «equals» no distingue mayúsculas de minúsculas.
           c.field == "type" ? lower(caso.type) == lower(try(c.equals, "")) :
-          # «notIn» con las regiones de la asignación; Azure Policy normaliza la región («Chile Central» es chilecentral).
+          # «notIn» con las regiones de la asignación; Azure Policy normaliza la región («Mexico Central» es mexicocentral).
           c.field == "location" ? !contains([for r in jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value : lower(r)], replace(lower(caso.location), " ", "")) :
           false
         )
       ]) == caso.se_niega
     ])
-    error_message = "En la suscripción compartida, crear un grupo rg-alcanzamos-* fuera de chilecentral se niega, también en mexicocentral; en chilecentral se crea; y rg-demo-6dic, otros nombres y otra suscripción no quedan alcanzados."
+    error_message = "En la suscripción compartida, crear un grupo rg-alcanzamos-* fuera de mexicocentral se niega, también en chilecentral; en mexicocentral se crea; y un grupo ajeno, otros nombres y otra suscripción no quedan alcanzados."
   }
 }
 

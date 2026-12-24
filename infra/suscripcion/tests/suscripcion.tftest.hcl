@@ -360,7 +360,7 @@ run "inicio_fuera_de_primer_dia_se_rechaza" {
 run "pago_por_uso_fuera_de_eastus2_se_rechaza" {
   command = plan
   variables {
-    ubicacion = "chilecentral"
+    ubicacion = "mexicocentral"
   }
   expect_failures = [var.ubicacion]
 }
