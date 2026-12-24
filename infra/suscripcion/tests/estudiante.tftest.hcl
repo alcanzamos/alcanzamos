@@ -32,8 +32,10 @@ run "regiones_de_la_suscripcion_de_estudiante" {
   assert {
     condition = alltrue([
       toset(keys(azurerm_subscription_policy_assignment.regiones)) == toset(["recursos", "grupos"]),
-      azurerm_subscription_policy_assignment.regiones["recursos"].policy_definition_id == "/providers/Microsoft.Authorization/policyDefinitions/e56962a6-4747-49cd-b67b-bf8b01975c4c",
-      azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == "/providers/Microsoft.Authorization/policyDefinitions/e765b5de-1225-4ba3-bd56-1ac6695af988",
+      # Suscripción compartida: copias propias de las integradas, con la condición de alcance rg-alcanzamos-* delante.
+      azurerm_subscription_policy_assignment.regiones["recursos"].policy_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/policyDefinitions/alcanzamos-copia-regiones-recursos",
+      azurerm_subscription_policy_assignment.regiones["grupos"].policy_definition_id == "/subscriptions/11111111-2222-3333-4444-555555555555/providers/Microsoft.Authorization/policyDefinitions/alcanzamos-copia-regiones-grupos",
+      alltrue([for d in values(azurerm_policy_definition.regiones) : jsondecode(d.policy_rule).if.allOf[0] == { field = "id", like = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-alcanzamos-*" }]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.subscription_id == "/subscriptions/11111111-2222-3333-4444-555555555555"]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).listOfAllowedLocations.value == ["mexicocentral", "global"]]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).effect.value == "Deny"]),
