@@ -20,25 +20,56 @@ locals {
   # Lo que cambia según la suscripción (decisión del dueño del 2026-12-22: UAT va, por ahora, en la Azure for Students del SENA).
   #  - pago-por-uso, P1 (D-208): East US 2, Central US solo para restaurar el respaldo georredundante de PostgreSQL, y global. Lleva los
   #    presupuestos de la suscripción.
-  #  - estudiante: solo mexicocentral, la región de UAT, y global. La política de regiones asignada a la suscripción ya permite solo cinco; la propia
-  #    se asigna igual, porque es más estricta (UAT no puede quedar en Europa ni en Chile por error) y no depende de que esa asignación se
-  #    mantenga. No lleva
-  #    presupuestos de la suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
+  #  - estudiante: solo la región de la variable ubicacion (UAT va en mexicocentral, decisión del dueño del 2026-12-23) y global. La
+  #    política de regiones asignada a la suscripción ya permite solo cinco; la propia se asigna igual, porque es más estricta (UAT no
+  #    puede quedar en otra de las cinco por error) y no depende de que esa asignación se mantenga. No lleva presupuestos de la
+  #    suscripción: el dueño ya tiene allí el suyo de 100 USD al año, y la oferta tiene límite de gasto.
+  #    Es compartida: puede tener grupos de otros proyectos, que estas políticas no deben alcanzar (ver «suscripcion_compartida»).
   por_oferta = {
     "pago-por-uso" = {
       regiones     = ["eastus2", "centralus", "global"]
       ubicacion    = "eastus2"
       descripcion  = "Solo eastus2, centralus (para restaurar el respaldo georredundante) y global (P1, D-208)."
       presupuestos = true
+      compartida   = false
     }
     "estudiante" = {
-      regiones     = ["mexicocentral", "global"]
-      ubicacion    = "mexicocentral"
-      descripcion  = "Solo mexicocentral, la región de UAT en la suscripción Azure for Students, y global."
+      regiones     = [var.ubicacion, "global"]
+      ubicacion    = var.ubicacion
+      descripcion  = "Solo ${var.ubicacion}, la región de UAT en la suscripción Azure for Students, y global. Solo en los grupos rg-alcanzamos-* y sus recursos."
       presupuestos = false
+      compartida   = true
     }
   }
   regiones_permitidas = local.por_oferta[var.oferta].regiones
+
+  # Suscripción compartida con otros proyectos (la de estudiante, decisión del dueño del 2026-12-23): las tres políticas, la de
+  # regiones y las dos de etiquetas, alcanzan solo los grupos cuyo nombre empieza con rg-alcanzamos- y sus recursos. Cada regla lleva,
+  # delante de sus condiciones, «solo_alcanzamos»: el ID del grupo o del recurso empieza con el de un grupo rg-alcanzamos- de esta
+  # suscripción. Un grupo con otro nombre, sus recursos y lo que es de la suscripción sin grupo quedan fuera: la regla no los evalúa,
+  # así que no los niega ni los modifica. Usa el campo «id», no la función resourceGroup(): una función que falla en la evaluación
+  # niega el recurso (ver el README, «Suscripción compartida»). En la de pago por uso no se agrega nada: todo queda como antes.
+  suscripcion_compartida = local.por_oferta[var.oferta].compartida
+  solo_alcanzamos = {
+    field = "id"
+    like  = "${local.alcance}/resourceGroups/rg-alcanzamos-*"
+  }
+
+  # En la suscripción compartida, las regiones no pueden usar las definiciones integradas (no se les puede agregar una condición):
+  # usan copias propias, con la regla original más «solo_alcanzamos». Los originales, literales, están en originales/.
+  copias_de_regiones = {
+    recursos = {
+      archivo  = "AllowedLocations_Deny.json"
+      nombre   = "alcanzamos-copia-regiones-recursos"
+      original = "Allowed locations"
+    }
+    grupos = {
+      archivo  = "ResourceGroupAllowedLocations_Deny.json"
+      nombre   = "alcanzamos-copia-regiones-grupos"
+      original = "Allowed locations for resource groups"
+    }
+  }
+  originales_de_regiones = { for k, c in local.copias_de_regiones : k => jsondecode(file("${path.module}/originales/${c.archivo}")) }
 
   # Definiciones integradas de Azure Policy de regiones, por su ID fijo (Azure/azure-policy, built-in-policies). Siguen con efecto Deny.
   definiciones = {
@@ -96,11 +127,41 @@ locals {
   }
 }
 
+# Copias propias de las dos definiciones integradas de regiones, solo en la suscripción compartida. Idénticas (mode, parámetros, efecto y
+# condiciones) salvo una condición más, delante: «solo_alcanzamos». En la de pago por uso no existen y se asignan las integradas.
+resource "azurerm_policy_definition" "regiones" {
+  for_each = local.suscripcion_compartida ? local.copias_de_regiones : {}
+
+  name         = each.value.nombre
+  policy_type  = "Custom"
+  mode         = local.originales_de_regiones[each.key].properties.mode
+  display_name = "Copia de «${each.value.original}» solo para rg-alcanzamos-*"
+  description  = "Esta definición es una copia, tomada de Azure/azure-policy el 2026-12-23, de la integrada «${each.value.original}» (${local.originales_de_regiones[each.key].name}), idéntica salvo una condición más: solo evalúa los grupos de recursos rg-alcanzamos-* de esta suscripción y sus recursos, porque la suscripción es compartida con otros proyectos. No recibe las actualizaciones de la integrada."
+  parameters   = jsonencode(local.originales_de_regiones[each.key].properties.parameters)
+  metadata = jsonencode({
+    category = "General"
+    version  = local.originales_de_regiones[each.key].properties.version
+    copiaDe  = local.originales_de_regiones[each.key].name
+  })
+
+  policy_rule = jsonencode({
+    if   = { allOf = concat([local.solo_alcanzamos], local.originales_de_regiones[each.key].properties.policyRule.if.allOf) }
+    then = local.originales_de_regiones[each.key].properties.policyRule.then
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # P1: solo las regiones permitidas, para los recursos y para los grupos de recursos. Niega (Deny) lo demás.
+# En la de pago por uso, con las definiciones integradas; en la compartida, con las copias de arriba (mismos nombres y parámetros).
+# El ID de cada copia se arma con su nombre: es el que Azure da a una definición de la suscripción, se ve ya en el plan y, al usar
+# el nombre de la copia, la asignación se crea después de ella.
 resource "azurerm_subscription_policy_assignment" "regiones" {
   for_each = {
-    recursos = { definicion = local.definiciones.regiones_recursos, nombre = "alcanzamos-regiones-recursos", titulo = "Regiones permitidas para recursos" }
-    grupos   = { definicion = local.definiciones.regiones_grupos, nombre = "alcanzamos-regiones-grupos", titulo = "Regiones permitidas para grupos de recursos" }
+    recursos = { definicion = local.suscripcion_compartida ? "${local.alcance}/providers/Microsoft.Authorization/policyDefinitions/${azurerm_policy_definition.regiones["recursos"].name}" : local.definiciones.regiones_recursos, nombre = "alcanzamos-regiones-recursos", titulo = "Regiones permitidas para recursos" }
+    grupos   = { definicion = local.suscripcion_compartida ? "${local.alcance}/providers/Microsoft.Authorization/policyDefinitions/${azurerm_policy_definition.regiones["grupos"].name}" : local.definiciones.regiones_grupos, nombre = "alcanzamos-regiones-grupos", titulo = "Regiones permitidas para grupos de recursos" }
   }
 
   name                 = each.value.nombre
@@ -120,7 +181,8 @@ resource "azurerm_subscription_policy_assignment" "regiones" {
 }
 
 # Copias propias de las dos definiciones Modify integradas. Idénticas (mode, parámetros, «if», efecto y operaciones) salvo roleDefinitionIds:
-# Tag Contributor en lugar de Contributor. Las actualiza Microsoft en la integrada y aquí NO se enteran: ver el README, «Copias de las definiciones».
+# Tag Contributor en lugar de Contributor. En la suscripción compartida, el «if» lleva además «solo_alcanzamos», delante.
+# En la de pago por uso, «if» queda igual al original (allOf es su única clave). Las actualiza Microsoft en la integrada y aquí NO se enteran: ver el README, «Copias de las definiciones».
 # Se crean en la suscripción (sin management_group_id). Cambiar el nombre las reemplaza, y prevent_destroy lo rechaza.
 resource "azurerm_policy_definition" "etiquetas" {
   for_each = local.copias_de_etiquetas
@@ -129,7 +191,7 @@ resource "azurerm_policy_definition" "etiquetas" {
   policy_type  = "Custom"
   mode         = local.originales[each.key].mode
   display_name = "Copia de «${each.value.original}» con Tag Contributor"
-  description  = "Esta definición es una copia, tomada de Azure/azure-policy el 2026-11-18, de la integrada «${each.value.original}» (${each.value.original_id}), idéntica salvo roleDefinitionIds: usa Tag Contributor en lugar de Contributor, para que la identidad de la asignación solo pueda escribir etiquetas (decisión del dueño, 2026-11-18). No recibe las actualizaciones de la integrada."
+  description  = "Esta definición es una copia, tomada de Azure/azure-policy el 2026-11-18, de la integrada «${each.value.original}» (${each.value.original_id}), idéntica salvo roleDefinitionIds: usa Tag Contributor en lugar de Contributor, para que la identidad de la asignación solo pueda escribir etiquetas (decisión del dueño, 2026-11-18).${local.suscripcion_compartida ? " Además, solo evalúa los grupos rg-alcanzamos-* de esta suscripción y sus recursos." : ""} No recibe las actualizaciones de la integrada."
   parameters   = jsonencode(local.originales[each.key].parameters)
   metadata = jsonencode({
     category = "Tags"
@@ -138,7 +200,7 @@ resource "azurerm_policy_definition" "etiquetas" {
   })
 
   policy_rule = jsonencode({
-    if = local.originales[each.key].policyRule.if
+    if = { allOf = concat(local.suscripcion_compartida ? [local.solo_alcanzamos] : [], local.originales[each.key].policyRule.if.allOf) }
     then = {
       effect = local.originales[each.key].policyRule.then.effect
       details = {

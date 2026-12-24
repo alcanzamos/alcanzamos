@@ -45,10 +45,10 @@ run "configuracion_estatica" {
   # Cada recurso de esta raíz lleva prevent_destroy: el plan no lo expone, se cuenta en el código.
   assert {
     condition = alltrue([
-      length(regexall("(?m)^resource \"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 5,
-      length(regexall("prevent_destroy\\s*=\\s*true", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 5,
+      length(regexall("(?m)^resource \"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 6,
+      length(regexall("prevent_destroy\\s*=\\s*true", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 6,
     ])
-    error_message = "Los cinco recursos (regiones, definiciones propias de etiquetas, asignaciones de etiquetas, su rol y presupuestos) deben llevar prevent_destroy = true y no debe haber otros."
+    error_message = "Los seis recursos (copias de regiones de la suscripción compartida, asignaciones de regiones, definiciones propias de etiquetas, asignaciones de etiquetas, su rol y presupuestos) deben llevar prevent_destroy = true y no debe haber otros."
   }
 
   # La identidad de cada asignación Modify es la que recibe el rol (no un principal escrito a mano).
