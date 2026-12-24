@@ -315,7 +315,7 @@ run "proveedores_registrados" {
       toset(output.proveedores_registrados) == toset([
         "Microsoft.App",
         "Microsoft.DBforPostgreSQL",
-        "Microsoft.Insights",
+        "microsoft.insights",
         "Microsoft.KeyVault",
         "Microsoft.ManagedIdentity",
         "Microsoft.OperationalInsights",
@@ -326,8 +326,9 @@ run "proveedores_registrados" {
       ]),
       length(output.proveedores_registrados) == 10,
       !contains(output.proveedores_registrados, "Microsoft.Communication"),
+      !contains(output.proveedores_registrados, "Microsoft.Insights"),
     ])
-    error_message = "Se registran diez proveedores (siete de O-14 y D-076, más Network, PolicyInsights y Consumption de D-205) y ya no Microsoft.Communication."
+    error_message = "Se registran diez proveedores (siete de O-14 y D-076, más Network, PolicyInsights y Consumption de D-205) y ya no Microsoft.Communication. Insights va en minúsculas, como lo devuelve Azure: azurerm compara el nombre exacto y, con mayúsculas, lo salta sin error."
   }
 }
 

@@ -80,7 +80,7 @@ run "mismos_proveedores" {
   command = plan
 
   assert {
-    condition     = toset(output.proveedores_registrados) == toset(["Microsoft.App", "Microsoft.Consumption", "Microsoft.DBforPostgreSQL", "Microsoft.Insights", "Microsoft.KeyVault", "Microsoft.ManagedIdentity", "Microsoft.Network", "Microsoft.OperationalInsights", "Microsoft.PolicyInsights", "Microsoft.Storage"])
+    condition     = toset(output.proveedores_registrados) == toset(["Microsoft.App", "Microsoft.Consumption", "Microsoft.DBforPostgreSQL", "microsoft.insights", "Microsoft.KeyVault", "Microsoft.ManagedIdentity", "Microsoft.Network", "Microsoft.OperationalInsights", "Microsoft.PolicyInsights", "Microsoft.Storage"])
     error_message = "La suscripción de estudiante registra los mismos diez proveedores."
   }
 }
