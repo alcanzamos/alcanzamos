@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DeviceEventEmitter, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createContext, useContext, type ReactNode } from 'react';
+import * as ReactNative from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, type ModalProps, type StyleProp, type ViewStyle } from 'react-native';
+import * as MargenesDelSistema from 'react-native-safe-area-context';
+import { SafeAreaFrameContext, SafeAreaInsetsContext, useSafeAreaInsets, type Metrics } from 'react-native-safe-area-context';
 import { reiniciarBorrador } from '../../src/borradorDeRegistro';
 import { reiniciarChat } from '../../src/chat';
 import { Navegacion } from '../../src/navegacion/Navegacion';
@@ -255,6 +258,105 @@ describe('el pie de la hoja queda sobre la barra de navegación de Android', () 
       });
     });
     expect(suma(cajasDeLaHoja(), 'paddingBottom')).toBe(300);
+  });
+
+  // Lo medido en un Samsung SM-G780G (Android 13). La hoja es otra ventana, dibujada bajo la barra de navegación: cada
+  // `SafeAreaProvider` da los márgenes de la ventana en la que está. La principal no tiene nada abajo; la de la hoja
+  // tiene 48 abajo con tres botones y 14,857 con gestos (lo mismo que `initialWindowMetrics`).
+  describe('en el teléfono, con los márgenes de la ventana de la hoja', () => {
+    const ALTO_DEL_TELEFONO = 914.2857142857143;
+    const ARRIBA = 33.52381134033203;
+    const BORDE_DEL_TECLADO = 536.7619018554688;
+    const metricas = (bottom: number): Metrics => ({
+      frame: { x: 0, y: 0, width: 411.4285714285714, height: ALTO_DEL_TELEFONO },
+      insets: { top: ARRIBA, left: 0, right: 0, bottom },
+    });
+    const principal = metricas(0);
+    let deLaHoja = principal;
+
+    // El `Modal` abre su propia ventana; un `SafeAreaProvider` mide la ventana en la que está, como el nativo.
+    const EnLaHoja = createContext(false);
+    const modulo = jest.requireActual<typeof ReactNative>('react-native');
+    const ModalDePrueba = modulo.Modal;
+    const ModalConVentana = (props: ModalProps) => (
+      <EnLaHoja.Provider value>
+        <ModalDePrueba {...props} />
+      </EnLaHoja.Provider>
+    );
+    function ProveedorQueMide({ children }: { children?: ReactNode }) {
+      const { frame, insets } = useContext(EnLaHoja) ? deLaHoja : principal;
+      return (
+        <SafeAreaFrameContext.Provider value={frame}>
+          <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>
+        </SafeAreaFrameContext.Provider>
+      );
+    }
+    const margenes = jest.requireMock<typeof MargenesDelSistema>('react-native-safe-area-context');
+    let restaurar: (() => void)[] = [];
+    let iniciales: jest.ReplaceProperty<Metrics | null>;
+    /** La ventana de la hoja deja `abajo` sobre la barra de navegación. */
+    function enModo(abajo: number) {
+      deLaHoja = metricas(abajo);
+      iniciales.replaceValue(deLaHoja);
+    }
+    beforeEach(() => {
+      jest.mocked(useSafeAreaInsets).mockImplementation(margenesReales!);
+      const modal = jest.spyOn(modulo as { Modal: unknown }, 'Modal', 'get').mockReturnValue(ModalConVentana);
+      const proveedor = jest.spyOn(margenes, 'SafeAreaProvider').mockImplementation(ProveedorQueMide as never);
+      iniciales = jest.replaceProperty(margenes, 'initialWindowMetrics', deLaHoja);
+      restaurar = [() => modal.mockRestore(), () => proveedor.mockRestore(), () => iniciales.restore()];
+    });
+    afterEach(() => restaurar.forEach((r) => r()));
+
+    const fin = (cajas: Nodo[]) => ALTO_DEL_TELEFONO - suma(cajas, 'paddingBottom');
+    const modos: [string, number, number, number][] = [
+      // modo, margen de abajo de la hoja, alto del teclado, dónde termina el pie sin teclado
+      ['tres botones', 48, 329.5238037109375, 866.29],
+      ['gestos', 14.857142448425293, 362.6666564941406, 899.43],
+    ];
+
+    it.each(modos)('con %s y sin teclado, el pie termina sobre la barra', async (_modo, abajo, _teclado, termina) => {
+      enModo(abajo);
+      await abrirLaHoja();
+      expect(fin(cajasDeLaHoja())).toBeCloseTo(termina, 2);
+    });
+
+    it.each(modos)('con %s y el teclado abierto, el pie termina justo sobre el teclado', async (_modo, abajo, teclado) => {
+      enModo(abajo);
+      await abrirLaHoja();
+      const cajas = cajasDeLaHoja();
+      // Android mide la caja que evita el teclado dentro de lo que dejan las cajas de afuera.
+      const evita = cajas.findIndex((n) => typeof n.props.onLayout === 'function');
+      const afuera = cajas.slice(evita + 1);
+      const y = suma(afuera, 'paddingTop');
+      const height = ALTO_DEL_TELEFONO - y - suma(afuera, 'paddingBottom');
+      await fireEvent(cajas[evita] as never, 'layout', {
+        persist: () => undefined,
+        nativeEvent: { layout: { x: 0, y, width: 411.4285714285714, height } },
+      });
+      await act(async () => {
+        DeviceEventEmitter.emit(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', {
+          duration: 0,
+          easing: 'keyboard',
+          endCoordinates: { screenX: 0, screenY: BORDE_DEL_TECLADO, width: 411.4285714285714, height: teclado },
+        });
+      });
+      expect(fin(cajasDeLaHoja())).toBeCloseTo(536.76, 2);
+      expect(suma(cajasDeLaHoja(), 'paddingBottom')).toBeCloseTo(377.52, 2);
+    });
+
+    it.each(modos)('con %s, el margen de arriba de la hoja sigue siendo el de la barra de estado', async (_modo, abajo) => {
+      enModo(abajo);
+      await abrirLaHoja();
+      expect(suma(cajasDeLaHoja(), 'paddingTop')).toBe(ARRIBA);
+    });
+
+    it.each(modos)('con %s, al final de los mensajes queda el espacio de hoy: 24, sin el margen de la barra', async (_modo, abajo) => {
+      enModo(abajo);
+      await abrirLaHoja();
+      const lista = screen.getAllByTestId('desplazable').at(-1)!;
+      expect(StyleSheet.flatten(lista.props.contentContainerStyle as StyleProp<ViewStyle>)?.paddingBottom).toBe(24);
+    });
   });
 });
 
