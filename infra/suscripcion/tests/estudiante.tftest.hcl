@@ -43,6 +43,7 @@ run "regiones_de_la_suscripcion_de_estudiante" {
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).effect.value == "Deny"]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : a.enforce == true]),
       alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : !strcontains(a.description, "eastus2") && !strcontains(a.description, "centralus")]),
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : startswith(a.description, "Solo mexicocentral, ")]),
     ])
     error_message = "En la suscripción de estudiante, la política de regiones niega todo lo que no sea mexicocentral o global, en recursos y en grupos."
   }
@@ -145,6 +146,39 @@ run "estudiante_con_global_como_region_se_rechaza" {
   }
 
   expect_failures = [var.ubicacion]
+}
+
+# La región se escribe con el nombre corto de Azure, en minúsculas y sin espacios: con otra grafía se rechaza en vez de pasar tal
+# cual a listOfAllowedLocations y a la ubicación de las identidades.
+run "estudiante_con_region_en_otra_grafia_se_rechaza" {
+  command = plan
+
+  variables {
+    ubicacion = "MexicoCentral"
+  }
+
+  expect_failures = [var.ubicacion]
+}
+
+run "estudiante_con_region_con_espacio_se_rechaza" {
+  command = plan
+
+  variables {
+    ubicacion = "mexicocentral "
+  }
+
+  expect_failures = [var.ubicacion]
+}
+
+# Las regiones que acepta la de estudiante son las cinco que permite la política de regiones del SENA, ni una más ni una menos, y
+# se comparan tal cual (sin pasar a minúsculas ni recortar espacios). Las pruebas de arriba cubren tres valores; la lista se fija aquí.
+run "estudiante_acepta_solo_las_cinco_regiones_del_sena" {
+  command = plan
+
+  assert {
+    condition     = length(regexall("contains\\(\\[\"francecentral\", \"spaincentral\", \"chilecentral\", \"switzerlandnorth\", \"mexicocentral\"\\], var\\.ubicacion\\)", file("${path.module}/variables.tf"))) == 1
+    error_message = "La validación de ubicacion en la de estudiante acepta exactamente francecentral, spaincentral, chilecentral, switzerlandnorth y mexicocentral, comparadas tal cual."
+  }
 }
 
 run "oferta_desconocida_se_rechaza" {
