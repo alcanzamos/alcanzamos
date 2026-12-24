@@ -4,11 +4,13 @@ locals {
   # Proveedores aprobados por el dueño (O-14, D-076) más los que pide D-205: Microsoft.Network (red virtual, subredes, zona DNS privada,
   # punto de conexión de servicio), Microsoft.PolicyInsights (la remediación de las políticas Modify de P1) y Microsoft.Consumption (los presupuestos).
   # Ya no se registra Microsoft.Communication: el correo sale por Zoho CPaaS (D-205).
+  # microsoft.insights va en minúsculas porque Azure lo devuelve así en la lista de proveedores, y azurerm 5.11.0 compara el nombre exacto:
+  # con «Microsoft.Insights» no lo encuentra, lo salta sin error y queda sin registrar (pasó en el primer apply de UAT, el 2026-12-24).
   proveedores = [
     "Microsoft.App",
     "Microsoft.Consumption",
     "Microsoft.DBforPostgreSQL",
-    "Microsoft.Insights",
+    "microsoft.insights",
     "Microsoft.KeyVault",
     "Microsoft.ManagedIdentity",
     "Microsoft.Network",
