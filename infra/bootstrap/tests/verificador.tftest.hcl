@@ -27,6 +27,8 @@ mock_provider "azurerm" {
 variables {
   subscription_id              = "00000000-0000-0000-0000-000000000000"
   azure_devops_organizacion_id = "00000000-0000-0000-0000-000000000000"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 # Producción conserva los nombres aprobados (O-14, D-120) y la clave de su estado.

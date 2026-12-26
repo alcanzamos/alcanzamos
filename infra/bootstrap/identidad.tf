@@ -43,6 +43,16 @@ resource "azurerm_role_assignment" "pipeline" {
   principal_type       = "ServicePrincipal"
 }
 
+# El dueño, con su cuenta, solo sobre la cuenta del estado. Lo necesita para subir la copia de bootstrap.tfstate y para las corridas
+# manuales de infra/azure, cuyo estado vive en esta cuenta con use_azuread_auth. Owner no da acceso a los blobs y las claves
+# compartidas están apagadas. Es el mismo rol en los dos ambientes; nada sobre el grupo ni la suscripción.
+resource "azurerm_role_assignment" "dueno_estado" {
+  scope                = azurerm_storage_account.estado.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = var.dueno_object_id
+  principal_type       = "User"
+}
+
 # Identidades de carga, en el grupo del ambiente. Se crean aquí para que el
 # pipeline no necesite permisos para asignar roles.
 resource "azurerm_user_assigned_identity" "carga" {

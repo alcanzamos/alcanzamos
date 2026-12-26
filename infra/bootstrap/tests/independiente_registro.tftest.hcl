@@ -28,6 +28,8 @@ mock_provider "azurerm" {
 variables {
   subscription_id              = "00000000-0000-0000-0000-000000000000"
   azure_devops_organizacion_id = "00000000-0000-0000-0000-000000000000"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 
@@ -40,6 +42,7 @@ run "uat_sin_rol_de_secretos_en_el_grupo" {
     condition = alltrue([
       toset([for a in values(azurerm_role_assignment.pipeline) : a.role_definition_name]) == toset(["Contributor", "Storage Blob Data Contributor"]),
       alltrue([for i in values(azurerm_user_assigned_identity.carga) : i.principal_id != azurerm_role_assignment.pipeline["grupo"].principal_id]),
+      azurerm_role_assignment.dueno_estado.scope != azurerm_resource_group.principal.id,
     ])
     error_message = "El API ya no lee secretos con un rol sobre el grupo; el único rol sobre el grupo es Contributor del pipeline."
   }
@@ -54,6 +57,7 @@ run "produccion_sin_rol_de_secretos_en_el_grupo" {
     condition = alltrue([
       toset([for a in values(azurerm_role_assignment.pipeline) : a.role_definition_name]) == toset(["Contributor", "Storage Blob Data Contributor"]),
       alltrue([for i in values(azurerm_user_assigned_identity.carga) : i.principal_id != azurerm_role_assignment.pipeline["grupo"].principal_id]),
+      azurerm_role_assignment.dueno_estado.scope != azurerm_resource_group.principal.id,
     ])
     error_message = "El API ya no lee secretos con un rol sobre el grupo; el único rol sobre el grupo es Contributor del pipeline."
   }

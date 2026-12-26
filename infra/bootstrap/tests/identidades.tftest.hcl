@@ -37,6 +37,8 @@ override_resource {
 variables {
   subscription_id              = "00000000-0000-0000-0000-000000000000"
   azure_devops_organizacion_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 # El pipeline solo tiene dos roles: Contributor sobre su grupo y Storage Blob Data Contributor sobre su estado.
@@ -212,10 +214,13 @@ run "sin_communication_services" {
     error_message = "Ningún .tf del bootstrap nombra Microsoft.Communication, azurerm_communication_* ni «Communication and Email Service Owner» (D-205 (5))."
   }
 
-  # Con el plan en la mano: los únicos roles que el bootstrap asigna son los dos del pipeline.
+  # Con el plan en la mano: los únicos roles que el bootstrap asigna son los dos del pipeline y el del dueño sobre el estado.
   assert {
-    condition     = toset([for a in values(azurerm_role_assignment.pipeline) : a.role_definition_name]) == toset(["Contributor", "Storage Blob Data Contributor"])
-    error_message = "Los roles del bootstrap son Contributor y Storage Blob Data Contributor, del pipeline: ningún rol de correo ni de Key Vault."
+    condition = alltrue([
+      toset([for a in values(azurerm_role_assignment.pipeline) : a.role_definition_name]) == toset(["Contributor", "Storage Blob Data Contributor"]),
+      azurerm_role_assignment.dueno_estado.role_definition_name == "Storage Blob Data Contributor",
+    ])
+    error_message = "Los roles del bootstrap son Contributor y Storage Blob Data Contributor, del pipeline, y Storage Blob Data Contributor del dueño: ningún rol de correo ni de Key Vault."
   }
 }
 
@@ -235,10 +240,14 @@ run "sin_roles_de_carga_en_el_bootstrap" {
     error_message = "El bootstrap no asigna roles a las identidades de carga: Key Vault Secrets User sobre cada secreto lo asigna infra/secretos."
   }
 
-  # Ninguna identidad de carga recibe un rol: los principales de los roles son solo el del pipeline.
+  # Ninguna identidad de carga recibe un rol: los principales de los roles son solo el del pipeline y el del dueño.
   assert {
-    condition     = alltrue([for a in values(azurerm_role_assignment.pipeline) : a.principal_id == azurerm_user_assigned_identity.pipeline.principal_id])
-    error_message = "Los únicos roles del bootstrap son los del pipeline."
+    condition = alltrue([
+      alltrue([for a in values(azurerm_role_assignment.pipeline) : a.principal_id == azurerm_user_assigned_identity.pipeline.principal_id]),
+      azurerm_role_assignment.dueno_estado.principal_id == var.dueno_object_id,
+      alltrue([for i in values(azurerm_user_assigned_identity.carga) : i.principal_id != azurerm_role_assignment.dueno_estado.principal_id]),
+    ])
+    error_message = "Los únicos roles del bootstrap son los del pipeline y el del dueño."
   }
 }
 
