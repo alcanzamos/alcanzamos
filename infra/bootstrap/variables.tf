@@ -44,6 +44,16 @@ variable "ubicacion" {
   }
 }
 
+variable "dueno_object_id" {
+  description = "Object ID en Entra ID del dueño, quien aplica el bootstrap y corre a mano infra/azure: recibe «Storage Blob Data Contributor» solo sobre la cuenta del estado del ambiente. Se obtiene con az ad signed-in-user show --query id -o tsv. Sin valor por defecto."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.dueno_object_id))
+    error_message = "El object ID del dueño es un GUID: 8-4-4-4-12 caracteres hexadecimales, sin espacios."
+  }
+}
+
 variable "azure_devops_organizacion_id" {
   description = "ID (GUID) de la organización alcanzamos en Azure DevOps. Forma el emisor de la identidad federada."
   type        = string

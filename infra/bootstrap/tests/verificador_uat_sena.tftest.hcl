@@ -29,6 +29,8 @@ variables {
   subscription_id              = "11111111-2222-3333-4444-555555555555"
   tenant_id                    = "66666666-7777-8888-9999-aaaaaaaaaaaa"
   azure_devops_organizacion_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 # Sin el emisor y el sujeto copiados, UAT en México Central deriva los de siempre, con el nombre -uat-mxc de su conexión de servicio.
@@ -58,6 +60,16 @@ run "uat_en_mexico_el_pipeline_no_puede_asignar_roles" {
       alltrue([for a in values(azurerm_role_assignment.pipeline) : a.principal_type == "ServicePrincipal"]),
     ])
     error_message = "El pipeline de UAT tiene dos roles, ninguno que asigne roles y ninguno sobre la suscripción completa."
+  }
+
+  # El rol del dueño tampoco asigna roles ni llega a la suscripción: es solo sobre la cuenta del estado.
+  assert {
+    condition = alltrue([
+      !contains(["Owner", "User Access Administrator", "Role Based Access Control Administrator"], azurerm_role_assignment.dueno_estado.role_definition_name),
+      !can(regex("^/subscriptions/[^/]+$", azurerm_role_assignment.dueno_estado.scope)),
+      azurerm_role_assignment.dueno_estado.principal_type == "User",
+    ])
+    error_message = "El rol del dueño en UAT no asigna roles y no va sobre la suscripción completa."
   }
 }
 

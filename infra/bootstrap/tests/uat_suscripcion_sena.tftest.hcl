@@ -42,6 +42,8 @@ variables {
   # Los copia el dueño de la conexión de servicio de Azure DevOps.
   credencial_federada_emisor = "https://login.microsoftonline.com/66666666-7777-8888-9999-aaaaaaaaaaaa/v2.0"
   credencial_federada_sujeto = "/eid1/c/pub/t/uat/a/uat/sc/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/uat"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 run "uat_en_mexico_central_con_sus_nombres" {
@@ -98,6 +100,24 @@ run "uat_identidad_del_pipeline_con_credencial_federada" {
       alltrue([for a in values(azurerm_role_assignment.pipeline) : a.principal_id == "22222222-2222-2222-2222-222222222222"]),
     ])
     error_message = "El pipeline de UAT tiene solo Contributor sobre su grupo y Storage Blob Data Contributor sobre su estado."
+  }
+}
+
+# El dueño, en UAT, tiene Storage Blob Data Contributor solo sobre stalcanzamostfuatmxc: copia bootstrap.tfstate y corre infra/azure
+# a mano, con use_azuread_auth.
+run "uat_el_dueno_solo_tiene_la_cuenta_del_estado" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      azurerm_storage_account.estado.name == "stalcanzamostfuatmxc",
+      azurerm_role_assignment.dueno_estado.role_definition_name == "Storage Blob Data Contributor",
+      azurerm_role_assignment.dueno_estado.scope == azurerm_storage_account.estado.id,
+      azurerm_role_assignment.dueno_estado.scope != azurerm_resource_group.principal.id,
+      azurerm_role_assignment.dueno_estado.principal_id == "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      azurerm_role_assignment.dueno_estado.principal_type == "User",
+    ])
+    error_message = "En UAT, el dueño tiene Storage Blob Data Contributor solo sobre la cuenta del estado stalcanzamostfuatmxc."
   }
 }
 
