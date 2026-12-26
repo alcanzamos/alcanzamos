@@ -25,6 +25,11 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "eventos_de_seguridad"
   description          = "RNF-025: un tipo de evento de seguridad supera el umbral (O-5, D-120)."
   tags                 = local.etiquetas
 
+  # Azure valida la consulta al crear la regla, y ContainerAppConsoleLogs_CL no existe en un Log Analytics nuevo hasta
+  # que el entorno manda su primera línea: sin esto, el primer apply de un ambiente falla (pasó en UAT). La regla empieza
+  # a contar cuando la tabla aparece; un error en la consulta ya no lo frena Azure al crearla.
+  skip_query_validation = true
+
   # El API escribe una línea JSON por evento (E11-DAR §7). El nombre del campo
   # con el tipo de evento, «evento_seguridad», se fija con el registro en la US-45.
   # La dimensión «tipo» hace que el umbral se evalúe por cada tipo de evento.
