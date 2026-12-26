@@ -37,6 +37,8 @@ override_resource {
 variables {
   subscription_id              = "00000000-0000-0000-0000-000000000000"
   azure_devops_organizacion_id = "00000000-0000-0000-0000-000000000000"
+  # Object ID inventado del dueño: el real va solo en los archivos de variables locales.
+  dueno_object_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 }
 
 # Con una sola suscripción, dos bootstraps que registran los mismos proveedores serían dueños dobles (verificador de T3).
@@ -78,8 +80,8 @@ run "sin_azuread" {
   }
 }
 
-# El pipeline tiene solo dos roles. Otra asignación de rol (a cualquier identidad) obliga a cambiar esta prueba a propósito,
-# y ninguna otra puede usar la identidad del pipeline.
+# El pipeline tiene solo dos roles. Además está el del dueño sobre la cuenta del estado (dueno_estado), y nada más. Otra asignación
+# de rol (a cualquier identidad) obliga a cambiar esta prueba a propósito, y ninguna otra puede usar la identidad del pipeline.
 run "pipeline_no_gana_mas_roles" {
   command = plan
   variables {
@@ -88,10 +90,11 @@ run "pipeline_no_gana_mas_roles" {
 
   assert {
     condition = alltrue([
-      toset([for m in regexall("(?m)^resource\\s+\"azurerm_role_assignment\"\\s+\"([a-z_]+)\"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")])) : m[0]]) == toset(["pipeline"]),
+      toset([for m in regexall("(?m)^resource\\s+\"azurerm_role_assignment\"\\s+\"([a-z_]+)\"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")])) : m[0]]) == toset(["pipeline", "dueno_estado"]),
+      length(regexall("(?m)^resource\\s+\"azurerm_role_assignment\"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 2,
       length(regexall("azurerm_user_assigned_identity\\.pipeline\\.principal_id", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")]))) == 1,
     ])
-    error_message = "Solo azurerm_role_assignment.pipeline (dos roles) puede usar la identidad del pipeline, y no hay más asignaciones que esa (los roles de secretos están en infra/secretos)."
+    error_message = "Solo azurerm_role_assignment.pipeline (dos roles) puede usar la identidad del pipeline, y las únicas asignaciones son esa y la del dueño sobre el estado (los roles de secretos están en infra/secretos)."
   }
 
   assert {
@@ -101,5 +104,68 @@ run "pipeline_no_gana_mas_roles" {
       alltrue([for i in values(azurerm_user_assigned_identity.carga) : i.principal_id != azurerm_user_assigned_identity.pipeline.principal_id]),
     ])
     error_message = "El pipeline tiene solo Contributor sobre su grupo y Storage Blob Data Contributor sobre su estado."
+  }
+}
+
+# El dueño tiene un solo rol en esta raíz: Storage Blob Data Contributor solo sobre la cuenta del estado. Es para la copia de
+# bootstrap.tfstate y para las corridas manuales de infra/azure, cuyo estado vive en esa cuenta. Nada sobre el grupo ni la
+# suscripción, y ningún rol que asigne roles.
+run "dueno_solo_tiene_el_estado" {
+  command = plan
+  variables {
+    ambiente = "produccion"
+  }
+
+  assert {
+    condition = alltrue([
+      azurerm_role_assignment.dueno_estado.role_definition_name == "Storage Blob Data Contributor",
+      azurerm_role_assignment.dueno_estado.scope == azurerm_storage_account.estado.id,
+      azurerm_role_assignment.dueno_estado.principal_id == "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      azurerm_role_assignment.dueno_estado.principal_type == "User",
+    ])
+    error_message = "El dueño tiene Storage Blob Data Contributor sobre la cuenta del estado, como usuario, con el object ID de dueno_object_id."
+  }
+
+  assert {
+    condition = alltrue([
+      azurerm_role_assignment.dueno_estado.scope != azurerm_resource_group.principal.id,
+      !can(regex("^/subscriptions/[^/]+$", azurerm_role_assignment.dueno_estado.scope)),
+      !contains(["Owner", "Contributor", "User Access Administrator", "Role Based Access Control Administrator"], azurerm_role_assignment.dueno_estado.role_definition_name),
+      azurerm_role_assignment.dueno_estado.principal_id != azurerm_user_assigned_identity.pipeline.principal_id,
+      alltrue([for i in values(azurerm_user_assigned_identity.carga) : i.principal_id != azurerm_role_assignment.dueno_estado.principal_id]),
+    ])
+    error_message = "El rol del dueño no va sobre el grupo ni la suscripción, no asigna roles y no es de una identidad del bootstrap."
+  }
+
+  # Solo esta asignación usa dueno_object_id: el dueño no recibe otro rol en esta raíz.
+  assert {
+    condition     = length(regexall("var\\.dueno_object_id", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}") if f != "variables.tf"]))) == 1
+    error_message = "dueno_object_id se usa solo en azurerm_role_assignment.dueno_estado."
+  }
+}
+
+run "dueno_object_id_que_no_es_guid_se_rechaza" {
+  command = plan
+  variables {
+    ambiente        = "uat"
+    dueno_object_id = "dueno@ejemplo.com"
+  }
+
+  expect_failures = [var.dueno_object_id]
+}
+
+# dueno_object_id es obligatorio: sin valor por defecto, el plan no corre sin él.
+run "dueno_object_id_es_obligatorio" {
+  command = plan
+  variables {
+    ambiente = "uat"
+  }
+
+  assert {
+    condition = alltrue([
+      can(regex("(?s)variable\\s+\"dueno_object_id\"\\s*\\{.*?\\n\\}", file("${path.module}/variables.tf"))),
+      !can(regex("(?m)^\\s*default\\s*=", try(regex("(?s)variable\\s+\"dueno_object_id\"\\s*\\{.*?\\n\\}", file("${path.module}/variables.tf")), "default ="))),
+    ])
+    error_message = "La variable dueno_object_id existe y no tiene valor por defecto."
   }
 }
