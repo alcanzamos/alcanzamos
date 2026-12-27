@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // En el pipeline, máximo 4 navegadores a la vez: el agente corre en el portátil del dueño y puede quedarse sin memoria.
+  workers: process.env.CI ? 4 : undefined,
   reporter: "list",
   use: { baseURL: "http://127.0.0.1:4173" },
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
