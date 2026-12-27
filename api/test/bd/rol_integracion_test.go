@@ -355,32 +355,39 @@ func TestAsegurarElRolRechazaNombresPeligrososSinTocarNada(t *testing.T) {
 }
 
 // En Azure el rol se crea con la función de Entra de Azure Database for PostgreSQL: pgaadauth_create_principal_with_oid, como servicio y
-// sin administración, y se comprueba con pgaadauth_list_principals(false), que devuelve TABLE(rolname name, principalType text, objectId
-// text, tenantId text, isMfa integer, isAdmin integer) (https://learn.microsoft.com/en-us/azure/postgresql/security/security-manage-entra-users).
-// Aquí las dos funciones son una copia mínima que anota cómo las llamaron y qué roles son de Entra, porque PostgreSQL local no las trae. Las
-// columnas llevan comillas y mayúsculas, como las documenta Microsoft; las pruebas de reemplazarListaDeEntra las cambian de orden, de
-// mayúsculas o de nombre para comprobar que el código las busca por nombre y no por posición. Como en Azure, la copia vive solo en la base
+// sin administración, y se comprueba con pgaadauth_list_principals(false). Las firmas son las del catálogo de la base postgres de UAT
+// (Azure Database for PostgreSQL 18, 2026-12-27, con pg_get_function_arguments y pg_get_function_result):
+//
+//	pgaadauth_create_principal_with_oid(rolename text, objectid text, objecttype text, isadmin boolean, ismfa boolean,
+//	  tenantid text DEFAULT NULL::text, skipvalidation boolean DEFAULT false) RETURNS text
+//	pgaadauth_list_principals(boolean) RETURNS TABLE(rolname name, principaltype text, objectid text, tenantid text, ismfa integer,
+//	  isadmin integer)
+//
+// La documentación de Microsoft da otros nombres de columnas; mandan los del catálogo. Aquí las dos funciones son una copia mínima con esas
+// firmas, que anota cómo las llamaron y qué roles son de Entra, porque PostgreSQL local no las trae. Las pruebas de reemplazarListaDeEntra
+// cambian las columnas de orden, de mayúsculas o de nombre para comprobar que el código las busca por nombre y no por posición. Como en Azure, la copia vive solo en la base
 // postgres del servidor (entraFalsa), nunca en la base de la prueba: el código tiene que llamarlas por la conexión de Entra.
 const funcionDeEntraFalsa = `
 CREATE TABLE llamadas_a_entra (nombre text, object_id text, tipo text, es_admin boolean, es_mfa boolean);
 CREATE TABLE principales_de_entra (rolname name, "principalType" text, "objectId" text, "tenantId" text, "isMfa" integer, "isAdmin" integer);
-CREATE FUNCTION pgaadauth_create_principal_with_oid(nombre text, object_id text, tipo text, es_admin boolean, es_mfa boolean)
+CREATE FUNCTION pgaadauth_create_principal_with_oid(rolename text, objectid text, objecttype text, isadmin boolean, ismfa boolean,
+  tenantid text DEFAULT NULL::text, skipvalidation boolean DEFAULT false)
 RETURNS text LANGUAGE plpgsql AS $f$
 BEGIN
-  INSERT INTO llamadas_a_entra VALUES (nombre, object_id, tipo, es_admin, es_mfa);
-  EXECUTE format('CREATE ROLE %I LOGIN', nombre);
-  INSERT INTO principales_de_entra VALUES (nombre, tipo, object_id, '00000000-0000-0000-0000-000000000000', CASE WHEN es_mfa THEN 1 ELSE 0 END, CASE WHEN es_admin THEN 1 ELSE 0 END);
-  RETURN 'Created role for ' || nombre;
+  INSERT INTO llamadas_a_entra VALUES (rolename, objectid, objecttype, isadmin, ismfa);
+  EXECUTE format('CREATE ROLE %I LOGIN', rolename);
+  INSERT INTO principales_de_entra VALUES (rolename, objecttype, objectid, '00000000-0000-0000-0000-000000000000', CASE WHEN ismfa THEN 1 ELSE 0 END, CASE WHEN isadmin THEN 1 ELSE 0 END);
+  RETURN 'Created role for ' || rolename;
 END $f$;
 CREATE FUNCTION pgaadauth_list_principals(isadminvalue boolean)
-RETURNS TABLE (rolname name, "principalType" text, "objectId" text, "tenantId" text, "isMfa" integer, "isAdmin" integer)
+RETURNS TABLE (rolname name, principaltype text, objectid text, tenantid text, ismfa integer, isadmin integer)
 LANGUAGE sql AS $f$
   SELECT * FROM principales_de_entra WHERE NOT isadminvalue OR "isAdmin" = 1;
 $f$;`
 
 // limpiarEntraFalsa quita la copia de las funciones de Entra de la base postgres, también la que haya dejado una corrida cortada.
 const limpiarEntraFalsa = `
-DROP FUNCTION IF EXISTS pgaadauth_create_principal_with_oid(text, text, text, boolean, boolean);
+DROP FUNCTION IF EXISTS pgaadauth_create_principal_with_oid(text, text, text, boolean, boolean, text, boolean);
 DROP FUNCTION IF EXISTS pgaadauth_list_principals(boolean);
 DROP TABLE IF EXISTS llamadas_a_entra, principales_de_entra;`
 
@@ -852,12 +859,12 @@ func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 	entra := entraFalsa(t, pool)
 	ids := map[string]string{"api": objectIDDelAPI, "tareas": objectIDDeTareas}
 	casos := []struct{ nombre, columnas, seleccion, falta string }{
-		{"objectId renombrada", `rolname name, "principalType" text, "principalId" text, "tenantId" text`, `rolname, "principalType", "objectId", "tenantId"`, "objectId"},
-		{"sin objectId", `rolname name, "principalType" text, "tenantId" text`, `rolname, "principalType", "tenantId"`, "objectId"},
+		{"objectId renombrada", `rolname name, "principalType" text, "principalId" text, "tenantId" text`, `rolname, "principalType", "objectId", "tenantId"`, "objectid"},
+		{"sin objectId", `rolname name, "principalType" text, "tenantId" text`, `rolname, "principalType", "tenantId"`, "objectid"},
 		{"rolname renombrada", `"roleName2" name, "principalType" text, "objectId" text`, `rolname, "principalType", "objectId"`, "rolname"},
 		{"sin rolname", `"principalType" text, "objectId" text, "tenantId" text`, `"principalType", "objectId", "tenantId"`, "rolname"},
-		{"objectId que no es texto", `rolname name, "principalType" text, "objectId" uuid`, `rolname, "principalType", "objectId"::uuid`, "objectId"},
-		{"objectId repetida", `rolname name, "principalType" text, "objectId" text, objectid text`, `rolname, "principalType", "objectId", "objectId"`, "objectId"},
+		{"objectId que no es texto", `rolname name, "principalType" text, "objectId" uuid`, `rolname, "principalType", "objectId"::uuid`, "objectid"},
+		{"objectId repetida", `rolname name, "principalType" text, "objectId" text, objectid text`, `rolname, "principalType", "objectId", "objectId"`, "objectid"},
 		// Dos columnas rolname que solo difieren en mayúsculas: ambiguas, se rechazan igual que objectId repetida.
 		{"rolname repetida", `rolname name, "ROLNAME" name, "principalType" text, "objectId" text`, `rolname, rolname, "principalType", "objectId"`, "rolname"},
 	}
@@ -883,7 +890,7 @@ func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 		sql(t, pool, "CREATE ROLE "+pgx.Identifier{rol}.Sanitize()+" LOGIN")
 		darDeMas(t, pool, rol)
 		err := asegurarEnAzure(t, pool, entra, rol, objectIDDelAPI)
-		if err == nil || !strings.Contains(err.Error(), "objectId") {
+		if err == nil || !strings.Contains(err.Error(), "objectid") {
 			t.Fatalf("sin filas y sin la columna también debía nombrar la columna que falta: %v", err)
 		}
 		comprobarSinTocar(t, pool, rol)
@@ -898,7 +905,7 @@ func TestValidarRolesFallaCerradoSinLaColumnaDeLaListaDeEntra(t *testing.T) {
 	sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+objectIDDelAPI+"', 'service', false, false)")
 	reemplazarListaDeEntra(t, entra, `rolname name, "principalId" text`, `rolname, "objectId"`)
 	err := bd.ValidarRoles(context.Background(), pool, entra, []bd.RolDeLaAplicacion{{Nombre: rol, ObjectID: objectIDDelAPI, EnAzure: true}})
-	if err == nil || !strings.Contains(err.Error(), "objectId") || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
+	if err == nil || !strings.Contains(err.Error(), "objectid") || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
 		t.Fatalf("se esperaba el rechazo nombrando la columna y la variable: %v", err)
 	}
 }
