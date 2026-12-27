@@ -329,3 +329,26 @@ run "produccion_no_usa_otro_dominio" {
 
   expect_failures = [var.dominio_de_correo]
 }
+
+# El primer apply de UAT falló dos veces contra Azure, y el plan simulado no lo vio:
+#  - el entorno de Container Apps: azurerm 5.x solo acepta log_analytics_workspace_id con logs_destination = "log-analytics";
+#  - la alerta de eventos de seguridad: Azure valida la consulta al crearla, y ContainerAppConsoleLogs_CL no existe en un
+#    Log Analytics nuevo hasta que el entorno manda su primera línea.
+run "el_entorno_manda_sus_registros_a_log_analytics" {
+  command = plan
+
+  variables {
+    ambiente          = "uat"
+    dominio_de_correo = "avisos-uat.alcanzamos.co"
+  }
+
+  assert {
+    condition     = azurerm_container_app_environment.entorno.logs_destination == "log-analytics"
+    error_message = "El entorno declara logs_destination = \"log-analytics\": azurerm 5.x rechaza log_analytics_workspace_id sin él."
+  }
+
+  assert {
+    condition     = azurerm_monitor_scheduled_query_rules_alert_v2.eventos_de_seguridad.skip_query_validation == true
+    error_message = "La alerta de eventos de seguridad no valida la consulta al crearse: la tabla de registros de consola nace con el primer registro del entorno."
+  }
+}

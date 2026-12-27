@@ -1,8 +1,10 @@
 # Container Apps de consumo: el API, la web y los trabajos de tareas, migraciones y acceso de emergencia (E11-DAR §6.1, ADR-006 §5, E11-INF 2.16).
 resource "azurerm_container_app_environment" "entorno" {
-  name                       = "cae-${local.sufijo}"
-  location                   = data.azurerm_resource_group.principal.location
-  resource_group_name        = data.azurerm_resource_group.principal.name
+  name                = "cae-${local.sufijo}"
+  location            = data.azurerm_resource_group.principal.location
+  resource_group_name = data.azurerm_resource_group.principal.name
+  # azurerm 5.x solo acepta el espacio de trabajo con el destino explícito (falló así en el primer apply de UAT).
+  logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.registros.id
   infrastructure_subnet_id   = azurerm_subnet.entorno.id
   tags                       = local.etiquetas
