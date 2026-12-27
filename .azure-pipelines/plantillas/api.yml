@@ -40,7 +40,9 @@ jobs:
       # web/servidor/, que va en la imagen de ca-web. Qué hace cada uno: en esa plantilla.
       - template: pasos/vulnerabilidades.yml
 
-      - script: go test -race ./...
+      # Máximo 4 paquetes a la vez: el agente corre en el portátil del dueño (20 núcleos, 23 GB) y sin tope Go compila y prueba uno por núcleo.
+      # La corrida 915 (2026-12-27) se cortó porque Linux se quedó sin memoria. README.md, «Dónde corre».
+      - script: go test -race -p 4 ./...
         workingDirectory: api
         displayName: Pruebas con detector de carreras
 

@@ -78,7 +78,9 @@ jobs:
         workingDirectory: web
         displayName: Los textos regenerados no cambian nada
 
-      - script: npm run test:coverage
+      # Máximo 4 procesos a la vez: el agente corre en el portátil del dueño (20 núcleos, 23 GB) y sin tope Vitest reparte según los núcleos.
+      # La corrida 915 (2026-12-27) se cortó porque Linux se quedó sin memoria. README.md, «Dónde corre».
+      - script: npm run test:coverage -- --maxWorkers=4
         workingDirectory: web
         displayName: Pruebas unitarias con cobertura (mínimo 60 % de líneas)
 
