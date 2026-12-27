@@ -53,6 +53,16 @@ func (i *intermediario) atender(cliente net.Conn) {
 	if _, err := io.ReadFull(cliente, cabeza); err != nil {
 		return
 	}
+	// Con sslmode prefer (el de la URL sin sslmode), pgx pide TLS primero: se le contesta que no («N») y manda el inicio en claro.
+	const pedidoDeTLS = 80877103
+	if binary.BigEndian.Uint32(cabeza[:4]) == 8 && binary.BigEndian.Uint32(cabeza[4:]) == pedidoDeTLS {
+		if _, err := cliente.Write([]byte("N")); err != nil {
+			return
+		}
+		if _, err := io.ReadFull(cliente, cabeza); err != nil {
+			return
+		}
+	}
 	largo := binary.BigEndian.Uint32(cabeza[:4])
 	if largo < 8 || largo > 10000 {
 		return

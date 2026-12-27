@@ -273,6 +273,10 @@ func (r RolDeLaAplicacion) asegurarCon(ctx context.Context, pool, entra *pgxpool
 	if err := validarNombreDeRol(r.Nombre, yo); err != nil {
 		return fmt.Errorf("rol de la aplicación: %w", err)
 	}
+	// Un rol de Azure sin la conexión de Entra falla antes de crear nada, también con una función de creación propia.
+	if r.EnAzure && entra == nil {
+		return fmt.Errorf("crear el rol %q: %w", r.Nombre, errSinEntra)
+	}
 	existe, err := existeElRol(ctx, pool, r.Nombre)
 	if err != nil {
 		return err

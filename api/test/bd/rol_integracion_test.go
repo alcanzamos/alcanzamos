@@ -513,6 +513,33 @@ func TestEnAzureSinLaConexionDeEntraFallaCerradoSinCrearNiTocarNada(t *testing.T
 	comprobarSinTocar(t, pool, existente)
 }
 
+// Con una función de creación propia (AsegurarCon, AsegurarRolesCon), un rol de Azure sin la conexión de Entra tampoco se crea:
+// falla antes de llamar a la función.
+func TestEnAzureConCreacionPropiaSinLaConexionDeEntraNoCreaNada(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.Nueva(t)
+	nuevo := nuevoRol(t, pool)
+	llamadas := 0
+	crear := func(ctx context.Context, p *pgxpool.Pool, nombre, objectID string) error {
+		llamadas++
+		return bd.CrearRolLocal(ctx, p, nombre, objectID)
+	}
+	rol := bd.RolDeLaAplicacion{Nombre: nuevo, ObjectID: objectIDDelAPI, EnAzure: true}
+	if err := rol.AsegurarCon(ctx, pool, crear); err == nil || !strings.Contains(err.Error(), "base postgres") {
+		t.Fatalf("AsegurarCon sin la conexión de Entra debía fallar nombrando la base postgres: %v", err)
+	}
+	if err := bd.AsegurarRolesCon(ctx, pool, []bd.RolDeLaAplicacion{rol}, crear); err == nil || !strings.Contains(err.Error(), "base postgres") {
+		t.Fatalf("AsegurarRolesCon sin la conexión de Entra debía fallar nombrando la base postgres: %v", err)
+	}
+	if llamadas != 0 {
+		t.Errorf("no debió llamarse a la función de creación: %d llamadas", llamadas)
+	}
+	var existe bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", nuevo).Scan(&existe); err != nil || existe {
+		t.Errorf("no debió crearse el rol: %v (%v)", existe, err)
+	}
+}
+
 // bd.ConectarEntraCon conecta a la base postgres del mismo servidor que la base de la aplicación, con la misma configuración.
 func TestLaConexionDeEntraVaALaBasePostgresDelMismoServidor(t *testing.T) {
 	ctx := context.Background()
