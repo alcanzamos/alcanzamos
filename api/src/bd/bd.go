@@ -36,6 +36,11 @@ const (
 	AlcanceEntra = "https://ossrdbms-aad.database.windows.net/.default"
 
 	modoSSLExigido = "verify-full" // el único que acepta la identidad administrada
+
+	// BaseDeEntra es la base del servidor donde Azure Database for PostgreSQL tiene las funciones de Entra
+	// (pgaadauth_create_principal_with_oid y pgaadauth_list_principals): solo existen en la base especial postgres, no en la de
+	// la aplicación. Los roles son de todo el servidor, así que uno creado desde ahí vale en la base de la aplicación.
+	BaseDeEntra = "postgres"
 )
 
 // FuenteDeTokens da el token de Entra ID que hace de contraseña. Es lo único de Azure que ve este paquete: las
@@ -81,6 +86,38 @@ func ConectarCon(ctx context.Context, entorno func(string) string, nueva NuevaFu
 	if err != nil {
 		return nil, err
 	}
+	return abrir(ctx, cfg)
+}
+
+// ConectarEntra abre un pool a la base postgres del mismo servidor (BaseDeEntra), con la misma identidad, el mismo token y el mismo
+// TLS que Conectar, y verifica la conexión con un ping. `migrar` lo usa solo en Azure y solo para las funciones de Entra; quien lo
+// abre lo cierra.
+func ConectarEntra(ctx context.Context) (*pgxpool.Pool, error) {
+	return ConectarEntraCon(ctx, os.Getenv, NuevaFuenteDeEntra)
+}
+
+// ConectarEntraCon es ConectarEntra con el entorno y la fuente de tokens dados.
+func ConectarEntraCon(ctx context.Context, entorno func(string) string, nueva NuevaFuente) (*pgxpool.Pool, error) {
+	cfg, err := ConfigurarPoolDeEntra(entorno, nueva)
+	if err != nil {
+		return nil, err
+	}
+	return abrir(ctx, cfg)
+}
+
+// ConfigurarPoolDeEntra es ConfigurarPool con otra base: la de las funciones de Entra (BaseDeEntra). Todo lo demás es igual (host,
+// usuario, verify-full, el token de Entra en cada conexión nueva, UTC y el rechazo de la URL en Azure), así que no hace falta ninguna
+// variable de entorno nueva.
+func ConfigurarPoolDeEntra(entorno func(string) string, nueva NuevaFuente) (*pgxpool.Config, error) {
+	cfg, err := ConfigurarPool(entorno, nueva)
+	if err != nil {
+		return nil, err
+	}
+	cfg.ConnConfig.Database = BaseDeEntra
+	return cfg, nil
+}
+
+func abrir(ctx context.Context, cfg *pgxpool.Config) (*pgxpool.Pool, error) {
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("configurar la conexión: %w", err)

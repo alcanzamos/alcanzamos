@@ -167,7 +167,9 @@ func puerto() string {
 }
 
 // migrar aplica las migraciones pendientes y termina. Si el entorno trae los roles de las aplicaciones (ROLES_DE_APLICACION; en Azure es
-// obligatoria), después crea un rol por identidad y a cada uno le da lo justo (bd.RolDeLaAplicacion).
+// obligatoria), después crea un rol por identidad y a cada uno le da lo justo (bd.RolDeLaAplicacion). En Azure, las funciones de Entra
+// corren en una segunda conexión, a la base postgres del mismo servidor (bd.ConectarEntra), porque solo existen ahí; las migraciones,
+// los permisos y las demás revisiones, en la base de la aplicación.
 func migrar(ctx context.Context, log *slog.Logger) error {
 	pool, err := bd.Conectar(ctx)
 	if err != nil {
@@ -181,8 +183,15 @@ func migrar(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	var entra *pgxpool.Pool
+	if algunoEnAzure(roles) {
+		if entra, err = bd.ConectarEntra(ctx); err != nil {
+			return fmt.Errorf("conectar con la base %s del servidor (funciones de Entra): %w", bd.BaseDeEntra, err)
+		}
+		defer entra.Close()
+	}
 	if len(roles) > 0 {
-		if err := bd.ValidarRoles(ctx, pool, roles); err != nil {
+		if err := bd.ValidarRoles(ctx, pool, entra, roles); err != nil {
 			return err
 		}
 	}
@@ -196,13 +205,23 @@ func migrar(ctx context.Context, log *slog.Logger) error {
 	}
 	// El migrador es administrador; las identidades de las aplicaciones no. Con el esquema al día, el migrador crea un rol por identidad y
 	// le da lo justo a cada uno.
-	if err := bd.AsegurarRoles(ctx, pool, roles); err != nil {
+	if err := bd.AsegurarRoles(ctx, pool, entra, roles); err != nil {
 		return err
 	}
 	for _, rol := range roles {
 		log.Info("rol de la aplicación asegurado", "rol", rol.Nombre)
 	}
 	return nil
+}
+
+// algunoEnAzure dice si algún rol se crea con Entra: solo entonces `migrar` abre la conexión a la base postgres del servidor.
+func algunoEnAzure(roles []bd.RolDeLaAplicacion) bool {
+	for _, r := range roles {
+		if r.EnAzure {
+			return true
+		}
+	}
+	return false
 }
 
 // correrTareas es el punto de entrada del trabajo programado: carga la misma configuración del correo que el API, conecta

@@ -64,12 +64,16 @@ type RolDeLaAplicacion struct {
 type CrearRol func(ctx context.Context, pool *pgxpool.Pool, nombre, objectID string) error
 
 // CrearRolDeEntra crea un rol de Entra como servicio (identidad administrada), sin administración y sin MFA, con la función
-// pgaadauth_create_principal_with_oid de Azure Database for PostgreSQL. Quien la llama tiene que ser administrador de Entra.
-func CrearRolDeEntra(ctx context.Context, pool *pgxpool.Pool, nombre, objectID string) error {
+// pgaadauth_create_principal_with_oid de Azure Database for PostgreSQL. Quien la llama tiene que ser administrador de Entra, y `entra`
+// tiene que estar conectado a la base postgres del servidor (BaseDeEntra, ConectarEntra): la función solo existe ahí.
+func CrearRolDeEntra(ctx context.Context, entra *pgxpool.Pool, nombre, objectID string) error {
 	if !guid.MatchString(objectID) {
 		return errors.New("el object id de Entra no es un GUID")
 	}
-	_, err := pool.Exec(ctx, "SELECT pgaadauth_create_principal_with_oid($1, $2, 'service', false, false)", nombre, objectID)
+	if entra == nil {
+		return errSinEntra
+	}
+	_, err := entra.Exec(ctx, "SELECT pgaadauth_create_principal_with_oid($1, $2, 'service', false, false)", nombre, objectID)
 	return err
 }
 
@@ -177,33 +181,44 @@ func tienePrefijo(s string, prefijos []string) bool {
 	return false
 }
 
-// Asegurar crea el rol si falta y lo deja con lo justo, con la función de creación que corresponde a donde corre.
-func (r RolDeLaAplicacion) Asegurar(ctx context.Context, pool *pgxpool.Pool) error {
-	return r.AsegurarCon(ctx, pool, crearSegunElLugar(r.EnAzure))
+// errSinEntra es el error de un rol de Azure sin la conexión a la base de las funciones de Entra: falla cerrado, sin crear ni tocar nada.
+var errSinEntra = errors.New("en Azure hace falta la conexión a la base " + BaseDeEntra + " del servidor, donde están las funciones de Entra")
+
+// Asegurar crea el rol si falta y lo deja con lo justo, con la función de creación que corresponde a donde corre. `entra` es la conexión a
+// la base postgres del servidor (ConectarEntra): en Azure las funciones de Entra corren ahí y todo lo demás en `pool`, la base de la
+// aplicación. Fuera de Azure no se usa y puede ser nil.
+func (r RolDeLaAplicacion) Asegurar(ctx context.Context, pool, entra *pgxpool.Pool) error {
+	return r.asegurarCon(ctx, pool, entra, crearSegunElLugar(r.EnAzure, entra))
 }
 
-func crearSegunElLugar(enAzure bool) CrearRol {
+// crearSegunElLugar da la función de creación: en Azure, la de Entra sobre `entra` (no sobre la base de la aplicación que recibe);
+// fuera, CREATE ROLE sobre la base de la aplicación.
+func crearSegunElLugar(enAzure bool, entra *pgxpool.Pool) CrearRol {
 	if enAzure {
-		return CrearRolDeEntra
+		return func(ctx context.Context, _ *pgxpool.Pool, nombre, objectID string) error {
+			return CrearRolDeEntra(ctx, entra, nombre, objectID)
+		}
 	}
 	return CrearRolLocal
 }
 
-// AsegurarRoles asegura todos los roles de la lista, cada uno con la función de creación que corresponde a donde corre (EnAzure).
-func AsegurarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplicacion) error {
-	return asegurarRoles(ctx, pool, roles, func(r RolDeLaAplicacion) CrearRol { return crearSegunElLugar(r.EnAzure) })
+// AsegurarRoles asegura todos los roles de la lista, cada uno con la función de creación que corresponde a donde corre (EnAzure). `entra`
+// es como en Asegurar.
+func AsegurarRoles(ctx context.Context, pool, entra *pgxpool.Pool, roles []RolDeLaAplicacion) error {
+	return asegurarRoles(ctx, pool, entra, roles, func(r RolDeLaAplicacion) CrearRol { return crearSegunElLugar(r.EnAzure, entra) })
 }
 
-// AsegurarRolesCon es AsegurarRoles con la función de creación dada.
+// AsegurarRolesCon es AsegurarRoles con la función de creación dada y sin la conexión de Entra (local y pruebas).
 func AsegurarRolesCon(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplicacion, crear CrearRol) error {
-	return asegurarRoles(ctx, pool, roles, func(RolDeLaAplicacion) CrearRol { return crear })
+	return asegurarRoles(ctx, pool, nil, roles, func(RolDeLaAplicacion) CrearRol { return crear })
 }
 
 // ValidarRoles revisa, en solo lectura, toda la lista contra la base a la que está conectado el migrador: los nombres (reservados, repetidos
 // y el de current_user, que es quien de verdad conectó, no lo que diga PGUSER) y, de cada rol que ya existe, que no tenga administración, que
 // no sea miembro de ningún otro rol y, en Azure, que sea el principal de Entra de su object id. No crea ni toca nada. `migrar` la corre antes
-// de migrar: una configuración o un rol malos no dejan el esquema a medias. Los errores nombran ROLES_DE_APLICACION.
-func ValidarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplicacion) error {
+// de migrar: una configuración o un rol malos no dejan el esquema a medias. Los errores nombran ROLES_DE_APLICACION. `entra` es como en
+// Asegurar: la comprobación en Entra corre ahí y todo lo demás en `pool`.
+func ValidarRoles(ctx context.Context, pool, entra *pgxpool.Pool, roles []RolDeLaAplicacion) error {
 	var yo string
 	if err := pool.QueryRow(ctx, "SELECT current_user").Scan(&yo); err != nil {
 		return fmt.Errorf("%s: leer el usuario del migrador: %w", VariableRolesDeAplicacion, err)
@@ -219,7 +234,7 @@ func ValidarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplica
 		if !existe {
 			continue // se crea después, ya con lo justo
 		}
-		if err := r.revisar(ctx, pool); err != nil {
+		if err := r.revisar(ctx, pool, entra); err != nil {
 			return fmt.Errorf("%s: %w", VariableRolesDeAplicacion, err)
 		}
 	}
@@ -229,12 +244,12 @@ func ValidarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplica
 // asegurarRoles revisa la lista entera antes de tocar nada (ValidarRoles: un rol compartido, un nombre malo o un rol existente con más de lo
 // justo no dejan ni el primero creado) y después asegura cada rol en orden, con exactamente los mismos permisos mínimos. Cada rol es
 // idempotente: si uno falla, volver a correr termina los demás.
-func asegurarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplicacion, crear func(RolDeLaAplicacion) CrearRol) error {
-	if err := ValidarRoles(ctx, pool, roles); err != nil {
+func asegurarRoles(ctx context.Context, pool, entra *pgxpool.Pool, roles []RolDeLaAplicacion, crear func(RolDeLaAplicacion) CrearRol) error {
+	if err := ValidarRoles(ctx, pool, entra, roles); err != nil {
 		return err
 	}
 	for _, r := range roles {
-		if err := r.AsegurarCon(ctx, pool, crear(r)); err != nil {
+		if err := r.asegurarCon(ctx, pool, entra, crear(r)); err != nil {
 			return err
 		}
 	}
@@ -244,7 +259,13 @@ func asegurarRoles(ctx context.Context, pool *pgxpool.Pool, roles []RolDeLaAplic
 // AsegurarCon es Asegurar con la función de creación dada. Se puede correr cuantas veces haga falta: cada `migrar` lo corre, y deja los
 // permisos exactamente como se definen aunque alguien haya dado de más o de menos. Un rol que ya existe se acepta solo si no tiene
 // administración, no es miembro de ningún otro rol y, en Azure, es el principal de Entra de su object id; si no, falla sin tocar nada de ese rol.
+// No lleva la conexión de Entra: es para local y pruebas (un rol de Azure falla cerrado).
 func (r RolDeLaAplicacion) AsegurarCon(ctx context.Context, pool *pgxpool.Pool, crear CrearRol) error {
+	return r.asegurarCon(ctx, pool, nil, crear)
+}
+
+// asegurarCon es AsegurarCon con la conexión de Entra (ver Asegurar). Los permisos se dan siempre en `pool`, la base de la aplicación.
+func (r RolDeLaAplicacion) asegurarCon(ctx context.Context, pool, entra *pgxpool.Pool, crear CrearRol) error {
 	var yo string
 	if err := pool.QueryRow(ctx, "SELECT current_user").Scan(&yo); err != nil {
 		return fmt.Errorf("leer el usuario del migrador: %w", err)
@@ -261,7 +282,7 @@ func (r RolDeLaAplicacion) AsegurarCon(ctx context.Context, pool *pgxpool.Pool, 
 			return fmt.Errorf("crear el rol %q: %w", r.Nombre, err)
 		}
 	}
-	if err := r.revisar(ctx, pool); err != nil {
+	if err := r.revisar(ctx, pool, entra); err != nil {
 		return err
 	}
 	return darLoJusto(ctx, pool, r.Nombre)
@@ -275,10 +296,11 @@ func existeElRol(ctx context.Context, pool *pgxpool.Pool, nombre string) (bool, 
 	return existe, nil
 }
 
-// revisar es la revisión de solo lectura de un rol que existe: nada se toca si falla.
-func (r RolDeLaAplicacion) revisar(ctx context.Context, pool *pgxpool.Pool) error {
+// revisar es la revisión de solo lectura de un rol que existe: nada se toca si falla. En Azure, la comprobación en Entra corre en `entra`
+// (la base postgres del servidor); la de administración y membresías, en `pool`.
+func (r RolDeLaAplicacion) revisar(ctx context.Context, pool, entra *pgxpool.Pool) error {
 	if r.EnAzure {
-		if err := ligadoAEntra(ctx, pool, r.Nombre, r.ObjectID); err != nil {
+		if err := ligadoAEntra(ctx, entra, r.Nombre, r.ObjectID); err != nil {
 			return err
 		}
 	}
@@ -325,9 +347,12 @@ func columnaDeEntra(campos []pgconn.FieldDescription, nombre string) (int, error
 // principales con pgaadauth_list_principals(false): todos los roles de Entra, no solo los administradores. Las columnas se leen por
 // nombre (rolename y objectId, ver arriba), nunca por posición: si la función cambia el orden de sus columnas o falta alguna de las dos, el
 // rol se rechaza (falla cerrado, nombrando la columna), también si la lista viene sin filas. El object id se compara sin distinguir
-// mayúsculas, como los GUID.
-func ligadoAEntra(ctx context.Context, pool *pgxpool.Pool, nombre, objectID string) error {
-	filas, err := pool.Query(ctx, "SELECT * FROM pgaadauth_list_principals(false)")
+// mayúsculas, como los GUID. `entra` es la conexión a la base postgres del servidor (BaseDeEntra): la función solo existe ahí.
+func ligadoAEntra(ctx context.Context, entra *pgxpool.Pool, nombre, objectID string) error {
+	if entra == nil {
+		return fmt.Errorf("comprobar en Entra el rol %q: %w", nombre, errSinEntra)
+	}
+	filas, err := entra.Query(ctx, "SELECT * FROM pgaadauth_list_principals(false)")
 	if err != nil {
 		return fmt.Errorf("comprobar en Entra el rol %q: %w", nombre, err)
 	}

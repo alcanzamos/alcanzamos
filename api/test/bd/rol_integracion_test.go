@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -358,7 +359,8 @@ func TestAsegurarElRolRechazaNombresPeligrososSinTocarNada(t *testing.T) {
 // text, tenantId text, isMfa integer, isAdmin integer) (https://learn.microsoft.com/en-us/azure/postgresql/security/security-manage-entra-users).
 // Aquí las dos funciones son una copia mínima que anota cómo las llamaron y qué roles son de Entra, porque PostgreSQL local no las trae. Las
 // columnas llevan comillas y mayúsculas, como las documenta Microsoft; las pruebas de reemplazarListaDeEntra las cambian de orden, de
-// mayúsculas o de nombre para comprobar que el código las busca por nombre y no por posición.
+// mayúsculas o de nombre para comprobar que el código las busca por nombre y no por posición. Como en Azure, la copia vive solo en la base
+// postgres del servidor (entraFalsa), nunca en la base de la prueba: el código tiene que llamarlas por la conexión de Entra.
 const funcionDeEntraFalsa = `
 CREATE TABLE llamadas_a_entra (nombre text, object_id text, tipo text, es_admin boolean, es_mfa boolean);
 CREATE TABLE principales_de_entra (rolename name, "principalType" text, "objectId" text, "tenantId" text, "isMfa" integer, "isAdmin" integer);
@@ -376,6 +378,60 @@ LANGUAGE sql AS $f$
   SELECT * FROM principales_de_entra WHERE NOT isadminvalue OR "isAdmin" = 1;
 $f$;`
 
+// limpiarEntraFalsa quita la copia de las funciones de Entra de la base postgres, también la que haya dejado una corrida cortada.
+const limpiarEntraFalsa = `
+DROP FUNCTION IF EXISTS pgaadauth_create_principal_with_oid(text, text, text, boolean, boolean);
+DROP FUNCTION IF EXISTS pgaadauth_list_principals(boolean);
+DROP TABLE IF EXISTS llamadas_a_entra, principales_de_entra;`
+
+// candadoDeEntraFalsa es el candado consultivo que reserva la base postgres mientras una prueba la usa: esa base es del servidor y la
+// comparten todas las pruebas, también las de otra corrida a la vez.
+const candadoDeEntraFalsa = 7923001
+
+// baseDeEntra abre un pool a la base postgres del mismo servidor que pool y la reserva (candadoDeEntraFalsa) hasta que termina la prueba.
+// Se arma aquí, cambiando la base de la URL de la prueba, y no con bd.ConectarEntraCon: así la prueba no depende del código que prueba.
+func baseDeEntra(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	ctx := context.Background()
+	u, err := url.Parse(pool.Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/postgres"
+	entra, err := pgxpool.New(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(entra.Close)
+	candado, err := entra.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := candado.Exec(ctx, "SELECT pg_advisory_lock($1)", candadoDeEntraFalsa); err != nil {
+		candado.Release()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = candado.Exec(ctx, "SELECT pg_advisory_unlock($1)", candadoDeEntraFalsa)
+		candado.Release()
+	})
+	return entra
+}
+
+// entraFalsa crea la copia de las funciones de Entra SOLO en la base postgres del servidor, como en Azure (la base de la prueba no las
+// tiene), y la quita al terminar. Devuelve el pool de la base postgres, que es la conexión de Entra que recibe el código.
+func entraFalsa(t *testing.T, pool *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	entra := baseDeEntra(t, pool)
+	sql(t, entra, limpiarEntraFalsa, funcionDeEntraFalsa)
+	t.Cleanup(func() { _, _ = entra.Exec(context.Background(), limpiarEntraFalsa) })
+	var enLaPrueba bool
+	if err := pool.QueryRow(context.Background(), "SELECT to_regprocedure('pgaadauth_list_principals(boolean)') IS NOT NULL").Scan(&enLaPrueba); err != nil || enLaPrueba {
+		t.Fatalf("la base de la prueba no debe tener las funciones de Entra: %v (%v)", enLaPrueba, err)
+	}
+	return entra
+}
+
 func llamadasAEntra(t *testing.T, pool *pgxpool.Pool) [][5]string {
 	t.Helper()
 	filas, err := pool.Query(context.Background(), "SELECT nombre, object_id, tipo, es_admin::text, es_mfa::text FROM llamadas_a_entra ORDER BY 1")
@@ -392,12 +448,11 @@ func llamadasAEntra(t *testing.T, pool *pgxpool.Pool) [][5]string {
 	return llamadas
 }
 
+// Las funciones de Entra corren por la conexión de Entra (la base postgres) y los permisos se dan en la base de la aplicación.
 func TestEnAzureCadaRolSeCreaConLaFuncionDeEntraComoServicioYSinAdministracion(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.Nueva(t)
-	if _, err := pool.Exec(ctx, funcionDeEntraFalsa); err != nil {
-		t.Fatal(err)
-	}
+	entra := entraFalsa(t, pool)
 	ids := map[string]string{"api": objectIDDelAPI, "tareas": objectIDDeTareas}
 	roles := map[string]string{}
 	var lista []bd.RolDeLaAplicacion
@@ -406,11 +461,11 @@ func TestEnAzureCadaRolSeCreaConLaFuncionDeEntraComoServicioYSinAdministracion(t
 		lista = append(lista, bd.RolDeLaAplicacion{Nombre: roles[app], ObjectID: ids[app], EnAzure: true})
 	}
 	for i := 0; i < 2; i++ { // la segunda vez los roles ya existen: no se vuelven a crear
-		if err := bd.AsegurarRoles(ctx, pool, lista); err != nil {
+		if err := bd.AsegurarRoles(ctx, pool, entra, lista); err != nil {
 			t.Fatalf("vuelta %d: %v", i+1, err)
 		}
 	}
-	llamadas := llamadasAEntra(t, pool)
+	llamadas := llamadasAEntra(t, entra)
 	if len(llamadas) != len(aplicaciones) {
 		t.Fatalf("se esperaba una sola llamada por rol: %v", llamadas)
 	}
@@ -425,21 +480,72 @@ func TestEnAzureCadaRolSeCreaConLaFuncionDeEntraComoServicioYSinAdministracion(t
 		if codigo := intentar(t, pool, roles[app], "CREATE TABLE intrusa (a int)"); codigo != "42501" {
 			t.Errorf("%s: el rol de Entra tampoco hace DDL: %q", app, codigo)
 		}
+		// Los permisos no se dieron en la base postgres: ahí el rol no recibe nada sobre las tablas de esa base.
+		if tienePermiso(t, entra, roles[app], "llamadas_a_entra", "SELECT") {
+			t.Errorf("%s: los permisos se dieron en la base postgres, no en la de la aplicación", app)
+		}
+	}
+}
+
+// En Azure, sin la conexión de Entra, falla cerrado nombrando la base postgres: no crea el rol, no toca uno que ya existe y no da permisos.
+func TestEnAzureSinLaConexionDeEntraFallaCerradoSinCrearNiTocarNada(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.Nueva(t)
+	nuevo := nuevoRol(t, pool)
+	err := bd.AsegurarRoles(ctx, pool, nil, []bd.RolDeLaAplicacion{{Nombre: nuevo, ObjectID: objectIDDelAPI, EnAzure: true}})
+	if err == nil || !strings.Contains(err.Error(), "crear el rol") || !strings.Contains(err.Error(), "base postgres") {
+		t.Fatalf("se esperaba el error de crear el rol sin la conexión a la base postgres: %v", err)
+	}
+	var existe bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", nuevo).Scan(&existe); err != nil || existe {
+		t.Errorf("no debió crearse el rol: %v (%v)", existe, err)
+	}
+	existente := nuevoRol(t, pool)
+	sql(t, pool, "CREATE ROLE "+pgx.Identifier{existente}.Sanitize()+" LOGIN")
+	darDeMas(t, pool, existente)
+	lista := []bd.RolDeLaAplicacion{{Nombre: existente, ObjectID: objectIDDelAPI, EnAzure: true}}
+	if err := bd.ValidarRoles(ctx, pool, nil, lista); err == nil || !strings.Contains(err.Error(), "base postgres") || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
+		t.Fatalf("validar sin la conexión de Entra debía fallar nombrando la base postgres y la variable: %v", err)
+	}
+	if err := bd.AsegurarRoles(ctx, pool, nil, lista); err == nil || !strings.Contains(err.Error(), "base postgres") {
+		t.Fatalf("asegurar sin la conexión de Entra debía fallar nombrando la base postgres: %v", err)
+	}
+	comprobarSinTocar(t, pool, existente)
+}
+
+// bd.ConectarEntraCon conecta a la base postgres del mismo servidor que la base de la aplicación, con la misma configuración.
+func TestLaConexionDeEntraVaALaBasePostgresDelMismoServidor(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NuevaSinMigrar(t)
+	entra, err := bd.ConectarEntraCon(ctx, entorno(map[string]string{"BASE_DE_DATOS_URL": pool.Config().ConnString()}), bd.NuevaFuenteDeEntra)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer entra.Close()
+	var baseApp, baseEntra string
+	var servidorApp, servidorEntra int64
+	consulta := "SELECT current_database(), system_identifier FROM pg_control_system()"
+	if err := pool.QueryRow(ctx, consulta).Scan(&baseApp, &servidorApp); err != nil {
+		t.Fatal(err)
+	}
+	if err := entra.QueryRow(ctx, consulta).Scan(&baseEntra, &servidorEntra); err != nil {
+		t.Fatal(err)
+	}
+	if baseEntra != "postgres" || baseApp == "postgres" || servidorEntra != servidorApp {
+		t.Errorf("la conexión de Entra va a %q (servidor %d); la de la aplicación, a %q (servidor %d)", baseEntra, servidorEntra, baseApp, servidorApp)
 	}
 }
 
 func TestEnAzureUnObjectIDMalFormadoNoLlamaALaFuncion(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.Nueva(t)
-	if _, err := pool.Exec(ctx, funcionDeEntraFalsa); err != nil {
-		t.Fatal(err)
-	}
+	entra := entraFalsa(t, pool)
 	rol := nuevoRol(t, pool)
-	err := bd.RolDeLaAplicacion{Nombre: rol, ObjectID: "no-es-un-guid", EnAzure: true}.Asegurar(ctx, pool)
+	err := bd.RolDeLaAplicacion{Nombre: rol, ObjectID: "no-es-un-guid", EnAzure: true}.Asegurar(ctx, pool, entra)
 	if err == nil || !strings.Contains(err.Error(), "object id") {
 		t.Fatalf("se esperaba un error por el object id: %v", err)
 	}
-	if llamadas := llamadasAEntra(t, pool); len(llamadas) != 0 {
+	if llamadas := llamadasAEntra(t, entra); len(llamadas) != 0 {
 		t.Errorf("no debía llamarse a la función: %v", llamadas)
 	}
 }
@@ -448,9 +554,11 @@ func TestEnAzureUnObjectIDMalFormadoNoLlamaALaFuncion(t *testing.T) {
 func TestSiEntraRechazaElRolElMigradorFalla(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.Nueva(t)
-	// Sin la función (PostgreSQL local), la llamada falla con «function does not exist».
+	// Sin la función en la base postgres (PostgreSQL local), la llamada falla con «function does not exist».
+	entra := baseDeEntra(t, pool)
+	sql(t, entra, limpiarEntraFalsa)
 	rol := nuevoRol(t, pool)
-	err := bd.RolDeLaAplicacion{Nombre: rol, ObjectID: objectIDDelAPI, EnAzure: true}.Asegurar(ctx, pool)
+	err := bd.RolDeLaAplicacion{Nombre: rol, ObjectID: objectIDDelAPI, EnAzure: true}.Asegurar(ctx, pool, entra)
 	if err == nil || !strings.Contains(err.Error(), "crear el rol") {
 		t.Fatalf("se esperaba un error al crear el rol: %v", err)
 	}
@@ -525,10 +633,10 @@ func TestLosRolesDeAplicacionNoSeAfectanEntreSi(t *testing.T) {
 	}
 }
 
-// asegurarEnAzure corre Asegurar con la función de Entra falsa y el object id dado.
-func asegurarEnAzure(t *testing.T, pool *pgxpool.Pool, nombre, objectID string) error {
+// asegurarEnAzure corre Asegurar con la función de Entra falsa (en la base postgres, `entra`) y el object id dado.
+func asegurarEnAzure(t *testing.T, pool, entra *pgxpool.Pool, nombre, objectID string) error {
 	t.Helper()
-	return bd.RolDeLaAplicacion{Nombre: nombre, ObjectID: objectID, EnAzure: true}.Asegurar(context.Background(), pool)
+	return bd.RolDeLaAplicacion{Nombre: nombre, ObjectID: objectID, EnAzure: true}.Asegurar(context.Background(), pool, entra)
 }
 
 // darDeMas deja una marca en el rol: un permiso directo que ninguna ruta de Asegurar conserva (darLoJusto lo quitaría). Si después de un
@@ -625,15 +733,15 @@ func TestAsegurarLosRolesConUnMiembroDeOtroRolNoTocaNiCreaNingunoDeLaLista(t *te
 // Entra, falla cerrado y no toca nada del rol (otra identidad con el mismo nombre no puede quedarse con los permisos del API).
 func TestEnAzureUnRolExistenteSoloSeAceptaLigadoAlObjectIDConfigurado(t *testing.T) {
 	pool := pgtest.Nueva(t)
-	sql(t, pool, funcionDeEntraFalsa)
+	entra := entraFalsa(t, pool)
 	otroID := "12345678-1234-1234-1234-123456789abc"
 	ids := map[string]string{"api": objectIDDelAPI, "tareas": objectIDDeTareas}
 	for _, app := range aplicaciones {
 		t.Run(app+"/otro object id", func(t *testing.T) {
 			rol := nuevoRolDe(t, pool, app)
-			sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+otroID+"', 'service', false, false)")
+			sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+otroID+"', 'service', false, false)")
 			darDeMas(t, pool, rol)
-			err := asegurarEnAzure(t, pool, rol, ids[app])
+			err := asegurarEnAzure(t, pool, entra, rol, ids[app])
 			if err == nil || !strings.Contains(err.Error(), rol) || !strings.Contains(err.Error(), "object id") || !strings.Contains(err.Error(), otroID) {
 				t.Fatalf("un rol de otro object id debía rechazarse nombrando al rol y al object id: %v", err)
 			}
@@ -643,7 +751,7 @@ func TestEnAzureUnRolExistenteSoloSeAceptaLigadoAlObjectIDConfigurado(t *testing
 			rol := nuevoRolDe(t, pool, app)
 			sql(t, pool, "CREATE ROLE "+pgx.Identifier{rol}.Sanitize()+" LOGIN")
 			darDeMas(t, pool, rol)
-			err := asegurarEnAzure(t, pool, rol, ids[app])
+			err := asegurarEnAzure(t, pool, entra, rol, ids[app])
 			if err == nil || !strings.Contains(err.Error(), rol) || !strings.Contains(err.Error(), "Entra") {
 				t.Fatalf("un rol que no es de Entra debía rechazarse: %v", err)
 			}
@@ -651,8 +759,8 @@ func TestEnAzureUnRolExistenteSoloSeAceptaLigadoAlObjectIDConfigurado(t *testing
 		})
 		t.Run(app+"/mismo object id en otras mayúsculas", func(t *testing.T) {
 			rol := nuevoRolDe(t, pool, app)
-			sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
-			if err := asegurarEnAzure(t, pool, rol, strings.ToUpper(ids[app])); err != nil {
+			sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
+			if err := asegurarEnAzure(t, pool, entra, rol, strings.ToUpper(ids[app])); err != nil {
 				t.Fatalf("el mismo object id (sin distinguir mayúsculas) debía aceptarse: %v", err)
 			}
 			if !tienePermiso(t, pool, rol, "persona", "DELETE") {
@@ -676,7 +784,7 @@ func reemplazarListaDeEntra(t *testing.T, pool *pgxpool.Pool, columnas, seleccio
 // en minúsculas (como los plegaría PostgreSQL sin comillas), el rol de Entra con su object id se acepta igual. Cada uno para api y tareas.
 func TestEnAzureLasColumnasDeLaListaDeEntraSeLeenPorNombre(t *testing.T) {
 	pool := pgtest.Nueva(t)
-	sql(t, pool, funcionDeEntraFalsa)
+	entra := entraFalsa(t, pool)
 	ids := map[string]string{"api": objectIDDelAPI, "tareas": objectIDDeTareas}
 	variantes := map[string][2]string{
 		"otro orden": {`"tenantId" text, "isAdmin" integer, "objectId" text, "isMfa" integer, "principalType" text, rolename name`,
@@ -687,12 +795,12 @@ func TestEnAzureLasColumnasDeLaListaDeEntraSeLeenPorNombre(t *testing.T) {
 			`rolename, "principalType", "objectId", "tenantId", "isMfa", "isAdmin"`},
 	}
 	for nombre, v := range variantes {
-		reemplazarListaDeEntra(t, pool, v[0], v[1])
+		reemplazarListaDeEntra(t, entra, v[0], v[1])
 		for _, app := range aplicaciones {
 			t.Run(nombre+"/"+app, func(t *testing.T) {
 				rol := nuevoRolDe(t, pool, app)
-				sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
-				if err := asegurarEnAzure(t, pool, rol, ids[app]); err != nil {
+				sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
+				if err := asegurarEnAzure(t, pool, entra, rol, ids[app]); err != nil {
 					t.Fatalf("el rol de Entra con su object id debía aceptarse: %v", err)
 				}
 				if !tienePermiso(t, pool, rol, "persona", "DELETE") {
@@ -700,8 +808,8 @@ func TestEnAzureLasColumnasDeLaListaDeEntraSeLeenPorNombre(t *testing.T) {
 				}
 				// Y con otro object id sigue rechazado: leer por nombre no relaja la comparación.
 				otro := nuevoRolDe(t, pool, app)
-				sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+otro+"', '12345678-1234-1234-1234-123456789abc', 'service', false, false)")
-				if err := asegurarEnAzure(t, pool, otro, ids[app]); err == nil || !strings.Contains(err.Error(), "otro object id") {
+				sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+otro+"', '12345678-1234-1234-1234-123456789abc', 'service', false, false)")
+				if err := asegurarEnAzure(t, pool, entra, otro, ids[app]); err == nil || !strings.Contains(err.Error(), "otro object id") {
 					t.Fatalf("otro object id debía rechazarse: %v", err)
 				}
 			})
@@ -714,7 +822,7 @@ func TestEnAzureLasColumnasDeLaListaDeEntraSeLeenPorNombre(t *testing.T) {
 // columna no se puede saber a qué object id está ligado. Cada uno para api y tareas.
 func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 	pool := pgtest.Nueva(t)
-	sql(t, pool, funcionDeEntraFalsa)
+	entra := entraFalsa(t, pool)
 	ids := map[string]string{"api": objectIDDelAPI, "tareas": objectIDDeTareas}
 	casos := []struct{ nombre, columnas, seleccion, falta string }{
 		{"objectId renombrada", `rolename name, "principalType" text, "principalId" text, "tenantId" text`, `rolename, "principalType", "objectId", "tenantId"`, "objectId"},
@@ -727,13 +835,13 @@ func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 		{"rolename repetida", `rolename name, "ROLENAME" name, "principalType" text, "objectId" text`, `rolename, rolename, "principalType", "objectId"`, "rolename"},
 	}
 	for _, c := range casos {
-		reemplazarListaDeEntra(t, pool, c.columnas, c.seleccion)
+		reemplazarListaDeEntra(t, entra, c.columnas, c.seleccion)
 		for _, app := range aplicaciones {
 			t.Run(c.nombre+"/"+app, func(t *testing.T) {
 				rol := nuevoRolDe(t, pool, app)
-				sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
+				sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+ids[app]+"', 'service', false, false)")
 				darDeMas(t, pool, rol)
-				err := asegurarEnAzure(t, pool, rol, ids[app])
+				err := asegurarEnAzure(t, pool, entra, rol, ids[app])
 				if err == nil || !strings.Contains(err.Error(), rol) || !strings.Contains(err.Error(), "pgaadauth_list_principals") || !strings.Contains(err.Error(), c.falta) {
 					t.Fatalf("sin la columna %s debía fallar cerrado nombrando al rol, la función y la columna: %v", c.falta, err)
 				}
@@ -742,12 +850,12 @@ func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 		}
 	}
 	t.Run("sin filas", func(t *testing.T) {
-		reemplazarListaDeEntra(t, pool, `rolename name, "principalType" text, "principalId" text`, `rolename, "principalType", "objectId"`)
-		sql(t, pool, "DELETE FROM principales_de_entra")
+		reemplazarListaDeEntra(t, entra, `rolename name, "principalType" text, "principalId" text`, `rolename, "principalType", "objectId"`)
+		sql(t, entra, "DELETE FROM principales_de_entra")
 		rol := nuevoRolDe(t, pool, "api")
 		sql(t, pool, "CREATE ROLE "+pgx.Identifier{rol}.Sanitize()+" LOGIN")
 		darDeMas(t, pool, rol)
-		err := asegurarEnAzure(t, pool, rol, objectIDDelAPI)
+		err := asegurarEnAzure(t, pool, entra, rol, objectIDDelAPI)
 		if err == nil || !strings.Contains(err.Error(), "objectId") {
 			t.Fatalf("sin filas y sin la columna también debía nombrar la columna que falta: %v", err)
 		}
@@ -758,11 +866,11 @@ func TestEnAzureSinLaColumnaDeLaListaDeEntraFallaCerrado(t *testing.T) {
 // ValidarRoles (solo lectura, lo que corre `migrar` antes de migrar) también falla cerrado sin la columna, y no crea nada.
 func TestValidarRolesFallaCerradoSinLaColumnaDeLaListaDeEntra(t *testing.T) {
 	pool := pgtest.NuevaSinMigrar(t)
-	sql(t, pool, funcionDeEntraFalsa)
+	entra := entraFalsa(t, pool)
 	rol := nuevoRolDe(t, pool, "api")
-	sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+objectIDDelAPI+"', 'service', false, false)")
-	reemplazarListaDeEntra(t, pool, `rolename name, "principalId" text`, `rolename, "objectId"`)
-	err := bd.ValidarRoles(context.Background(), pool, []bd.RolDeLaAplicacion{{Nombre: rol, ObjectID: objectIDDelAPI, EnAzure: true}})
+	sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+rol+"', '"+objectIDDelAPI+"', 'service', false, false)")
+	reemplazarListaDeEntra(t, entra, `rolename name, "principalId" text`, `rolename, "objectId"`)
+	err := bd.ValidarRoles(context.Background(), pool, entra, []bd.RolDeLaAplicacion{{Nombre: rol, ObjectID: objectIDDelAPI, EnAzure: true}})
 	if err == nil || !strings.Contains(err.Error(), "objectId") || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
 		t.Fatalf("se esperaba el rechazo nombrando la columna y la variable: %v", err)
 	}
@@ -773,22 +881,22 @@ func TestValidarRolesFallaCerradoSinLaColumnaDeLaListaDeEntra(t *testing.T) {
 func TestValidarRolesRevisaLaListaEnteraEnSoloLectura(t *testing.T) {
 	ctx := context.Background()
 	pool := pgtest.NuevaSinMigrar(t)
-	sql(t, pool, funcionDeEntraFalsa)
+	entra := entraFalsa(t, pool)
 	bueno, ajeno := nuevoRolDe(t, pool, "api"), nuevoRolDe(t, pool, "tareas")
-	sql(t, pool, "SELECT pgaadauth_create_principal_with_oid('"+ajeno+"', '12345678-1234-1234-1234-123456789abc', 'service', false, false)")
-	llamadas := len(llamadasAEntra(t, pool))
+	sql(t, entra, "SELECT pgaadauth_create_principal_with_oid('"+ajeno+"', '12345678-1234-1234-1234-123456789abc', 'service', false, false)")
+	llamadas := len(llamadasAEntra(t, entra))
 	lista := []bd.RolDeLaAplicacion{{Nombre: bueno, ObjectID: objectIDDelAPI, EnAzure: true}, {Nombre: ajeno, ObjectID: objectIDDeTareas, EnAzure: true}}
-	if err := bd.ValidarRoles(ctx, pool, lista); err == nil || !strings.Contains(err.Error(), ajeno) || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
+	if err := bd.ValidarRoles(ctx, pool, entra, lista); err == nil || !strings.Contains(err.Error(), ajeno) || !strings.Contains(err.Error(), "ROLES_DE_APLICACION") {
 		t.Fatalf("se esperaba el rechazo del rol de otro object id, nombrando la variable: %v", err)
 	}
-	if err := bd.ValidarRoles(ctx, pool, lista[:1]); err != nil {
+	if err := bd.ValidarRoles(ctx, pool, entra, lista[:1]); err != nil {
 		t.Fatalf("un rol que todavía no existe es válido: %v", err)
 	}
 	var existe bool
 	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", bueno).Scan(&existe); err != nil || existe {
 		t.Errorf("validar no crea roles: %v (%v)", existe, err)
 	}
-	if n := len(llamadasAEntra(t, pool)); n != llamadas {
+	if n := len(llamadasAEntra(t, entra)); n != llamadas {
 		t.Errorf("validar no llama a la función de creación: %d llamadas nuevas", n-llamadas)
 	}
 }
