@@ -314,15 +314,13 @@ func (r RolDeLaAplicacion) revisar(ctx context.Context, pool, entra *pgxpool.Poo
 	return sinMembresias(ctx, pool, r.Nombre)
 }
 
-// Columnas de pgaadauth_list_principals que lee ligadoAEntra, con los nombres que documenta Microsoft: la función devuelve
-// TABLE(rolename name, principalType text, objectId text, tenantId text, isMfa integer, isAdmin integer)
-// (https://learn.microsoft.com/en-us/azure/postgresql/security/security-manage-entra-users, «List Microsoft Entra roles using SQL»,
-// consultada el 2026-11-20). Es la única fuente: la página no dice cómo quedan en el catálogo las mayúsculas de `objectId` (sin comillas
-// PostgreSQL las plegaría a `objectid`), así que se buscan sin distinguir mayúsculas; el resto del nombre tiene que ser exacto. Esa
-// comprobación contra la función real de Azure queda en el hito de UAT.
+// Columnas de pgaadauth_list_principals que lee ligadoAEntra, con los nombres y tipos del catálogo de la base postgres de UAT (Azure Database
+// for PostgreSQL 18, 2026-12-27, pg_get_function_result): TABLE(rolname name, principaltype text, objectid text, tenantid text,
+// ismfa integer, isadmin integer). La documentación de Microsoft da otros nombres («rolename», «objectId»); mandan los del catálogo. Se
+// buscan sin distinguir mayúsculas; el resto del nombre tiene que ser exacto, y objectid tiene que llegar como texto.
 const (
-	columnaNombreDelRolDeEntra = "rolename"
-	columnaObjectIDDeEntra     = "objectId"
+	columnaNombreDelRolDeEntra = "rolname"
+	columnaObjectIDDeEntra     = "objectid"
 )
 
 // columnaDeEntra devuelve la posición de la columna `nombre` entre las que devolvió la consulta. Falla si falta o si aparece más de una
@@ -349,7 +347,7 @@ func columnaDeEntra(campos []pgconn.FieldDescription, nombre string) (int, error
 
 // ligadoAEntra falla si el rol de PostgreSQL no es un principal de Entra o está ligado a otro object id que el configurado. Lista los
 // principales con pgaadauth_list_principals(false): todos los roles de Entra, no solo los administradores. Las columnas se leen por
-// nombre (rolename y objectId, ver arriba), nunca por posición: si la función cambia el orden de sus columnas o falta alguna de las dos, el
+// nombre (rolname y objectid, ver arriba), nunca por posición: si la función cambia el orden de sus columnas o falta alguna de las dos, el
 // rol se rechaza (falla cerrado, nombrando la columna), también si la lista viene sin filas. El object id se compara sin distinguir
 // mayúsculas, como los GUID. `entra` es la conexión a la base postgres del servidor (BaseDeEntra): la función solo existe ahí.
 func ligadoAEntra(ctx context.Context, entra *pgxpool.Pool, nombre, objectID string) error {
