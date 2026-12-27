@@ -433,6 +433,77 @@ func TestNuevaFuenteDeEntraNoUsaLaRedAlCrearse(t *testing.T) {
 	}
 }
 
+// En Azure las funciones de Entra solo existen en la base postgres del servidor. La conexión de Entra es la de la aplicación con esa
+// base: el mismo host, usuario, verify-full y token de la misma identidad, sin ninguna variable nueva; la de la aplicación no cambia.
+func TestLaConexionDeEntraEsLaDeLaAplicacionConLaBasePostgres(t *testing.T) {
+	app, err := bd.ConfigurarPool(entorno(entornoCompleto()), nuevaFabrica(&fuenteFalsa{}).nueva)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fuente := &fuenteFalsa{tokens: []string{"token-de-entra"}}
+	fab := nuevaFabrica(fuente)
+	cfg, err := bd.ConfigurarPoolDeEntra(entorno(entornoCompleto()), fab.nueva)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, a := cfg.ConnConfig, app.ConnConfig
+	if bd.BaseDeEntra != "postgres" || c.Database != "postgres" {
+		t.Errorf("la conexión de Entra va a la base postgres: BaseDeEntra %q, base %q", bd.BaseDeEntra, c.Database)
+	}
+	if a.Database != "alcanzamos" {
+		t.Errorf("la conexión de la aplicación sigue en su base: %q", a.Database)
+	}
+	if c.Host != a.Host || c.Port != a.Port || c.User != a.User || c.Password != "" {
+		t.Errorf("mismo servidor y usuario que la aplicación: %s:%d %s, se esperaba %s:%d %s", c.Host, c.Port, c.User, a.Host, a.Port, a.User)
+	}
+	if c.TLSConfig == nil || c.TLSConfig.InsecureSkipVerify || c.TLSConfig.ServerName != c.Host || len(c.Fallbacks) != 0 {
+		t.Errorf("se esperaba verify-full sin alternativas más débiles: %+v, %d alternativas", c.TLSConfig, len(c.Fallbacks))
+	}
+	if c.RuntimeParams["timezone"] != "UTC" {
+		t.Errorf("toda conexión fija UTC: %v", c.RuntimeParams)
+	}
+	if fab.pedidas != 1 || fab.clientes[0] != clienteID || cfg.BeforeConnect == nil {
+		t.Fatalf("la fuente se pide una vez, con el client id de AZURE_CLIENT_ID: %d %v", fab.pedidas, fab.clientes)
+	}
+	copia := c.Copy()
+	if err := cfg.BeforeConnect(context.Background(), copia); err != nil || copia.Password != "token-de-entra" {
+		t.Errorf("cada conexión nueva lleva el token de la identidad: %q (%v)", copia.Password, err)
+	}
+}
+
+// Con la URL (local y pruebas) solo cambia la base; y lo que la conexión de la aplicación rechaza, la de Entra también.
+func TestLaConexionDeEntraConURLSoloCambiaLaBaseYRechazaLoMismo(t *testing.T) {
+	fab := nuevaFabrica(&fuenteFalsa{})
+	cfg, err := bd.ConfigurarPoolDeEntra(entorno(map[string]string{"BASE_DE_DATOS_URL": "postgres://local:solo-local@127.0.0.1:55432/local?sslmode=disable"}), fab.nueva)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := cfg.ConnConfig
+	if c.Database != "postgres" || c.Host != "127.0.0.1" || c.Port != 55432 || c.User != "local" || c.Password != "solo-local" || fab.pedidas != 0 {
+		t.Errorf("con la URL solo cambia la base: %s:%d/%s %s, fuentes %d", c.Host, c.Port, c.Database, c.User, fab.pedidas)
+	}
+	malos := map[string]map[string]string{
+		"URL en Azure": {"BASE_DE_DATOS_URL": "postgres://u:CLAVE@127.0.0.1:1/b", "AZURE_CLIENT_ID": clienteID},
+		"sin verify-full": func() map[string]string {
+			env := entornoCompleto()
+			env["PGSSLMODE"] = "require"
+			return env
+		}(),
+		"sin PGHOST": func() map[string]string {
+			env := entornoCompleto()
+			delete(env, "PGHOST")
+			return env
+		}(),
+	}
+	for nombre, env := range malos {
+		_, deLaApp := bd.ConfigurarPool(entorno(env), nuevaFabrica(&fuenteFalsa{}).nueva)
+		cfg, err := bd.ConfigurarPoolDeEntra(entorno(env), nuevaFabrica(&fuenteFalsa{}).nueva)
+		if err == nil || cfg != nil || deLaApp == nil || err.Error() != deLaApp.Error() {
+			t.Errorf("%s: debe rechazarse igual que la conexión de la aplicación: %v, se esperaba %v", nombre, err, deLaApp)
+		}
+	}
+}
+
 // Sigue valiendo lo de antes: con BASE_DE_DATOS_URL no hace falta nada más.
 func TestConURLSinLasVariablesDeLaIdentidadFunciona(t *testing.T) {
 	fab := nuevaFabrica(&fuenteFalsa{})
