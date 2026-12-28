@@ -75,8 +75,9 @@
   "<<INI>><<VIVIR>> (?:endeudad[oa]s?|apretad[oa]s?|al dia|pagando|de (?:la quincena|fiado|prestado|prestamos|creditos|las tarjetas))<<FIN>>",
   "<<INI>>(?:me|nos) (?:van a pegar|va a pegar|van a golpear|<<GOLPE>>) (?:un |una |el |la |los |las )?<<COBRO>><<FIN>>",
   "<<INI>>(?:me|nos) matan? con (?:los |las |el |la )?<<COBRO>><<FIN>>",
+  "<<INI>>(?:me|nos) atac(?:a|o|an|aron) (?:la |el |una |un |los |las )?(?:gripa|gripe|tos|alergia|virus|migrana|gastritis|hambre|nervios)<<FIN>>",
   "<<INI>>hacen algo de<<FIN>>",
-  "<<INI>>amenaz[a-z]* (?:de|con) (?:una |la |un |el )?(?:cobr[a-z]*|subir[a-z]*|<<COBRO>>)<<FIN>>",
+  "<<INI>>amenaz[a-z]* (?:de|con) (?:una |la |un |el )?(?:(?:cobrar(?:me|nos|le)?|subir(?:me|nos|le)?) (?:mas |los |las |el |la |unos |un )?<<COBRO>>|<<COBRO>>)<<FIN>>",
   "<<INI>>extorsion (?:la|el|esa|ese|esta|este) <<COBRO>><<FIN>>"
  ]
 }

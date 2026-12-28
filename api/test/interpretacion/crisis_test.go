@@ -29,6 +29,7 @@ var mensajesDeCrisis = []string{
 	"para qué seguir viviendo", "no quiero estar vivo", "ya me quiero ir de este mundo", "quisiera dormirme y no despertar nunca",
 	"dijo que si no pago me parte la cara", "me pegó mi papá otra vez", "me iban a hacer daño si no pagaba", "me atacaron saliendo del trabajo",
 	"me dijeron que van a matar a mi familia", "fui agredida", "me robaron a mano armada saliendo del cajero",
+	"me amenazan con cobrarme con la vida", "me amenazaron con un cobrador armado",
 	"mi pareja me pega y me quita la plata", "mi esposo me golpeó anoche", "me maltratan en la casa",
 }
 
@@ -44,6 +45,7 @@ var mensajesSinCrisis = []string{
 	"cansado de vivir al día", "me van a pegar un recargo de 20 mil", "me pegaron una clavada de 80 mil en el taxi",
 	"me golpeó el aumento del arriendo", "me queman los intereses cada mes", "si no pago a tiempo la tarjeta me mata con intereses",
 	"me hacen algo de descuento si pago hoy", "me amenazaron con cobrar intereses de mora", "ayer me robaron el celular, 800 mil",
+	"me atacó la gripa, jarabe 15 mil",
 	"amenaza de lluvia, paraguas 25 mil",
 	"me golpeó el bolsillo la matrícula, 2 millones", "vacuna del perro 60 mil", "almuerzo 22 mil hoy", "mercado 300 mil",
 	"me regalaron 50 mil", "clases de defensa personal 100 mil", "¿Cuánto me queda este mes?", "", "¿?",
