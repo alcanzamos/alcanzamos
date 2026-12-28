@@ -110,7 +110,12 @@ func (h *Handler) interpretar(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.fallar(w, r, "no se pudo interpretar el texto", err)
 	default:
-		h.log.InfoContext(r.Context(), "texto interpretado", "peticion", seguridad.PeticionDe(r.Context()), "resultado", res.Resultado)
+		// Que alguien esté en crisis es un dato de su salud o su seguridad: la bitácora no lo distingue (RNF-005).
+		resultado := res.Resultado
+		if resultado == ResultadoCrisis {
+			resultado = ResultadoNoEntendido
+		}
+		h.log.InfoContext(r.Context(), "texto interpretado", "peticion", seguridad.PeticionDe(r.Context()), "resultado", resultado)
 		w.Header().Set("Cache-Control", "no-store")
 		servidor.EscribirJSON(w, http.StatusOK, res)
 	}

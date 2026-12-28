@@ -88,7 +88,9 @@ export type Interpretacion =
       /** Ya escritas como las pide la pregunta de E14: «12.500» y «12,50». */
       lecturas_del_monto: { con_punto_de_miles: string; con_coma_decimal: string };
     } & Propuesta)
-  | { resultado: 'recomendacion' | 'pregunta' | 'no_entendido' | 'tiempo_agotado' };
+  | { resultado: 'recomendacion' | 'pregunta' | 'no_entendido' | 'tiempo_agotado' }
+  /** El texto lo manda el API, el mismo del chat: es lo único que se muestra. */
+  | { resultado: 'persona_en_crisis'; texto: string };
 
 /** Interpreta con reglas (sin IA, D-075) un texto de hasta 280 caracteres. No guarda nada (api/README.md). */
 export const interpretarTexto = (texto: string) =>

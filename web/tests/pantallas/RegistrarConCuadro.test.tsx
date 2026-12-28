@@ -712,6 +712,23 @@ describe("«Llenar el formulario»: lo que no es una propuesta", () => {
     },
   );
 
+  it("«persona_en_crisis»: solo el texto que manda el API, con el foco, sin propuesta ni nada guardado", async () => {
+    const texto =
+      "Sentimos que estés pasando por esto. Alcanzamos solo sirve para organizar tu plata y no puede ayudarte con lo que nos cuentas. Si estás en peligro, busca ahora a alguien de confianza o a los servicios de emergencia.";
+    const pedidos = api({
+      interpretar: () => json(200, { resultado: "persona_en_crisis", texto }),
+    });
+    await abrir();
+    escribir("ya no quiero vivir, debo 5 millones");
+    llenar();
+    const aviso = (await screen.findByText(texto)).closest(".aviso")!;
+    expect(aviso).toHaveAttribute("role", "status");
+    expect(aviso).toHaveFocus();
+    expect(aviso.textContent).toBe(texto);
+    expect(screen.getByLabelText("Monto")).toHaveValue("");
+    expect(guardados(pedidos)).toHaveLength(0);
+  });
+
   it("una respuesta sin propuesta después de una con propuesta no deja el paso por el cuadro", async () => {
     let n = 0;
     api({

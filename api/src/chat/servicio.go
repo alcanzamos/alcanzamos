@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alcanzamos/alcanzamos/api/src/fechas"
+	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
 	"github.com/alcanzamos/alcanzamos/api/src/presupuesto"
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
 	"github.com/alcanzamos/alcanzamos/api/src/reloj"
@@ -74,6 +75,10 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 	}
 	if utf8.RuneCountInString(texto) > MaxCaracteresDelTexto {
 		return Respuesta{}, errorDeTexto(registro.TextoLargo)
+	}
+	// Antes que todo: ni el elector (reglas o modelo) ni una herramienta reciben el mensaje de una persona en crisis.
+	if interpretacion.EsCrisis(texto) {
+		return simple(BloqueTexto, interpretacion.TextoDeCrisis()), nil
 	}
 	eleccion, err := s.d.Elector.Elegir(ctx, texto)
 	if err != nil {

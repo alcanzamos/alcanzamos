@@ -95,7 +95,9 @@ export type Interpretacion =
   | {
       resultado:
         "recomendacion" | "pregunta" | "no_entendido" | "tiempo_agotado";
-    };
+    }
+  /** El texto lo manda el API, el mismo del chat: es lo único que se muestra. */
+  | { resultado: "persona_en_crisis"; texto: string };
 
 /** Interpreta con reglas (sin IA, D-075) un texto de hasta 280 caracteres. No guarda nada (api/README.md). */
 export const interpretarTexto = (texto: string) =>

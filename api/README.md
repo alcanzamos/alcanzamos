@@ -1028,6 +1028,16 @@ La lista cerrada de preguntas que el chat responde sin pasar por la interpretaci
 - Hoy tiene cuatro: `cuanto_queda`, `desglose`, `ultimos_movimientos` (también «mis últimos movimientos del mes», «de este mes», «este mes» y «en el mes»; y, como frase propia y no como palabra opcional, «últimos movimientos» sin «mis», con las mismas colas: «cuales son últimos movimientos» sigue por `registrar`. La agregó el dueño el 2026-12-22, después de la sesión 8 del celular, donde «ultimos movimientos» respondía «No entendimos eso.»; las tildes ya no contaban, faltaba la frase sin «mis») y `presupuesto_categoria`. La última es el patrón «cuanto me queda en …», o «cuanto me queda este mes en …» (de tres letras o más, con artículo opcional; «cuanto me queda este mes en el mes» sigue por `registrar`): el elector no sabe qué categorías ve la persona, así que quien decide si el nombre es una categoría suya es el servicio del chat; si no lo es, el texto sigue por «registrar». «cuanto me queda en el mes» sigue siendo `cuanto_queda`, que va primero.
 - Para agregar una pregunta se escribe aquí, no en Go. Pruebas: `test/interpretacion/preguntas_test.go` y `test/chat/preguntas_test.go`.
 
+### Persona en crisis (`src/interpretacion/crisis.json`)
+
+Un mensaje de alguien que habla de hacerse daño o de no querer vivir, o que cuenta que lo amenazan o lo agreden, recibe solo un texto fijo aprobado por el dueño: sin borrador, botones ni sugerencias, aunque traiga un monto. Estar preocupado por la plata no es crisis («no puedo más con mis deudas»).
+
+- **Va antes que todo y sin IA.** `POST /api/v1/chat/mensajes` lo comprueba antes del `Elector` (tampoco un modelo recibiría ese mensaje) y responde un bloque `texto`. `POST /api/v1/movimientos/interpretacion` lo comprueba antes del motor y responde `persona_en_crisis` con el mismo `texto`.
+- **Frases y texto en un solo archivo,** aparte de `reglas.json` (congelado). `figuradas` se quita primero («me quiero morir de la risa»); después se busca `frases` en lo que queda. Si el archivo está mal, el programa no arranca.
+- **La bitácora no lo distingue:** ese resultado se anota como `no_entendido`.
+- **Es un borrador (`C-0.3`).** Una persona experta en salud mental revisa las frases y el texto **antes de abrir producción**. Las reglas no reconocen todas las formas de decirlo, y a veces responden este texto a una frase figurada. En una medición a ciegas del 2026-12-28, con mensajes sintéticos, reconocieron 68 de 80 mensajes de crisis y se equivocaron en 2 de 100 que no lo eran.
+- Pruebas: `test/interpretacion/crisis_test.go`, `test/chat/crisis_test.go` y `test/registro/interpretacion_test.go`.
+
 ### Interpretar un texto: `POST /api/v1/movimientos/interpretacion`
 
 CU-03 (RF-001, RF-004). Nivel `requiere_autorizacion`, con la defensa contra CSRF de abajo, que pone el `Enrutador` (la ruta no la lleva); `TestElEnrutadorProtegeLaRutaDeInterpretacion` comprueba que sigue protegida y que un rechazo no llega al Interpretador. **No guarda nada** (RN-001): la persona revisa la propuesta en «Revisa y confirma» y, si confirma, el cliente guarda con `POST /api/v1/movimientos` y los campos que ella confirmó. Las reglas viven solo aquí (E17-ECO 4.7): el cliente muestra lo que recibe.
@@ -1040,6 +1050,7 @@ Cuerpo: `{"texto": "gasté 15 mil en almuerzo ayer"}`. Hasta **280 caracteres** 
 | `monto_ambiguo` | Un registro con un monto como «12.5» (D-084 (8)) | Lo mismo, con `monto_centavos: null`, y `lecturas_del_monto: {con_punto_de_miles, con_coma_decimal}` | «¿Quisiste decir $12.500 o $12,50?» en el campo Monto |
 | `recomendacion` | Pide una recomendación financiera: RF-021, RE-001 (RP-027, RP-028) | nada | «Aquí no damos recomendaciones sobre créditos ni inversiones.» |
 | `pregunta` | Una pregunta, no un registro (RF-044) | nada | «Aquí solo registramos movimientos.» |
+| `persona_en_crisis` | Habla de hacerse daño, o la amenazan o agreden | `texto` | El `texto`, tal cual |
 | `no_entendido` | Un registro sin monto (CU-03 2c) | nada | «No pudimos entender el texto.» |
 | `tiempo_agotado` | Pasaron los 200 ms (D-084 (2)) | nada | Lo mismo: la persona sigue con el formulario (RF-002) |
 

@@ -13,12 +13,13 @@ import (
 // Resultados de interpretar un texto (`resultado` de la respuesta). Solo `propuesta` y `monto_ambiguo` traen un
 // movimiento propuesto; con los demás el cliente muestra el texto que E14-PPN 3.1 da para cada estado.
 const (
-	ResultadoPropuesta     = "propuesta"      // tipo, monto, categoría y fecha para llenar el formulario
-	ResultadoMontoAmbiguo  = "monto_ambiguo"  // como la propuesta, sin monto: «¿Quisiste decir $12.500 o $12,50?» (D-084 (8))
-	ResultadoRecomendacion = "recomendacion"  // pedido de una recomendación financiera: no se da (RF-021, RE-001)
-	ResultadoPregunta      = "pregunta"       // una pregunta, no un registro (RF-044)
-	ResultadoNoEntendido   = "no_entendido"   // un registro sin monto: «No pudimos entender el texto.» (CU-03 2c)
-	ResultadoTiempoAgotado = "tiempo_agotado" // pasó el límite de 200 ms (D-084 (2)): la persona sigue con el formulario (RF-002)
+	ResultadoPropuesta     = "propuesta"         // tipo, monto, categoría y fecha para llenar el formulario
+	ResultadoMontoAmbiguo  = "monto_ambiguo"     // como la propuesta, sin monto: «¿Quisiste decir $12.500 o $12,50?» (D-084 (8))
+	ResultadoRecomendacion = "recomendacion"     // pedido de una recomendación financiera: no se da (RF-021, RE-001)
+	ResultadoPregunta      = "pregunta"          // una pregunta, no un registro (RF-044)
+	ResultadoCrisis        = "persona_en_crisis" // con `texto`, lo único que se muestra; no se propone un movimiento
+	ResultadoNoEntendido   = "no_entendido"      // un registro sin monto: «No pudimos entender el texto.» (CU-03 2c)
+	ResultadoTiempoAgotado = "tiempo_agotado"    // pasó el límite de 200 ms (D-084 (2)): la persona sigue con el formulario (RF-002)
 )
 
 // Códigos de error del campo `texto` (422 `datos_invalidos`).
@@ -58,11 +59,12 @@ type LecturasDelMonto struct {
 }
 
 // Interpretada es la respuesta de la interpretación. Sin propuesta (recomendación, pregunta, no entendido, tiempo
-// agotado) solo lleva `resultado`.
+// agotado) solo lleva `resultado`; con una persona en crisis, también el `texto` que se le muestra.
 type Interpretada struct {
 	Resultado string `json:"resultado"`
 	*Propuesta
 	Lecturas *LecturasDelMonto `json:"lecturas_del_monto,omitempty"`
+	Texto    string            `json:"texto,omitempty"`
 }
 
 // ConInterpretador dice con qué se interpreta el texto (el motor de reglas, o el falso en las pruebas: IAR-003).
@@ -81,6 +83,10 @@ func (s *Servicio) InterpretarTexto(ctx context.Context, persona, texto string) 
 	}
 	if utf8.RuneCountInString(texto) > interpretacion.MaxCaracteres {
 		return Interpretada{}, errorDeTexto(TextoLargo)
+	}
+	// Antes que el motor y aunque haya un monto: a una persona en crisis no se le propone un movimiento.
+	if interpretacion.EsCrisis(texto) {
+		return Interpretada{Resultado: ResultadoCrisis, Texto: interpretacion.TextoDeCrisis()}, nil
 	}
 	if s.interpretador == nil {
 		return Interpretada{}, ErrSinInterpretador
