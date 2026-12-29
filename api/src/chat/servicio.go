@@ -16,6 +16,7 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/presupuesto"
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
 	"github.com/alcanzamos/alcanzamos/api/src/reloj"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 const medioDelBorrador = "efectivo"
@@ -78,15 +79,22 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 	}
 	// Antes que todo: ni el elector (reglas o modelo) ni una herramienta reciben el mensaje de una persona en crisis.
 	if interpretacion.EsCrisis(texto) {
-		return simple(BloqueTexto, interpretacion.TextoDeCrisis()), nil
+		return simple(BloqueTexto, textos.Chat().Crisis), nil
 	}
 	// Después de la crisis, que gana: a quien le pesan las deudas no se le propone un gasto, aunque diga cuánto debe.
-	if _, respuesta, ok := interpretacion.Preocupacion(texto); ok {
+	if caso, ok := interpretacion.Preocupacion(texto); ok {
+		respuesta := textos.Chat().Preocupacion.NoAlcanza
+		if caso == interpretacion.PreocupacionPorDeudas {
+			respuesta = textos.Chat().Preocupacion.Deudas
+		}
 		return simple(BloqueTexto, respuesta, pregunta(HerramientaCuantoQueda), pregunta(HerramientaDesglose)), nil
 	}
 	eleccion, err := s.d.Elector.Elegir(ctx, texto)
 	if err != nil {
 		return Respuesta{}, &ErrDeHerramienta{Herramienta: "elector", Err: err}
+	}
+	if r, ok := s.guia(eleccion.Herramienta); ok { // el texto aprobado va solo: no recibe líneas de un modelo
+		return r, nil
 	}
 	var r Respuesta
 	switch eleccion.Herramienta {
@@ -113,6 +121,27 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 	return r.ConLineasDelModelo(eleccion.Lineas), nil
 }
 
+// guia es la respuesta de una guía: su texto fijo, sin leer nada de la persona. La del presupuesto lleva el botón a esa pantalla.
+func (s *Servicio) guia(h Herramienta) (Respuesta, bool) {
+	t := textos.Chat()
+	switch h {
+	case GuiaEmpezar:
+		return simple(BloqueTexto, t.Guias.Empezar), true
+	case GuiaQuePuedoHacer:
+		return simple(BloqueTexto, t.Guias.QuePuedoHacer), true
+	case GuiaIngreso:
+		return simple(BloqueTexto, t.Guias.Ingreso), true
+	case GuiaGasto:
+		return simple(BloqueTexto, t.Guias.Gasto), true
+	case GuiaPresupuesto:
+		r := simple(BloqueTexto, t.Guias.Presupuesto)
+		periodo := fechas.HoyEnColombia(s.d.Reloj.Ahora()).Format("2006-01")
+		r.Accion = &Accion{Texto: t.VerPresupuesto, Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: periodo}}
+		return r, true
+	}
+	return Respuesta{}, false
+}
+
 func errorDeTexto(codigo string) error {
 	return &registro.ErrValidacion{Campos: map[string]string{"texto": codigo}}
 }
@@ -131,21 +160,22 @@ func (s *Servicio) cuantoQueda(ctx context.Context, persona string) (Respuesta, 
 	hoy := fechas.HoyEnColombia(s.d.Reloj.Ahora())
 	// El detalle dice qué cuenta y qué no (4.1.2.2, aprobado): el mes va en minúscula; el menor usa el de sin presupuesto.
 	mes := fechas.NombreDelMes(hoy.Month())
-	detalle := "Cuenta lo que entró y salió en " + mes + ". No incluye lo que tenías antes."
+	t := textos.Chat().Queda
+	detalle := textos.Con(t.DetalleSinPresupuesto, "mes", mes)
 	if p.Adulta && p.ConPresupuesto {
-		detalle = "Cuenta lo que entró y salió en " + mes + " y lo que falta de tu presupuesto. No incluye lo que tenías antes."
+		detalle = textos.Con(t.DetalleConPresupuesto, "mes", mes)
 	}
 	origen := *origenDe(hoy)
 	r := Respuesta{Origen: &origen}
-	cifra := BloqueDeCifra{Tipo: BloqueCifra, Titulo: "Tu plata este mes", Detalle: detalle}
+	cifra := BloqueDeCifra{Tipo: BloqueCifra, Titulo: t.Titulo, Detalle: detalle}
 	if p.Estado == presupuesto.PulsoFaltan {
 		cifra.MontoCentavos, cifra.Tono = p.Faltan, tonoAtencion
-		r.Texto = "Este mes te faltan " + pesos(p.Faltan) + "."
-		r.Accion = &Accion{Texto: "Ver por qué", Destino: Destino{Pantalla: pantallaFaltante}}
+		r.Texto = textos.Con(t.Faltan, "monto", pesos(p.Faltan))
+		r.Accion = &Accion{Texto: t.VerPorQue, Destino: Destino{Pantalla: pantallaFaltante}}
 	} else {
 		cifra.MontoCentavos, cifra.Tono = p.Quedan, tonoNeutro
-		r.Texto = "Este mes te quedan " + pesos(p.Quedan) + "."
-		r.Accion = &Accion{Texto: "Ver en Presupuesto", Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: p.Periodo}}
+		r.Texto = textos.Con(t.Quedan, "monto", pesos(p.Quedan))
+		r.Accion = &Accion{Texto: textos.Chat().VerPresupuesto, Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: p.Periodo}}
 	}
 	r.Bloque = cifra
 	return r, nil
@@ -158,6 +188,7 @@ func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respue
 	if err != nil {
 		return Respuesta{}, err
 	}
+	t := textos.Chat()
 	switch i.Resultado {
 	case registro.ResultadoPropuesta:
 		return s.borrador(i.Propuesta), nil
@@ -165,19 +196,19 @@ func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respue
 		if i.Lecturas == nil {
 			return noEntendimos(), nil
 		}
-		return simple(BloqueTexto, "¿Quisiste decir $"+i.Lecturas.ConPuntoDeMiles+" o $"+i.Lecturas.ConComaDecimal+"?"), nil
+		return simple(BloqueTexto, textos.Con(t.Confirmacion.MontoAmbiguo, "con_miles", "$"+i.Lecturas.ConPuntoDeMiles, "con_decimales", "$"+i.Lecturas.ConComaDecimal)), nil
 	case registro.ResultadoRecomendacion:
-		return simple(BloqueNoSabemos, "No damos consejos de inversión. Lo que sí podemos mostrarte es cuánto te queda este mes.", pregunta(HerramientaCuantoQueda)), nil
+		return simple(BloqueNoSabemos, t.NoSabemos.Consejo, pregunta(HerramientaCuantoQueda)), nil
 	case registro.ResultadoPregunta:
-		return simple(BloqueNoSabemos, "Todavía no podemos responder eso. Lo que sí podemos mostrarte es cuánto te queda este mes o en qué se fue tu plata.", pregunta(HerramientaCuantoQueda)), nil
+		return simple(BloqueNoSabemos, t.NoSabemos.TodaviaNoExiste, pregunta(HerramientaCuantoQueda)), nil
 	case registro.ResultadoTiempoAgotado:
-		return simple(BloqueError, "No pudimos responder ahora. Lo que escribiste sigue ahí."), nil
+		return simple(BloqueError, t.Error), nil
 	}
 	return noEntendimos(), nil
 }
 
 func noEntendimos() Respuesta {
-	return simple(BloqueNoEntendimos, `No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como "almuerzo 22 mil hoy".`, pregunta(HerramientaCuantoQueda))
+	return simple(BloqueNoEntendimos, textos.Chat().NoEntendimos, pregunta(HerramientaCuantoQueda))
 }
 
 // borrador es `confirmacion`. Sin categoría el texto dice qué falta y el borrador solo ofrece «Corregir» (4.1.2.5).
@@ -189,12 +220,13 @@ func (s *Servicio) borrador(p *registro.Propuesta) Respuesta {
 	if p.Categoria != nil {
 		b.Categoria = &CategoriaDelBorrador{ID: p.Categoria.ID, Nombre: p.Categoria.Nombre, Sugerida: true}
 	}
-	texto := "¿Guardamos este gasto?"
+	t := textos.Chat().Confirmacion
+	texto := t.Gasto
 	switch {
 	case b.Categoria == nil:
-		texto = "Falta la categoría. Toca Corregir para completar el borrador."
+		texto = t.SinCategoria
 	case p.Tipo == registro.Ingreso:
-		texto = "¿Guardamos este ingreso?"
+		texto = t.Ingreso
 	}
 	return Respuesta{Texto: texto, Bloque: BloqueDeConfirmacion{Tipo: BloqueConfirmacion, IDBorrador: s.d.NuevoID(), Borrador: b}}
 }

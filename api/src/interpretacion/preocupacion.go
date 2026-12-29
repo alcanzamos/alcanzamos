@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
 )
 
-// preocupacionIncluida es preocupacion.json: las frases de quien cuenta que sus deudas lo angustian o que la plata no le alcanza,
-// con el texto aprobado de cada caso. No es una crisis: crisis.json se comprueba antes y gana.
+// preocupacionIncluida es preocupacion.json: las frases de quien cuenta que sus deudas lo angustian o que la plata no le alcanza.
+// El texto de cada caso está en textos/chat.json. No es una crisis: crisis.json se comprueba antes y gana.
 //
 //go:embed preocupacion.json
 var preocupacionIncluida []byte
@@ -26,7 +25,6 @@ const (
 
 type casoDePreocupacion struct {
 	caso   CasoDePreocupacion
-	texto  string
 	frases []*regexp.Regexp
 	salvo  []*regexp.Regexp // con una de estas el caso no aplica
 }
@@ -38,7 +36,7 @@ type DetectorDePreocupacion struct {
 }
 
 // CargarPreocupacion lee un preocupacion.json con el mismo compilador que las reglas. Falla si falta la versión, si no trae una vez
-// cada caso con su texto y sus frases, o si un patrón no compila o sale del subconjunto portable.
+// cada caso con sus frases, o si un patrón no compila o sale del subconjunto portable.
 func CargarPreocupacion(datos []byte) (*DetectorDePreocupacion, error) {
 	var a struct {
 		Version      string            `json:"version"`
@@ -46,7 +44,6 @@ func CargarPreocupacion(datos []byte) (*DetectorDePreocupacion, error) {
 		Registros    []string          `json:"registros"`
 		Casos        []struct {
 			Caso   CasoDePreocupacion `json:"caso"`
-			Texto  string             `json:"texto"`
 			Frases []string           `json:"frases"`
 			Salvo  []string           `json:"salvo"`
 		} `json:"casos"`
@@ -62,11 +59,11 @@ func CargarPreocupacion(datos []byte) (*DetectorDePreocupacion, error) {
 	k := &compilador{definiciones: a.Definiciones, patrones: &patrones}
 	d := &DetectorDePreocupacion{registros: k.compilarTodos(a.Registros)}
 	for _, c := range a.Casos {
-		if !faltan[c.Caso] || strings.TrimSpace(c.Texto) == "" || len(c.Frases) == 0 {
-			return nil, fmt.Errorf("preocupación: el caso %q no existe, está repetido o no trae texto y frases", c.Caso)
+		if !faltan[c.Caso] || len(c.Frases) == 0 {
+			return nil, fmt.Errorf("preocupación: el caso %q no existe, está repetido o no trae frases", c.Caso)
 		}
 		delete(faltan, c.Caso)
-		d.casos = append(d.casos, casoDePreocupacion{caso: c.Caso, texto: c.Texto, frases: k.compilarTodos(c.Frases), salvo: k.compilarTodos(c.Salvo)})
+		d.casos = append(d.casos, casoDePreocupacion{caso: c.Caso, frases: k.compilarTodos(c.Frases), salvo: k.compilarTodos(c.Salvo)})
 	}
 	if len(faltan) > 0 {
 		return nil, errors.New("preocupación: falta un caso")
@@ -77,20 +74,20 @@ func CargarPreocupacion(datos []byte) (*DetectorDePreocupacion, error) {
 	return d, nil
 }
 
-// Reconoce devuelve el primer caso que coincide y su texto. Un mensaje que cuenta un pago o un ingreso ya hecho no es ninguno: se
+// Reconoce devuelve el primer caso que coincide. Un mensaje que cuenta un pago o un ingreso ya hecho no es ninguno: se
 // tiene que poder registrar. No guarda ni registra lo que la persona escribió.
-func (d *DetectorDePreocupacion) Reconoce(texto string) (CasoDePreocupacion, string, bool) {
+func (d *DetectorDePreocupacion) Reconoce(texto string) (CasoDePreocupacion, bool) {
 	n := NormalizarPregunta(texto)
 	coincide := func(re *regexp.Regexp) bool { return re.MatchString(n) }
 	if slices.ContainsFunc(d.registros, coincide) {
-		return "", "", false
+		return "", false
 	}
 	for _, c := range d.casos {
 		if slices.ContainsFunc(c.frases, coincide) && !slices.ContainsFunc(c.salvo, coincide) {
-			return c.caso, c.texto, true
+			return c.caso, true
 		}
 	}
-	return "", "", false
+	return "", false
 }
 
 // detectorDePreocupacion se carga al arrancar: un archivo malo se ve en el despliegue y no en el mensaje de una persona.
@@ -102,8 +99,8 @@ var detectorDePreocupacion = func() *DetectorDePreocupacion {
 	return d
 }()
 
-// Preocupacion dice si el mensaje es de alguien angustiado por sus deudas o a quien la plata no le alcanza, y el texto que recibe.
+// Preocupacion dice si el mensaje es de alguien angustiado por sus deudas o a quien la plata no le alcanza.
 // Quien llama comprueba EsCrisis antes.
-func Preocupacion(texto string) (CasoDePreocupacion, string, bool) {
+func Preocupacion(texto string) (CasoDePreocupacion, bool) {
 	return detectorDePreocupacion.Reconoce(texto)
 }

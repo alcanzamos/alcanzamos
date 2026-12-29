@@ -6,16 +6,14 @@ import (
 	"math/big"
 
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 // El desglose del gasto del mes (E14-PPN 4.1.2.5 y 4.1.2.6) es una sola regla para dos lugares: «¿En qué se me fue la plata?» del chat
 // y las categorías de `GET /api/v1/pulso`. Vive aquí para que no puedan discrepar.
-const (
-	// FilasDelDesglose son las categorías de mayor gasto que van solas; el resto se junta en «Otras».
-	FilasDelDesglose = 3
-	// NombreDeOtras es el nombre de la fila que junta las categorías que no entran en las primeras.
-	NombreDeOtras = "Otras"
-)
+
+// FilasDelDesglose son las categorías de mayor gasto que van solas; el resto se junta en «Otras» (`desglose.otras` de textos/chat.json).
+const FilasDelDesglose = 3
 
 // ErrSinCatalogo es de un servicio armado sin `ConCatalogo`: no sabe qué categorías ve la persona (RN-011) y no responde en vez de
 // mostrar de más. Es un error de configuración, nunca de la persona.
@@ -57,7 +55,7 @@ func (m DelMes) Desglose() Desglose {
 		}
 	}
 	if otras.Sign() > 0 {
-		filas = append(filas, FilaDelDesglose{Nombre: NombreDeOtras, Gastado: otras, Otras: true})
+		filas = append(filas, FilaDelDesglose{Nombre: textos.Chat().Desglose.Otras, Gastado: otras, Otras: true})
 	}
 	return Desglose{Total: total, Filas: filas}
 }

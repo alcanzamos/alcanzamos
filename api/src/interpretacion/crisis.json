@@ -1,8 +1,7 @@
 {
  "version": "C-0.3",
- "descripcion": "Reconoce el mensaje de una persona en crisis antes que cualquier otra regla y sin IA. Solo dos casos: habla de hacerse daño o de no querer vivir, o cuenta que la amenazan o la agreden. La preocupación por la plata no es crisis. BORRADOR: una persona experta en salud mental revisa las frases y el texto antes de abrir producción.",
+ "descripcion": "Reconoce el mensaje de una persona en crisis antes que cualquier otra regla y sin IA. Solo dos casos: habla de hacerse daño o de no querer vivir, o cuenta que la amenazan o la agreden. La preocupación por la plata no es crisis. BORRADOR: una persona experta en salud mental revisa las frases y el texto (src/textos/chat.json) antes de abrir producción.",
  "normalizacion": "La de preguntas.json: minúsculas, sin tildes, sin signos y con un solo espacio entre palabras («daño» queda «dano»). Primero se quita lo de «figuradas» y después se busca «frases» en lo que queda, en cualquier parte del mensaje.",
- "texto": "Sentimos que estés pasando por esto. Alcanzamos solo sirve para organizar tu plata y no puede ayudarte con lo que nos cuentas. Si estás en peligro, busca ahora a alguien de confianza o a los servicios de emergencia.",
  "definiciones": {
   "INI": "(?:^|[^a-z0-9])",
   "FIN": "(?:[^a-z0-9]|$)",

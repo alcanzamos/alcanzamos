@@ -18,6 +18,7 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
 	"github.com/alcanzamos/alcanzamos/api/src/seguridad"
 	"github.com/alcanzamos/alcanzamos/api/src/servidor"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 	"github.com/alcanzamos/alcanzamos/api/test/reloj/relojtest"
 	"github.com/alcanzamos/alcanzamos/api/test/servidor/csrftest"
 )
@@ -185,7 +186,7 @@ func TestInterpretarAUnaPersonaEnCrisisNoLeProponeUnMovimiento(t *testing.T) {
 	espia, log := &espiaDeInterpretador{}, &bytes.Buffer{}
 	h := apiCon(t, &repoFalso{categorias: catalogoVisible()}, "2026-11-02T15:00:00Z", espia, slog.New(slog.NewJSONHandler(log, nil)))
 	codigo, cuerpo := desdeAndroid(h, http.MethodPost, rutaInterpretacion, `{"texto":"ya no quiero vivir, debo 5 millones"}`)
-	texto, _ := json.Marshal(interpretacion.TextoDeCrisis())
+	texto, _ := json.Marshal(textos.Chat().Crisis)
 	if codigo != http.StatusOK || strings.TrimSpace(cuerpo) != `{"resultado":"persona_en_crisis","texto":`+string(texto)+`}` {
 		t.Errorf("%d %s", codigo, cuerpo)
 	}

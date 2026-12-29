@@ -1,6 +1,6 @@
 {
  "version": "A-1.0",
- "descripcion": "Reconoce a quien cuenta que sus deudas la angustian o que la plata no le alcanza. No es una crisis (crisis.json va antes y gana) ni un registro. Los textos los aprobó el dueño el 2026-12-28. El de las deudas dice «todavía»: hay que cambiarlo cuando el chat muestre las deudas.",
+ "descripcion": "Reconoce a quien cuenta que sus deudas la angustian o que la plata no le alcanza. No es una crisis (crisis.json va antes y gana) ni un registro. El texto de cada caso está en src/textos/chat.json.",
  "normalizacion": "La de preguntas.json: minúsculas, sin tildes, sin signos y con un solo espacio entre palabras. Los casos se prueban en orden y gana el primero. Si el mensaje cuenta un pago o un ingreso ya hecho («registros»), no es preocupación: sigue el camino de siempre y se puede registrar. Un caso no aplica si coincide su «salvo»: con un monto, «no me alcanza» puede ser un gasto y sigue el camino de siempre.",
  "definiciones": {
   "INI": "(?:^|[^a-z0-9])",
@@ -16,7 +16,6 @@
  "casos": [
   {
    "caso": "deudas",
-   "texto": "Sentimos que tus deudas te estén pesando. Todavía no podemos mostrártelas aquí, pero sí cuánto te queda este mes y en qué se fue tu plata.",
    "frases": [
     "<<INI>>no (?:puedo|aguanto|doy|soporto)(?: mas)?(?: con)? <<MIS>><<DEUDA>><<FIN>>",
     "<<INI>>no (?:puedo|logro|tengo como|tengo con que|se como)(?: mas)? pagar <<MIS>>?deudas<<FIN>>",
@@ -43,7 +42,6 @@
   },
   {
    "caso": "no_alcanza",
-   "texto": "Sentimos que este mes esté difícil. Podemos mostrarte cuánto te queda y en qué se fue tu plata.",
    "frases": [
     "<<INI>>(?:no|nunca|ya no) (?:me|nos|mi) (?:esta )?<<ALCANZA>> (?:ni |ya |para nada )?<<PLATA>><<FIN>>",
     "^(?:ya |es que |uy |ay )?(?:no|nunca) (?:me|nos) (?:esta )?<<ALCANZA>>(?: para nada| pa nada| este mes| ya)?$",

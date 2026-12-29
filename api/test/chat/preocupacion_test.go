@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 // Los dos textos aprobados, cada uno con las dos preguntas que el chat ya responde. Ni borrador ni consejo, también si el mensaje trae un monto.
@@ -27,7 +27,7 @@ func TestLaPreocupacionPorLaPlataNoSeVuelveUnGasto(t *testing.T) {
 
 // La crisis gana, aunque el mensaje hable también de deudas o de que la plata no alcanza.
 func TestLaCrisisGanaALaPreocupacionPorLaPlata(t *testing.T) {
-	texto, _ := json.Marshal(interpretacion.TextoDeCrisis())
+	texto, _ := json.Marshal(textos.Chat().Crisis)
 	for _, m := range []string{"no puedo más con mis deudas, ya no quiero vivir", "no me alcanza la plata y me están amenazando", "estoy ahogado en deudas y me quiero morir"} {
 		igual(t, responder(t, nuevoBanco(), m), `{"texto":`+string(texto)+`,"bloque":{"tipo":"texto"},"origen":null}`)
 	}

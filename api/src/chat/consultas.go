@@ -12,18 +12,20 @@ import (
 	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
 	"github.com/alcanzamos/alcanzamos/api/src/presupuesto"
 	"github.com/alcanzamos/alcanzamos/api/src/registro"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
-const (
-	filasDeLaLista = 5
-	sinGastos      = "Este mes todavía no registras gastos."
-	vacioDelMes    = "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes."
-)
+const filasDeLaLista = 5
 
 // origenDe es «Con tus movimientos al {día} de {mes}», el origen de toda cifra.
 func origenDe(hoy time.Time) *string {
-	o := fmt.Sprintf("Con tus movimientos al %d de %s", hoy.Day(), fechas.NombreDelMes(hoy.Month()))
+	o := textos.Con(textos.Chat().Origen, "fecha", enPalabras(hoy))
 	return &o
+}
+
+// enPalabras escribe una fecha como «2 de noviembre».
+func enPalabras(dia time.Time) string {
+	return fmt.Sprintf("%d de %s", dia.Day(), fechas.NombreDelMes(dia.Month()))
 }
 
 // preguntas son las sugerencias de una respuesta: la pregunta guionada de cada herramienta, siempre una que el chat responde.
@@ -37,7 +39,7 @@ func preguntas(hs ...Herramienta) []string {
 
 // sinMovimientos es la respuesta de un mes sin nada que mostrar (el estado vacío aprobado de 4.1).
 func sinMovimientos() Respuesta {
-	return simple(BloqueTexto, vacioDelMes, pregunta(HerramientaCuantoQueda))
+	return simple(BloqueTexto, textos.Chat().SinMovimientos, pregunta(HerramientaCuantoQueda))
 }
 
 // delMes es el mes de la persona sin las categorías que no puede ver (RN-011): en la cuenta de un menor, las que el registro no le
@@ -64,7 +66,7 @@ func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, err
 	}
 	d := m.Desglose()
 	if d.Total.Sign() == 0 { // con o sin ingresos: lo que falta son los gastos
-		return simple(BloqueTexto, sinGastos, pregunta(HerramientaCuantoQueda)), nil
+		return simple(BloqueTexto, textos.Chat().Desglose.SinGastos, pregunta(HerramientaCuantoQueda)), nil
 	}
 	filas := make([]FilaDeDesglose, len(d.Filas))
 	for i, f := range d.Filas {
@@ -72,10 +74,10 @@ func (s *Servicio) desglose(ctx context.Context, persona string) (Respuesta, err
 	}
 	hoy := fechas.HoyEnColombia(s.d.Reloj.Ahora())
 	return Respuesta{
-		Texto:       "Llevas " + pesos(d.Total) + " gastados en " + fechas.NombreDelMes(hoy.Month()) + ". Lo que más pesa es " + filas[0].Categoria + ".",
+		Texto:       textos.Con(textos.Chat().Desglose.Texto, "total", pesos(d.Total), "mes", fechas.NombreDelMes(hoy.Month()), "categoria", filas[0].Categoria),
 		Bloque:      BloqueDeDesglose{Tipo: BloqueDesglose, TotalCentavos: d.Total, Filas: filas},
 		Origen:      origenDe(hoy),
-		Accion:      &Accion{Texto: "Ver en Movimientos", Destino: Destino{Pantalla: pantallaMovimientos, Periodo: m.Periodo}},
+		Accion:      &Accion{Texto: textos.Chat().VerMovimientos, Destino: Destino{Pantalla: pantallaMovimientos, Periodo: m.Periodo}},
 		Sugerencias: preguntas(HerramientaCuantoQueda, HerramientaUltimosMovimientos),
 	}, nil
 }
@@ -124,16 +126,16 @@ func (s *Servicio) ultimosMovimientos(ctx context.Context, persona string) (Resp
 			continue
 		}
 		filas = append(filas, FilaDeLista{Categoria: nombre, Tipo: mov.Tipo, Fecha: mov.Fecha,
-			FechaEnPalabras: fmt.Sprintf("%d de %s", dia.Day(), fechas.NombreDelMes(dia.Month())), MontoCentavos: mov.MontoCentavos})
+			FechaEnPalabras: enPalabras(dia), MontoCentavos: mov.MontoCentavos})
 	}
 	if len(filas) == 0 {
 		return sinMovimientos(), nil
 	}
 	return Respuesta{
-		Texto:       "Estos son tus últimos movimientos.",
+		Texto:       textos.Chat().Ultimos.Texto,
 		Bloque:      BloqueDeLista{Tipo: BloqueLista, Filas: filas},
 		Origen:      origenDe(fechas.HoyEnColombia(s.d.Reloj.Ahora())),
-		Accion:      &Accion{Texto: "Ver en Movimientos", Destino: Destino{Pantalla: pantallaMovimientos, Periodo: l.Periodo}},
+		Accion:      &Accion{Texto: textos.Chat().VerMovimientos, Destino: Destino{Pantalla: pantallaMovimientos, Periodo: l.Periodo}},
 		Sugerencias: preguntas(HerramientaCuantoQueda, HerramientaDesglose),
 	}, nil
 }
@@ -211,22 +213,23 @@ func (s *Servicio) presupuestoDeCategoria(ctx context.Context, persona, texto st
 	if !ok {
 		return s.registrar(ctx, persona, texto)
 	}
+	t := textos.Chat()
 	r := Respuesta{
 		Origen:      origenDe(fechas.HoyEnColombia(s.d.Reloj.Ahora())),
-		Accion:      &Accion{Texto: "Ver en Presupuesto", Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: m.Periodo}},
+		Accion:      &Accion{Texto: t.VerPresupuesto, Destino: Destino{Pantalla: pantallaPresupuesto, Periodo: m.Periodo}},
 		Sugerencias: preguntas(HerramientaCuantoQueda, HerramientaDesglose),
 	}
 	cifra := BloqueDeCifra{Tipo: BloqueCifra, Titulo: c.Nombre, Tono: tonoNeutro}
 	switch {
 	case c.Presupuesto == nil:
-		r.Texto, r.Bloque = "No tienes presupuesto en "+c.Nombre+". Este mes llevas "+pesos(c.Gastado)+".", BloqueSimple{Tipo: BloqueTexto}
+		r.Texto, r.Bloque = textos.Con(t.Categoria.SinPresupuesto, "categoria", c.Nombre, "monto", pesos(c.Gastado)), BloqueSimple{Tipo: BloqueTexto}
 		return r, nil
 	case c.Gastado.Cmp(c.Presupuesto) > 0:
 		cifra.MontoCentavos = c.Gastado
-		r.Texto = "En " + c.Nombre + " llevas " + pesos(c.Gastado) + ", más que los " + pesos(c.Presupuesto) + " que presupuestaste."
+		r.Texto = textos.Con(t.Categoria.Superado, "categoria", c.Nombre, "monto", pesos(c.Gastado), "presupuesto", pesos(c.Presupuesto))
 	default:
 		cifra.MontoCentavos = new(big.Int).Sub(c.Presupuesto, c.Gastado)
-		r.Texto = "En " + c.Nombre + " te quedan " + pesos(cifra.MontoCentavos) + " de " + pesos(c.Presupuesto) + "."
+		r.Texto = textos.Con(t.Categoria.Queda, "categoria", c.Nombre, "monto", pesos(cifra.MontoCentavos), "presupuesto", pesos(c.Presupuesto))
 	}
 	cifra.Barra = &Barra{GastadoCentavos: c.Gastado, PresupuestadoCentavos: c.Presupuesto}
 	r.Bloque = cifra
