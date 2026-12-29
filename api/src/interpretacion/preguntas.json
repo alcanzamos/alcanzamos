@@ -14,7 +14,7 @@
   "NO_ES_UNA_ENTRADA": "(?:$| (?:[b-oq-z0-9]|a[b-km-z]|al[a-z]|p[b-z]|pa[a-qs-z]|par[b-z]|para[a-z]))"
  },
  "ingresos": {
-  "nota": "Quien escribe que registra un ingreso recibe un ingreso (CON-16). Las reglas D-1.0 están congeladas y solo reconocen verbos («me pagaron»): el chat antepone la pista al texto antes de pasarlo. «ingreso al parque» es una entrada, no un ingreso, y un salario se le puede pagar a otra persona: solo vale «mi salario».",
+  "nota": "Quien escribe que registra un ingreso recibe un ingreso (CON-16). Las reglas D-1.0 están congeladas y solo reconocen verbos («me pagaron»): el registro antepone la pista al texto antes de pasarlo al motor, en el chat y en el formulario. «ingreso al parque» es una entrada, no un ingreso, y un salario se le puede pagar a otra persona: solo vale «mi salario».",
   "pista": "recibí",
   "patrones": [
    "^<<SALUDO>>(?:(?:quiero|quisiera|necesito|me ayudas a|ayudame a) )?<<REGISTRO>> <<UN>>(?:nuevo )?ingresos?<<NO_ES_UNA_ENTRADA>>",

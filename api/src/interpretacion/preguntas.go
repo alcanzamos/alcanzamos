@@ -169,6 +169,18 @@ func NormalizarPregunta(texto string) string {
 	return strings.Join(strings.Fields(sinMarcas), " ")
 }
 
+// preguntasDelBinario se cargan al arrancar: un archivo malo se ve en el despliegue y no en el mensaje de una persona.
+var preguntasDelBinario = func() *ConjuntoDePreguntas {
+	c, err := PreguntasIncluidas()
+	if err != nil {
+		panic(err.Error())
+	}
+	return c
+}()
+
+// AclararIngreso es ConjuntoDePreguntas.AclararIngreso con las preguntas del binario. La usa el registro, para el chat y el formulario.
+func AclararIngreso(texto string) string { return preguntasDelBinario.AclararIngreso(texto) }
+
 // AclararIngreso antepone la pista («recibí») al mensaje que dice que registra un ingreso, para que las reglas, que están congeladas y
 // solo reconocen verbos, no lo propongan como gasto. Cualquier otro mensaje vuelve tal cual, y también uno que con la pista pasaría del
 // largo máximo.

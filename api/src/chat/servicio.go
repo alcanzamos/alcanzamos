@@ -182,10 +182,9 @@ func (s *Servicio) cuantoQueda(ctx context.Context, persona string) (Respuesta, 
 }
 
 // registrar interpreta el texto con el registro y responde según E14-PPN 4.1.2.6: una propuesta es un borrador `confirmacion`
-// (con el id que genera el API, sin guardar nada), y lo demás, el texto de la tabla de resultados. Si el mensaje dice que es un ingreso,
-// se le aclara al registro (CON-16).
+// (con el id que genera el API, sin guardar nada), y lo demás, el texto de la tabla de resultados.
 func (s *Servicio) registrar(ctx context.Context, persona, texto string) (Respuesta, error) {
-	i, err := s.d.Registro.InterpretarTexto(ctx, persona, preguntasIncluidas().AclararIngreso(texto))
+	i, err := s.d.Registro.InterpretarTexto(ctx, persona, texto)
 	if err != nil {
 		return Respuesta{}, err
 	}

@@ -110,7 +110,7 @@ func TestCargarPreguntasRechazaLoQueEstaMal(t *testing.T) {
 }
 
 // CON-16 (SC-E21-32, criterio 2): quien escribe que registra un ingreso recibe un ingreso, con el monto y la categoría de siempre. Las
-// reglas (D-1.0, congeladas) no cambian: el chat antepone «recibí» a lo que les pasa.
+// reglas (D-1.0, congeladas) no cambian: el registro antepone «recibí» a lo que les pasa.
 func TestQuienDiceQueEsUnIngresoRecibeUnIngreso(t *testing.T) {
 	p, err := interpretacion.PreguntasIncluidas()
 	if err != nil {
