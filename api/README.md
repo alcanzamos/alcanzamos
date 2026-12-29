@@ -1043,8 +1043,9 @@ Un mensaje de alguien que habla de hacerse daño o de no querer vivir, o que cue
 A quien cuenta que sus deudas lo angustian («no puedo más con mis deudas») o que la plata no le alcanza, el chat le responde un texto fijo aprobado por el dueño, sin aconsejar y sin proponer un gasto. Con las deudas, también si trae un monto («debo 5 millones y no puedo más»).
 
 - **La crisis gana:** `crisis.json` se comprueba antes.
-- **Deudas:** el texto y dos sugerencias, «¿Cuánto me queda este mes?» y «¿En qué se me fue la plata?». Dice «todavía»: **hay que cambiarlo cuando el chat muestre las deudas.**
-- **No alcanza:** solo el texto, y solo si el mensaje no trae un monto («no me alcanza la plata para el taxi, bus 3 mil» puede ser un gasto). Si el mensaje habla también de deudas, gana el de las deudas.
+- **Los dos llevan dos sugerencias:** «¿Cuánto me queda este mes?» y «¿En qué se me fue la plata?».
+- **Deudas:** dice «todavía»: **hay que cambiarlo cuando el chat muestre las deudas.**
+- **No alcanza:** solo si el mensaje no trae un monto («no me alcanza la plata para el taxi, bus 3 mil» puede ser un gasto). Si el mensaje habla también de deudas, gana el de las deudas.
 - Un registro normal no cambia: «pagué 200 mil de la deuda» sigue siendo un gasto. Si el mensaje cuenta un pago o un ingreso ya hecho, se sigue registrando aunque hable de deudas.
 - **Solo en el chat.** `POST /api/v1/movimientos/interpretacion` no lo usa.
 - Pruebas: `test/interpretacion/preocupacion_test.go` y `test/chat/preocupacion_test.go`.

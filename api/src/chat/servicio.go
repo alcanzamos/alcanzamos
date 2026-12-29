@@ -81,11 +81,8 @@ func (s *Servicio) Responder(ctx context.Context, persona, texto string) (Respue
 		return simple(BloqueTexto, interpretacion.TextoDeCrisis()), nil
 	}
 	// Después de la crisis, que gana: a quien le pesan las deudas no se le propone un gasto, aunque diga cuánto debe.
-	if caso, respuesta, ok := interpretacion.Preocupacion(texto); ok {
-		if caso == interpretacion.PreocupacionPorDeudas {
-			return simple(BloqueTexto, respuesta, pregunta(HerramientaCuantoQueda), pregunta(HerramientaDesglose)), nil
-		}
-		return simple(BloqueTexto, respuesta), nil
+	if _, respuesta, ok := interpretacion.Preocupacion(texto); ok {
+		return simple(BloqueTexto, respuesta, pregunta(HerramientaCuantoQueda), pregunta(HerramientaDesglose)), nil
 	}
 	eleccion, err := s.d.Elector.Elegir(ctx, texto)
 	if err != nil {
