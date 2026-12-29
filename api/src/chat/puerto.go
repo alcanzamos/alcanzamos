@@ -31,6 +31,20 @@ const (
 	HerramientaNinguna Herramienta = "ninguna"
 )
 
+// Las guías (SC-E21-32, parte A): un texto fijo sobre cómo usar la app. No leen datos de la persona ni dicen qué le conviene.
+const (
+	GuiaEmpezar       Herramienta = "guia_empezar"
+	GuiaQuePuedoHacer Herramienta = "guia_que_puedo_hacer"
+	GuiaIngreso       Herramienta = "guia_ingreso"
+	GuiaGasto         Herramienta = "guia_gasto"
+	GuiaPresupuesto   Herramienta = "guia_presupuesto"
+)
+
+// Guias son las guías del chat.
+func Guias() []Herramienta {
+	return []Herramienta{GuiaEmpezar, GuiaQuePuedoHacer, GuiaIngreso, GuiaGasto, GuiaPresupuesto}
+}
+
 // Eleccion es lo único que el Elector devuelve: la herramienta y, si es un modelo, hasta dos líneas de texto que se agregan a la
 // respuesta (el servicio aplica el tope). El elector por reglas nunca trae líneas.
 type Eleccion struct {
@@ -65,10 +79,10 @@ var preguntasIncluidas = sync.OnceValue(func() *interpretacion.ConjuntoDePregunt
 	return p
 })
 
-// HerramientasGuionadas son las herramientas que una pregunta guionada puede elegir. `registrar` no está: es lo que pasa con
+// HerramientasGuionadas son las herramientas y las guías que una pregunta guionada puede elegir. `registrar` no está: es lo que pasa con
 // todo lo que no es una pregunta.
 func HerramientasGuionadas() []Herramienta {
-	return []Herramienta{HerramientaCuantoQueda, HerramientaDesglose, HerramientaUltimosMovimientos, HerramientaPresupuestoCategoria}
+	return append(Guias(), HerramientaCuantoQueda, HerramientaDesglose, HerramientaUltimosMovimientos, HerramientaPresupuestoCategoria)
 }
 
 func comprobarHerramientas(p *interpretacion.ConjuntoDePreguntas) error {

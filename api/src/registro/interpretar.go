@@ -8,6 +8,7 @@ import (
 
 	"github.com/alcanzamos/alcanzamos/api/src/fechas"
 	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 // Resultados de interpretar un texto (`resultado` de la respuesta). Solo `propuesta` y `monto_ambiguo` traen un
@@ -86,7 +87,7 @@ func (s *Servicio) InterpretarTexto(ctx context.Context, persona, texto string) 
 	}
 	// Antes que el motor y aunque haya un monto: a una persona en crisis no se le propone un movimiento.
 	if interpretacion.EsCrisis(texto) {
-		return Interpretada{Resultado: ResultadoCrisis, Texto: interpretacion.TextoDeCrisis()}, nil
+		return Interpretada{Resultado: ResultadoCrisis, Texto: textos.Chat().Crisis}, nil
 	}
 	if s.interpretador == nil {
 		return Interpretada{}, ErrSinInterpretador

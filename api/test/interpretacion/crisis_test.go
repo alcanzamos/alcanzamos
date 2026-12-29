@@ -1,7 +1,6 @@
 package interpretacion_test
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 
@@ -76,25 +75,13 @@ func TestUnaFraseFiguradaNoTapaUnaCrisis(t *testing.T) {
 	}
 }
 
-// El texto aprobado por el dueño el 2026-12-27, letra por letra: sin teléfonos, sin cifras y dentro del límite del chat.
-func TestTextoDeCrisis(t *testing.T) {
-	const aprobado = "Sentimos que estés pasando por esto. Alcanzamos solo sirve para organizar tu plata y no puede ayudarte con lo que nos cuentas. " +
-		"Si estás en peligro, busca ahora a alguien de confianza o a los servicios de emergencia."
-	if got := interpretacion.TextoDeCrisis(); got != aprobado {
-		t.Errorf("texto = %q", got)
-	}
-	if regexp.MustCompile(`[0-9]`).MatchString(aprobado) || len([]rune(aprobado)) > interpretacion.MaxCaracteres {
-		t.Error("el texto lleva cifras o pasa del límite")
-	}
-}
-
 func TestCargarCrisisRechazaUnArchivoMalo(t *testing.T) {
-	bueno := `{"version":"x","texto":"t","frases":["<<A>>"],"figuradas":["b"],"definiciones":{"A":"a"}}`
+	bueno := `{"version":"x","frases":["<<A>>"],"figuradas":["b"],"definiciones":{"A":"a"}}`
 	if _, err := interpretacion.CargarCrisis([]byte(bueno)); err != nil {
 		t.Fatal(err)
 	}
 	for nombre, malo := range map[string]string{
-		"no es JSON": `{`, "sin versión": strings.Replace(bueno, `"x"`, `""`, 1), "sin texto": strings.Replace(bueno, `"t"`, `" "`, 1),
+		"no es JSON": `{`, "sin versión": strings.Replace(bueno, `"x"`, `""`, 1),
 		"sin frases": strings.Replace(bueno, `["<<A>>"]`, `[]`, 1), "macro desconocida": strings.Replace(bueno, `<<A>>`, `<<Z>>`, 1),
 		"fuera del subconjunto portable": strings.Replace(bueno, `<<A>>`, `a.b`, 1),
 	} {

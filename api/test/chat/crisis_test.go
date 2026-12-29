@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/alcanzamos/alcanzamos/api/src/chat"
-	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 	"github.com/alcanzamos/alcanzamos/api/test/reloj/relojtest"
 )
 
@@ -29,7 +29,7 @@ func TestAUnaPersonaEnCrisisSoloLeRespondeElTextoAprobado(t *testing.T) {
 			t.Fatal(err)
 		}
 		j, _ := json.Marshal(r)
-		texto, _ := json.Marshal(interpretacion.TextoDeCrisis())
+		texto, _ := json.Marshal(textos.Chat().Crisis)
 		igual(t, string(j), `{"texto":`+string(texto)+`,"bloque":{"tipo":"texto"},"origen":null}`)
 	}
 	if reg.llamadas != 0 || pulso.llamadas != 0 {

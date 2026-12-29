@@ -1,0 +1,52 @@
+{
+ "origen": "Con tus movimientos al {fecha}",
+ "sin_movimientos": "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes.",
+ "ver_movimientos": "Ver en Movimientos",
+ "ver_presupuesto": "Ver en Presupuesto",
+ "queda": {
+  "titulo": "Tu plata este mes",
+  "quedan": "Este mes te quedan {monto}.",
+  "faltan": "Este mes te faltan {monto}.",
+  "ver_por_que": "Ver por qué",
+  "detalle_con_presupuesto": "Cuenta lo que entró y salió en {mes} y lo que falta de tu presupuesto. No incluye lo que tenías antes.",
+  "detalle_sin_presupuesto": "Cuenta lo que entró y salió en {mes}. No incluye lo que tenías antes."
+ },
+ "desglose": {
+  "texto": "Llevas {total} gastados en {mes}. Lo que más pesa es {categoria}.",
+  "otras": "Otras",
+  "sin_gastos": "Este mes todavía no registras gastos."
+ },
+ "ultimos": {
+  "texto": "Estos son tus últimos movimientos."
+ },
+ "categoria": {
+  "queda": "En {categoria} te quedan {monto} de {presupuesto}.",
+  "superado": "En {categoria} llevas {monto}, más que los {presupuesto} que presupuestaste.",
+  "sin_presupuesto": "No tienes presupuesto en {categoria}. Este mes llevas {monto}."
+ },
+ "confirmacion": {
+  "gasto": "¿Guardamos este gasto?",
+  "ingreso": "¿Guardamos este ingreso?",
+  "sin_categoria": "Falta la categoría. Toca Corregir para completar el borrador.",
+  "monto_ambiguo": "¿Quisiste decir {con_miles} o {con_decimales}?"
+ },
+ "guias": {
+  "empezar": "Puedes empezar por lo que quieras: registrar un ingreso, anotar un gasto o armar tu presupuesto del mes. Los movimientos los escribes aquí; el presupuesto lo armas en Presupuesto.",
+  "que_puedo_hacer": "Aquí puedes registrar gastos e ingresos y preguntarnos cuánto te queda este mes, en qué se fue tu plata o cuáles son tus últimos movimientos.",
+  "ingreso": "Escríbelo aquí, por ejemplo \"me pagaron 2 millones de salario\". Lo revisas antes de guardar. Si lo recibes cada mes, puedes indicar que se repite.",
+  "gasto": "Escríbelo aquí, por ejemplo \"gasté 25 mil en almuerzo\". Lo revisas antes de guardar.",
+  "presupuesto": "Por ahora lo armas en Presupuesto: eliges una categoría y le pones un monto para el mes. Te llevamos allí."
+ },
+ "nosabemos": {
+  "consejo": "No damos asesoría financiera: la decisión es tuya. Lo que sí podemos es mostrarte tus cifras.",
+  "todavia_no_existe": "Eso todavía no está en Alcanzamos. Por ahora puedes registrar movimientos y armar tu presupuesto.",
+  "fuera_de_tema": "Solo podemos ayudarte con tu plata y con el uso de Alcanzamos."
+ },
+ "noentendimos": "No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como \"almuerzo 22 mil hoy\".",
+ "error": "No pudimos responder ahora. Lo que escribiste sigue ahí.",
+ "preocupacion": {
+  "deudas": "Sentimos que tus deudas te estén pesando. Todavía no podemos mostrártelas aquí, pero sí cuánto te queda este mes y en qué se fue tu plata.",
+  "no_alcanza": "Sentimos que este mes esté difícil. Podemos mostrarte cuánto te queda y en qué se fue tu plata."
+ },
+ "crisis": "Sentimos que estés pasando por esto. Alcanzamos solo sirve para organizar tu plata y no puede ayudarte con lo que nos cuentas. Si estás en peligro, busca ahora a alguien de confianza o a los servicios de emergencia."
+}

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 func (s *servidorDePrueba) personaDe(correo string) string {
@@ -140,8 +142,8 @@ func TestIntegracionChatFallaNoRegistraElTexto(t *testing.T) {
 func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 	const (
 		noEntendimos = `No entendimos eso. Puedes preguntarnos por tu plata del mes o registrar un gasto, como "almuerzo 22 mil hoy".`
-		inversion    = "No damos consejos de inversión. Lo que sí podemos mostrarte es cuánto te queda este mes."
-		fuera        = "Todavía no podemos responder eso. Lo que sí podemos mostrarte es cuánto te queda este mes o en qué se fue tu plata."
+		consejo      = "No damos asesoría financiera: la decisión es tuya. Lo que sí podemos es mostrarte tus cifras."
+		noExiste     = "Eso todavía no está en Alcanzamos. Por ahora puedes registrar movimientos y armar tu presupuesto."
 		queda        = "Este mes te quedan $0."
 	)
 	casos := []struct{ texto, quiere, bloque string }{
@@ -156,12 +158,18 @@ func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 		{"cuánto me queda", queda, "cifra"},
 		{"CUÁNTO   ME QUEDA ESTE MES!!!", queda, "cifra"},
 		{"cuanto me queda en el mes", queda, "cifra"},
-		{"¿Debería invertir en bitcoin?", inversion, "no-sabemos"},
-		{"¿Cuánto me queda este mes de plata?", fuera, "no-sabemos"}, // una pregunta fuera de la lista cerrada no se adivina
+		{"¿Debería invertir en bitcoin?", consejo, "no-sabemos"},
+		{"¿Cuánto me queda este mes de plata?", noExiste, "no-sabemos"}, // una pregunta fuera de la lista cerrada no se adivina
 		{"¿Cuánto me queda en alimentación?", "No tienes presupuesto en Alimentación. Este mes llevas $0.", "texto"},
-		{"¿Cuánto me queda en vacaciones?", fuera, "no-sabemos"}, // una categoría que la persona no ve no se adivina
+		{"¿Cuánto me queda en vacaciones?", noExiste, "no-sabemos"}, // una categoría que la persona no ve no se adivina
 		{"¿En qué se me fue la plata?", sinGastos, "texto"},
 		{"¿Cuáles son mis últimos movimientos?", vacioDelMes, "texto"},
+		{"¿por donde empezamos?", textos.Chat().Guias.Empezar, "texto"},
+		{"que puedo hacer contigo?", textos.Chat().Guias.QuePuedoHacer, "texto"},
+		{"como puedo registrar mi ingreso base?", textos.Chat().Guias.Ingreso, "texto"},
+		{"registrar ingreso", textos.Chat().Guias.Ingreso, "texto"},
+		{"registrar gasto", textos.Chat().Guias.Gasto, "texto"},
+		{"quiero hacer un presupuesto", textos.Chat().Guias.Presupuesto, "texto"},
 		{"hola", noEntendimos, "no-entendimos"},
 		{"asdf", noEntendimos, "no-entendimos"},
 	}

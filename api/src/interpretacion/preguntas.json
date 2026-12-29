@@ -1,8 +1,16 @@
 {
- "version": "P-1.0",
- "descripcion": "Preguntas guionadas del chat de Inicio: una lista cerrada de frases, cada una con la herramienta que la responde. Es propio del chat y no parte de reglas.json (D-1.0, congelado). Se carga con el mismo cargador de patrones que las reglas: macros <<NOMBRE>> de «definiciones», subconjunto portable y RE2.",
+ "version": "P-1.1",
+ "descripcion": "Preguntas guionadas del chat de Inicio: una lista cerrada de frases, cada una con la herramienta o la guía que la responde. Es propio del chat y no parte de reglas.json (D-1.0, congelado). Se carga con el mismo cargador de patrones que las reglas: macros <<NOMBRE>> de «definiciones», subconjunto portable y RE2.",
  "normalizacion": "El texto de la persona se pasa a minúsculas, se le quitan las tildes y los signos y se deja un solo espacio entre palabras antes de compararlo. Los patrones se leen sobre ese texto, van anclados (^…$) y solo usan letras minúsculas sin tilde, dígitos y espacios: una pregunta que no coincide con ninguna no se adivina.",
- "definiciones": {},
+ "definiciones": {
+  "SALUDO": "(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches|oye|ok|listo) )?",
+  "EMPEZAR": "(?:emp(?:iezo|ieso|ezamos|esamos|ezar|esar)|comienzo|comenzamos|comenzar|arranco|arrancamos|arrancar|inicio|iniciamos|iniciar)",
+  "EN_LA_APP": "(?: (?:aqui|contigo|con ustedes|(?:a )?(?:usar|usando) (?:la app|la aplicacion|esto|alcanzamos)|(?:en|con) (?:la app|esta app|la aplicacion|esto|alcanzamos)))?",
+  "PIDE": "(?:(?:quiero|quisiera|necesito|puedo|me ayudas a|ayudame a|(?:como|donde)(?: (?:puedo|podria|debo|se puede|hago para|hacemos para))?) )?",
+  "REGISTRO": "(?:registrar|registro|agregar|agrego|anotar|anoto|ingresar|ingreso|meter|meto|poner|pongo|guardar|guardo|escribir|escribo)",
+  "UN": "(?:(?:un|una|el|la|los|las|mi|mis|otro|otra|unos|unas) )?",
+  "DEL_MES": "(?: (?:nuevo|base|fijos?|mensual|mensuales|del mes|de este mes|de cada mes|para el mes|para este mes))?"
+ },
  "preguntas": [
   {
    "herramienta": "cuanto_queda",
@@ -32,6 +40,54 @@
    "patrones": [
     "^cuanto me queda en (?:(?:el|la|los|las) )?[a-z0-9]{3,}(?: [a-z0-9]+)*$",
     "^cuanto me queda este mes en (?:(?:el|la|los|las) )?(?:(?:[a-ln-z0-9][a-z0-9]{2,}|m[a-df-z0-9][a-z0-9]+|me[a-rt-z0-9][a-z0-9]*|mes[a-z0-9]+)(?: [a-z0-9]+)*|mes(?: [a-z0-9]+)+)$"
+   ]
+  },
+  {
+   "herramienta": "guia_empezar",
+   "pregunta": "¿Por dónde empezamos?",
+   "patrones": [
+    "^<<SALUDO>>(?:y )?(?:por|desde|en) donde (?:(?:puedo|podemos|debo|deberia|se puede) )?<<EMPEZAR>><<EN_LA_APP>>$",
+    "^<<SALUDO>>como (?:(?:puedo|podemos|debo|deberia|se puede|hago para|hacemos para) )?<<EMPEZAR>><<EN_LA_APP>>$",
+    "^<<SALUDO>>(?:quiero|quisiera|ayudame a) <<EMPEZAR>><<EN_LA_APP>>$",
+    "^<<SALUDO>>(?:que (?:hago|debo hacer|hay que hacer|tengo que hacer) primero|cual es el primer paso)<<EN_LA_APP>>$",
+    "^<<SALUDO>>(?:soy nuev[oa]|acabo de (?:crear (?:mi|la|una) cuenta|registrarme|descargar la app|entrar))<<EN_LA_APP>>$"
+   ]
+  },
+  {
+   "herramienta": "guia_que_puedo_hacer",
+   "pregunta": "¿Qué puedo hacer contigo?",
+   "patrones": [
+    "^<<SALUDO>>que (?:puedo|podemos|se puede) hacer<<EN_LA_APP>>$",
+    "^<<SALUDO>>que (?:puedes|sabes|pueden|saben) hacer<<EN_LA_APP>>$",
+    "^<<SALUDO>>que (?:te |les )?(?:puedo|podemos) (?:preguntar|preguntarte|preguntarles|pedir|pedirte|pedirles)$",
+    "^<<SALUDO>>en que (?:me )?(?:puedes|pueden) (?:ayudar|ayudarme)$",
+    "^<<SALUDO>>(?:para que sirve|como funciona|que es|que hace)(?:s|n)? (?:esto|la app|esta app|la aplicacion|esta aplicacion|alcanzamos|este chat|el chat)$",
+    "^<<SALUDO>>(?:para que sirves|como funcionas)$"
+   ]
+  },
+  {
+   "herramienta": "guia_ingreso",
+   "pregunta": "¿Cómo registro un ingreso?",
+   "patrones": [
+    "^<<SALUDO>><<PIDE>><<REGISTRO>> <<UN>>(?:ingresos?|salario|sueldo|quincena)<<DEL_MES>>$",
+    "^nuevo ingreso$"
+   ]
+  },
+  {
+   "herramienta": "guia_gasto",
+   "pregunta": "¿Cómo registro un gasto?",
+   "patrones": [
+    "^<<SALUDO>><<PIDE>><<REGISTRO>> <<UN>>(?:gastos?|compras?)<<DEL_MES>>$",
+    "^nuevo gasto$"
+   ]
+  },
+  {
+   "herramienta": "guia_presupuesto",
+   "pregunta": "¿Cómo hago un presupuesto?",
+   "patrones": [
+    "^<<SALUDO>><<PIDE>>(?:hacer|hago|armar|armo|crear|creo|definir|defino|<<REGISTRO>>) <<UN>>presupuestos?<<DEL_MES>>$",
+    "^<<SALUDO>>como (?:funciona|funcionan|se hace|se arma) (?:el|los|un) presupuestos?$",
+    "^nuevo presupuesto$"
    ]
   }
  ]
