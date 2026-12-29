@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "paquete": "node-forge",
+    "version": "1.5.0",
+    "motivo": "corrige GHSA-q5xr-2c22-5qfr (alta, afecta a <= 1.4.5) y no tiene GHSA-9qhm-wq3j-j774 (alta, afecta a >= 1.4.3 y < 1.5.0); publicada 2026-12-27 18:29 UTC, cumple 7 días el 2027-01-03 (D-236)",
+    "revisar_antes_de": "2027-01-03"
+  }
+]
