@@ -129,3 +129,19 @@ func TestNingunTextoDelChatQuedaEnElCodigo(t *testing.T) {
 		})
 	}
 }
+
+// CON-16: el chat le aclara al registro que es un ingreso; lo demás pasa tal como se escribió.
+func TestElChatAclaraQueEsUnIngreso(t *testing.T) {
+	for m, quiere := range map[string]string{
+		"registrar ingreso 2 millones salario": "recibí registrar ingreso 2 millones salario",
+		"registrar ingreso al gimnasio 80 mil": "registrar ingreso al gimnasio 80 mil",
+		"almuerzo 22 mil hoy":                  "almuerzo 22 mil hoy",
+	} {
+		b := nuevoBanco()
+		b.reg.res = registro.Interpretada{Resultado: registro.ResultadoNoEntendido}
+		responder(t, b, m)
+		if b.reg.textoDe != quiere {
+			t.Errorf("%q llegó al registro como %q", m, b.reg.textoDe)
+		}
+	}
+}

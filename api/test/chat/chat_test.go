@@ -31,6 +31,7 @@ type registradorFalso struct {
 	err       error
 	llamadas  int
 	personaDe string
+	textoDe   string
 	listado   registro.Listado
 	errLista  error
 	listados  int
@@ -50,9 +51,9 @@ func (r *registradorFalso) Listar(_ context.Context, persona, periodo, _ string)
 	return r.listado, r.errLista
 }
 
-func (r *registradorFalso) InterpretarTexto(_ context.Context, persona, _ string) (registro.Interpretada, error) {
+func (r *registradorFalso) InterpretarTexto(_ context.Context, persona, texto string) (registro.Interpretada, error) {
 	r.llamadas++
-	r.personaDe = persona
+	r.personaDe, r.textoDe = persona, texto
 	return r.res, r.err
 }
 
