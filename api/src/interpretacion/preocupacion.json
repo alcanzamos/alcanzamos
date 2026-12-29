@@ -1,0 +1,66 @@
+{
+ "version": "A-1.0",
+ "descripcion": "Reconoce a quien cuenta que sus deudas la angustian o que la plata no le alcanza. No es una crisis (crisis.json va antes y gana) ni un registro. Los textos los aprobó el dueño el 2026-12-28. El de las deudas dice «todavía»: hay que cambiarlo cuando el chat muestre las deudas.",
+ "normalizacion": "La de preguntas.json: minúsculas, sin tildes, sin signos y con un solo espacio entre palabras. Los casos se prueban en orden y gana el primero. Si el mensaje cuenta un pago o un ingreso ya hecho («registros»), no es preocupación: sigue el camino de siempre y se puede registrar. Un caso no aplica si coincide su «salvo»: con un monto, «no me alcanza» puede ser un gasto y sigue el camino de siempre.",
+ "definiciones": {
+  "INI": "(?:^|[^a-z0-9])",
+  "FIN": "(?:[^a-z0-9]|$)",
+  "DEUDA": "(?:deudas?|gota a gota)",
+  "MIS": "(?:(?:mis|las|estas|esas|tantas|mi|la|esta|el|los|estos|este|tanto|tanta|tantos|tus|todas las|todas mis|todas estas) )",
+  "AGOBIO": "(?:ahogad|ahogadisim|hundid|enterrad|agobiad|abrumad|desesperad|asfixiad|estresad|angustiad|preocupad|tapad|llen|mamad|reventad)[oa]s?",
+  "PLATA": "(?:la plata|la platica|el sueldo|el salario|la quincena|el dinero|lo que gano|lo que me pagan|los ingresos|mi sueldo|mi salario|mi plata|mi quincena)",
+  "ALCANZA": "(?:alcanza|alcansa|alcanzando|rinde|rindiendo)",
+  "ANGUSTIA": "(?:ahogad|hundid|agobiad|abrumad|desesperad|asfixiad|angustiad)[oa]s?",
+  "DEBO": "debo (?:como |casi |mas de |unos |ya )?(?:[0-9]+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|mucha|tanta|demasiada|plata)"
+ },
+ "casos": [
+  {
+   "caso": "deudas",
+   "texto": "Sentimos que tus deudas te estén pesando. Todavía no podemos mostrártelas aquí, pero sí cuánto te queda este mes y en qué se fue tu plata.",
+   "frases": [
+    "<<INI>>no (?:puedo|aguanto|doy|soporto)(?: mas)?(?: con)? <<MIS>><<DEUDA>><<FIN>>",
+    "<<INI>>no (?:puedo|logro|tengo como|tengo con que|se como)(?: mas)? pagar <<MIS>>?deudas<<FIN>>",
+    "<<INI>>no se (?:que hacer|como hacer|que mas hacer) con <<MIS>>?<<DEUDA>><<FIN>>",
+    "<<INI>><<AGOBIO>> (?:en|con|por|de|entre) <<MIS>>?<<DEUDA>><<FIN>>",
+    "<<INI>>hasta (?:el cuello|la coronilla|aqui) (?:de|con|en) <<MIS>>?deudas<<FIN>>",
+    "<<INI>>(?:mal|enferm[oa]|loc[oa]|triste) (?:por|con) (?:culpa de )?<<MIS>>deudas<<FIN>>",
+    "<<INI>>no (?:duermo|puedo dormir|he dormido|como|vivo)(?: bien| tranquil[oa])? (?:por|pensando en|de pensar en|con) (?:culpa de )?<<MIS>>?deudas<<FIN>>",
+    "<<INI>>(?:las|mis|estas|tantas|estas malditas) deudas (?:ya )?(?:me|nos) (?:tienen|ahogan|agobian|superan|matan|desesperan|angustian|preocupan|estresan|quitan el sueno|estan (?:ahogando|matando|agobiando|acabando|consumiendo|enloqueciendo)|van a (?:matar|enloquecer))<<FIN>>",
+    "<<INI>>(?:me|nos) (?:ahogan|agobian|superan|matan|desesperan|angustian|preocupan|estresan(?: mucho)?|quitan el sueno|tienen (?:mal|loc[oa]|enferm[oa]|desesperad[oa])) (?:las|mis|estas|tantas) deudas<<FIN>>",
+    "<<INI>>(?:tantas|muchas) deudas (?:que|y) (?:ya )?no (?:puedo|se|duermo|aguanto|doy)<<FIN>>",
+    "<<INI>>no (?:me|nos) (?:<<ALCANZA>>|da) (?:<<PLATA>> )?(?:ni )?para (?:pagar )?<<MIS>>?deudas<<FIN>>",
+    "<<INI>><<DEBO>> (?:[a-z0-9]+ ){0,10}no (?:puedo|aguanto|doy) mas(?: ayuda| por favor| la verdad| con esto)?$",
+    "<<INI>>no (?:puedo|aguanto|doy) mas (?:[a-z0-9]+ ){0,3}<<DEBO>>",
+    "<<INI>><<DEBO>> (?:[a-z0-9]+ ){0,10}(?:estoy|ando|me siento) (?:muy |re |super )?<<ANGUSTIA>>$",
+    "<<INI>>ahogando(?:me)? (?:en|con|por) <<MIS>>?deudas<<FIN>>",
+    "<<INI>>deudas no me dejan (?:dormir|vivir|en paz|respirar)<<FIN>>",
+    "<<INI>>tienen <<AGOBIO>> (?:las|mis|estas|tantas) deudas<<FIN>>",
+    "<<INI>>endeudad[oa] hasta (?:el cuello|la coronilla)<<FIN>>"
+   ],
+   "salvo": [
+    "<<INI>>no (?:me|nos) (?:preocupan|agobian|angustian|estresan)<<FIN>>"
+   ]
+  },
+  {
+   "caso": "no_alcanza",
+   "texto": "Sentimos que este mes esté difícil. Podemos mostrarte cuánto te queda y en qué se fue tu plata.",
+   "frases": [
+    "<<INI>>(?:no|nunca|ya no) (?:me|nos|mi) (?:esta )?<<ALCANZA>> (?:ni |ya |para nada )?<<PLATA>><<FIN>>",
+    "^(?:ya |es que |uy |ay )?(?:no|nunca) (?:me|nos) (?:esta )?<<ALCANZA>>(?: para nada| pa nada| este mes| ya)?$",
+    "<<INI>>no (?:me|nos) alcan[zs]a (?:ni )?(?:para|pa) (?:vivir|comer|lo basico|(?:llegar|terminar) (?:a fin de mes|el mes)|pagar todo|la comida|el mercado|el arriendo|los gastos)<<FIN>>",
+    "^(?:ya )?no (?:me|nos) alcan[zs]a (?:para|pa) nada$",
+    "<<INI>>no <<ALCANZA>> <<PLATA>><<FIN>>",
+    "<<INI>>(?:cada mes|cada vez) (?:me|nos) <<ALCANZA>> menos<<FIN>>",
+    "<<INI>><<PLATA>> (?:ya )?(?:no|nunca) (?:me |nos )?(?:esta )?(?:<<ALCANZA>>|da para nada)<<FIN>>",
+    "<<INI>>no (?:llego|llegamos|alcanzo a llegar|logro llegar) (?:a|al) (?:fin de mes|final de mes|final del mes|la quincena)<<FIN>>"
+   ],
+   "salvo": [
+    "[0-9]",
+    "<<INI>>(?:mil|millon|millones|lucas|lukas|luca|palos?)<<FIN>>"
+   ]
+  }
+ ],
+ "registros": [
+  "<<INI>>(?:pague|pagamos|abone|abonamos|cancele|cancelamos|gaste|gastamos|compre|compramos|pedi|eche|saque|retire|ahorre|consigne|transferi|preste|mande|fie|salde|di|dimos|cobre|cobramos|cubri|entregue|deposite|gire|devolvi|hice un (?:abono|pago)|(?:acabo|acabamos|termine) de (?:pagar|abonar|cancelar|saldar|cobrar|recibir|consignar|transferir|comprar|gastar|dar)|me (?:depositaron|dieron|entro|entraron|cayo|cayeron|ingresaron|transfirieron|devolvieron|regalaron)|recibi|gane|me pagaron|me consignaron|me llego|me giraron)<<FIN>>"
+ ]
+}
