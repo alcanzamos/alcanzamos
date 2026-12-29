@@ -7,7 +7,7 @@
   "EMPEZAR": "(?:emp(?:iezo|ieso|ezamos|esamos|ezar|esar)|comienzo|comenzamos|comenzar|arranco|arrancamos|arrancar|inicio|iniciamos|iniciar)",
   "EN_LA_APP": "(?: (?:aqui|contigo|con ustedes|(?:a )?(?:usar|usando) (?:la app|la aplicacion|esto|alcanzamos)|(?:en|con) (?:la app|esta app|la aplicacion|esto|alcanzamos)))?",
   "PIDE": "(?:(?:quiero|quisiera|necesito|puedo|me ayudas a|ayudame a|(?:como|donde)(?: (?:puedo|podria|debo|se puede|hago para|hacemos para))?) )?",
-  "REGISTRO": "(?:registrar|registro|agregar|agrego|anotar|anoto|ingresar|ingreso|meter|meto|poner|pongo|guardar|guardo|escribir|escribo)",
+  "REGISTRO": "(?:registrar|registro|agregar|agrego|anotar|anoto|ingresar|ingreso|meter|meto|poner|pongo|escribir|escribo)",
   "UN": "(?:(?:un|una|el|la|los|las|mi|mis|otro|otra|unos|unas) )?",
   "DEL_MES": "(?: (?:nuevo|base|fijos?|mensual|mensuales|del mes|de este mes|de cada mes|para el mes|para este mes))?"
  },

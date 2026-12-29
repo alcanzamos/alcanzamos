@@ -62,7 +62,7 @@ func TestLoQueNoEsUnaGuiaSigueSuCamino(t *testing.T) {
 	for _, m := range []string{
 		"registrar ingreso 2 millones salario", "registrar gasto 25 mil almuerzo", "registrar un gasto de 20 mil", "nuevo ingreso 500 mil", "ingreso 2 millones",
 		"por dónde empiezo a pagar mis deudas", "por dónde empiezo a ahorrar", "cómo empiezo a invertir", "qué puedo hacer con mis ahorros", "qué puedo hacer para ahorrar",
-		"qué puedo hacer con 2 millones", "cómo hago para gastar menos", "hacer un presupuesto de 300 mil en mercado", "registrar", "ayuda", "hola", "almuerzo 22 mil hoy",
+		"qué puedo hacer con 2 millones", "cómo hago para gastar menos", "hacer un presupuesto de 300 mil en mercado", "registrar", "guardar gasto", "guardar el gasto", "ayuda", "hola", "almuerzo 22 mil hoy",
 	} {
 		b := nuevoBanco()
 		b.reg.res = registro.Interpretada{Resultado: registro.ResultadoNoEntendido}

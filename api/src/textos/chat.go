@@ -6,7 +6,9 @@ import (
 	"bytes"
 	_ "embed" // chat.json va dentro del binario
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"regexp"
 	"slices"
@@ -81,6 +83,9 @@ func CargarChat(datos []byte) (DelChat, error) {
 	d.DisallowUnknownFields()
 	if err := d.Decode(&t); err != nil {
 		return DelChat{}, fmt.Errorf("textos del chat: %w", err)
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return DelChat{}, errors.New("textos del chat: hay algo después del final")
 	}
 	if err := comprobar(reflect.ValueOf(t), ""); err != nil {
 		return DelChat{}, fmt.Errorf("textos del chat: %w", err)

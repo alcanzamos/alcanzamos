@@ -70,13 +70,14 @@ func TestCargarChatRechazaUnArchivoMalo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for nombre, x := range map[string]struct{ malo, dice string }{
-		"no es JSON":           {`{`, "textos del chat"},
-		"texto vacío":          {cambiar(`"Otras"`, `" "`), `"desglose.otras"`},
-		"clave que falta":      {cambiar(` "sin_movimientos": "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes.",`, ``), `"sin_movimientos"`},
-		"clave que sobra":      {cambiar(`"otras"`, `"otra": "x", "otras"`), `"otra"`},
-		"hueco mal escrito":    {cambiar(`te quedan {monto}.`, `te quedan {mont}.`), `"queda.quedan"`},
-		"hueco que falta":      {cambiar(`movimientos al {fecha}`, `movimientos`), `"origen"`},
-		"hueco que nadie pone": {cambiar(`"Ver por qué"`, `"Ver por qué {mes}"`), `"queda.ver_por_que"`},
+		"no es JSON":             {`{`, "textos del chat"},
+		"algo después del final": {bueno + `{}`, "textos del chat"},
+		"texto vacío":            {cambiar(`"Otras"`, `" "`), `"desglose.otras"`},
+		"clave que falta":        {cambiar(` "sin_movimientos": "Todavía no hay movimientos. Registra el primero y aquí verás cómo va el mes.",`, ``), `"sin_movimientos"`},
+		"clave que sobra":        {cambiar(`"otras"`, `"otra": "x", "otras"`), `"otra"`},
+		"hueco mal escrito":      {cambiar(`te quedan {monto}.`, `te quedan {mont}.`), `"queda.quedan"`},
+		"hueco que falta":        {cambiar(`movimientos al {fecha}`, `movimientos`), `"origen"`},
+		"hueco que nadie pone":   {cambiar(`"Ver por qué"`, `"Ver por qué {mes}"`), `"queda.ver_por_que"`},
 	} {
 		if _, err := textos.CargarChat([]byte(x.malo)); err == nil || !strings.Contains(err.Error(), x.dice) {
 			t.Errorf("%s: %v, se esperaba un error con %s", nombre, err, x.dice)

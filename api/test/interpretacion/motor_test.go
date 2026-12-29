@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/alcanzamos/alcanzamos/api/src/interpretacion"
+	"github.com/alcanzamos/alcanzamos/api/src/textos"
 )
 
 func interpretar(t *testing.T, motor interpretacion.Interpretador, texto string) interpretacion.Interpretacion {
@@ -369,4 +370,27 @@ func valorDe(p *int64) any {
 // El motor cumple el puerto (E12 §5.2).
 func TestInterpretadorPorReglasCumpleElPuerto(t *testing.T) {
 	var _ interpretacion.Interpretador = (*interpretacion.InterpretadorPorReglas)(nil)
+}
+
+// Los ejemplos entre comillas que el chat le da a la persona se pueden escribir tal cual: el motor los propone con su tipo y su monto.
+func TestLosEjemplosDeLosTextosDelChatSeEntienden(t *testing.T) {
+	c, motor := textos.Chat(), motorReal(t)
+	for _, x := range []struct {
+		texto string
+		tipo  interpretacion.Tipo
+		monto int64
+	}{
+		{c.Guias.Ingreso, interpretacion.Ingreso, 2_000_000_00},
+		{c.Guias.Gasto, interpretacion.Gasto, 25_000_00},
+		{c.NoEntendimos, interpretacion.Gasto, 22_000_00},
+	} {
+		partes := strings.Split(x.texto, `"`)
+		if len(partes) != 3 {
+			t.Fatalf("%q no trae un ejemplo entre comillas", x.texto)
+		}
+		res := interpretar(t, motor, partes[1])
+		if res.Tipo != x.tipo || res.Monto == nil || *res.Monto != x.monto {
+			t.Errorf("%q: %+v", partes[1], res)
+		}
+	}
 }
