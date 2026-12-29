@@ -1038,6 +1038,17 @@ Un mensaje de alguien que habla de hacerse daño o de no querer vivir, o que cue
 - **Es un borrador (`C-0.3`).** Una persona experta en salud mental revisa las frases y el texto **antes de abrir producción**. Las reglas no reconocen todas las formas de decirlo, y a veces responden este texto a una frase figurada. En una medición a ciegas del 2026-12-28, con mensajes sintéticos, reconocieron 68 de 80 mensajes de crisis y se equivocaron en 2 de 100 que no lo eran.
 - Pruebas: `test/interpretacion/crisis_test.go`, `test/chat/crisis_test.go` y `test/registro/interpretacion_test.go`.
 
+### Preocupación por la plata (`src/interpretacion/preocupacion.json`)
+
+A quien cuenta que sus deudas lo angustian («no puedo más con mis deudas») o que la plata no le alcanza, el chat le responde un texto fijo aprobado por el dueño, sin aconsejar y sin proponer un gasto. Con las deudas, también si trae un monto («debo 5 millones y no puedo más»).
+
+- **La crisis gana:** `crisis.json` se comprueba antes.
+- **Deudas:** el texto y dos sugerencias, «¿Cuánto me queda este mes?» y «¿En qué se me fue la plata?». Dice «todavía»: **hay que cambiarlo cuando el chat muestre las deudas.**
+- **No alcanza:** solo el texto, y solo si el mensaje no trae un monto («no me alcanza la plata para el taxi, bus 3 mil» puede ser un gasto). Si el mensaje habla también de deudas, gana el de las deudas.
+- Un registro normal no cambia: «pagué 200 mil de la deuda» sigue siendo un gasto. Si el mensaje cuenta un pago o un ingreso ya hecho, se sigue registrando aunque hable de deudas.
+- **Solo en el chat.** `POST /api/v1/movimientos/interpretacion` no lo usa.
+- Pruebas: `test/interpretacion/preocupacion_test.go` y `test/chat/preocupacion_test.go`.
+
 ### Interpretar un texto: `POST /api/v1/movimientos/interpretacion`
 
 CU-03 (RF-001, RF-004). Nivel `requiere_autorizacion`, con la defensa contra CSRF de abajo, que pone el `Enrutador` (la ruta no la lleva); `TestElEnrutadorProtegeLaRutaDeInterpretacion` comprueba que sigue protegida y que un rechazo no llega al Interpretador. **No guarda nada** (RN-001): la persona revisa la propuesta en «Revisa y confirma» y, si confirma, el cliente guarda con `POST /api/v1/movimientos` y los campos que ella confirmó. Las reglas viven solo aquí (E17-ECO 4.7): el cliente muestra lo que recibe.
