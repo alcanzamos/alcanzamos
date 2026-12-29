@@ -61,6 +61,6 @@
   }
  ],
  "registros": [
-  "<<INI>>(?:pague|pagamos|abone|abonamos|cancele|cancelamos|gaste|gastamos|compre|compramos|pedi|eche|saque|retire|ahorre|consigne|transferi|preste|mande|fie|recibi|gane|me pagaron|me consignaron|me llego|me giraron)<<FIN>>"
+  "<<INI>>(?:pague|pagamos|abone|abonamos|cancele|cancelamos|gaste|gastamos|compre|compramos|pedi|eche|saque|retire|ahorre|consigne|transferi|preste|mande|fie|salde|di|dimos|cobre|cobramos|cubri|entregue|deposite|gire|devolvi|hice un (?:abono|pago)|(?:acabo|acabamos|termine) de (?:pagar|abonar|cancelar|saldar|cobrar|recibir|consignar|transferir|comprar|gastar|dar)|me (?:depositaron|dieron|entro|entraron|cayo|cayeron|ingresaron|transfirieron|devolvieron|regalaron)|recibi|gane|me pagaron|me consignaron|me llego|me giraron)<<FIN>>"
  ]
 }
