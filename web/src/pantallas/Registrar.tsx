@@ -375,6 +375,11 @@ export function FormularioDeMovimiento({
       return;
     }
     const resultado: Interpretacion = respuesta.cuerpo;
+    if (resultado.resultado === "persona_en_crisis") {
+      setAvisoDelCuadro({ tipo: "informacion", titulo: resultado.texto });
+      pedirFoco("aviso-del-cuadro");
+      return;
+    }
     if (
       resultado.resultado !== "propuesta" &&
       resultado.resultado !== "monto_ambiguo"

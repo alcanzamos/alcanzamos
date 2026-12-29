@@ -179,6 +179,24 @@ func TestInterpretarUnaPreguntaNoRecibePropuesta(t *testing.T) {
 	}
 }
 
+// Una persona en crisis recibe el mismo texto que en el chat, sin propuesta, aunque el mensaje traiga un monto, y sin llamar al
+// motor. La bitácora no distingue ese resultado: diría algo de la salud o la seguridad de la persona.
+func TestInterpretarAUnaPersonaEnCrisisNoLeProponeUnMovimiento(t *testing.T) {
+	espia, log := &espiaDeInterpretador{}, &bytes.Buffer{}
+	h := apiCon(t, &repoFalso{categorias: catalogoVisible()}, "2026-11-02T15:00:00Z", espia, slog.New(slog.NewJSONHandler(log, nil)))
+	codigo, cuerpo := desdeAndroid(h, http.MethodPost, rutaInterpretacion, `{"texto":"ya no quiero vivir, debo 5 millones"}`)
+	texto, _ := json.Marshal(interpretacion.TextoDeCrisis())
+	if codigo != http.StatusOK || strings.TrimSpace(cuerpo) != `{"resultado":"persona_en_crisis","texto":`+string(texto)+`}` {
+		t.Errorf("%d %s", codigo, cuerpo)
+	}
+	if espia.llamadas != 0 {
+		t.Errorf("llamó al motor %d veces", espia.llamadas)
+	}
+	if strings.Contains(log.String(), "crisis") || strings.Contains(log.String(), "vivir") || !strings.Contains(log.String(), `"resultado":"no_entendido"`) {
+		t.Errorf("bitácora: %s", log)
+	}
+}
+
 func TestInterpretarSinMontoNoSeEntendio(t *testing.T) {
 	for _, texto := range []string{"hola", "gasté en el almuerzo"} {
 		if codigo, resp, _ := interpretar(t, texto); codigo != 200 || resp != `{"resultado":"no_entendido"}` {

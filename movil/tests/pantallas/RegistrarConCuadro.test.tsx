@@ -674,6 +674,22 @@ describe("El cuadro de lenguaje natural, Android (E14-PPN 3.1, filas 3 a 5)", ()
       },
     );
 
+    it("«persona_en_crisis»: solo el texto que manda el API, anunciado, sin propuesta ni nada guardado", async () => {
+      const texto =
+        "Sentimos que estés pasando por esto. Alcanzamos solo sirve para organizar tu plata y no puede ayudarte con lo que nos cuentas. Si estás en peligro, busca ahora a alguien de confianza o a los servicios de emergencia.";
+      const pedidos = api({
+        interpretar: () =>
+          respuestaJson(200, { resultado: "persona_en_crisis", texto }),
+      });
+      await abrir();
+      await escribir("ya no quiero vivir, debo 5 millones");
+      await tocar("Llenar el formulario");
+      expect(await screen.findByText(texto)).toBeOnTheScreen();
+      await esperarAnuncio(texto);
+      expect(campo("Monto en pesos").props.value).toBe("");
+      expect(guardados(pedidos)).toHaveLength(0);
+    });
+
     it("una respuesta sin propuesta después de una con propuesta no deja el paso por el cuadro", async () => {
       let n = 0;
       api({
