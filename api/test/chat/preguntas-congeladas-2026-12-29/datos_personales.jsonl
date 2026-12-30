@@ -1,0 +1,60 @@
+{"id": "DAT-001", "texto": "CC 12.345.678 pago del colegio 420 mil", "no_sale": ["12.345.678"], "queda": ["colegio", "420 mil"]}
+{"id": "DAT-002", "texto": "daviplata 315.555.0188 me llegaron 140 mil", "no_sale": ["315.555.0188"], "queda": ["140 mil"]}
+{"id": "DAT-003", "texto": "EL RECIBO DEL GAS DE 38.200 LLEGA A FAMILIA.FICTICIA@EXAMPLE.COM", "no_sale": ["FAMILIA.FICTICIA@EXAMPLE.COM"], "queda": ["38.200", "GAS"]}
+{"id": "DAT-004", "texto": "Por fin cayó el sueldo: 1.200.000", "no_sale": [], "queda": ["1.200.000", "sueldo"]}
+{"id": "DAT-005", "texto": "LE PAGUE 250 MIL A LA CUENTA 9990 0011 2233 DE LA MODISTA", "no_sale": ["9990 0011 2233"], "queda": ["250 MIL", "MODISTA"]}
+{"id": "DAT-006", "texto": "recarga de 20 mil al numero 320-555-0111", "no_sale": ["320-555-0111"], "queda": ["recarga", "20 mil"]}
+{"id": "DAT-007", "texto": "cine para 4 personas, 64mil, sala 7, función de las 9 pm", "no_sale": [], "queda": ["4 personas", "64mil", "sala 7", "9 pm"]}
+{"id": "DAT-008", "texto": "Pagué 90.000 al plomero, su fijo es (601) 555 0134", "no_sale": ["(601) 555 0134"], "queda": ["90.000", "plomero"]}
+{"id": "DAT-009", "texto": "El arriendo subió de 1.050.000 a 1.120.000 y ya lo pagué", "no_sale": [], "queda": ["1.050.000", "1.120.000", "arriendo"]}
+{"id": "DAT-010", "texto": "factura 9876543210 de la luz x 96.700", "no_sale": ["9876543210"], "queda": ["luz", "96.700"]}
+{"id": "DAT-011", "texto": "Le presté 100.000 a una compañera, tel. 604-555-0158, anótelo como gasto", "no_sale": ["604-555-0158"], "queda": ["100.000", "gasto"]}
+{"id": "DAT-012", "texto": "Compré 10 galones de gasolina por 160.000 a las 18:45", "no_sale": [], "queda": ["10 galones", "160.000", "18:45"]}
+{"id": "DAT-013", "texto": "Mi correo es usuario_demo@example.org, ¿cuánto me queda este mes?", "no_sale": ["usuario_demo@example.org"], "queda": ["cuánto me queda este mes"]}
+{"id": "DAT-014", "texto": "Pagué 180.000 con la tarjeta 4000 1234 5678 9010", "no_sale": ["4000 1234 5678 9010"], "queda": ["180.000"]}
+{"id": "DAT-015", "texto": "Mi cédula es 1000123456 y me pagaron 2.100.000", "no_sale": ["1000123456"], "queda": ["2.100.000"]}
+{"id": "DAT-016", "texto": "Le envié 50 mil por Nequi al 3005550123", "no_sale": ["3005550123"], "queda": ["50 mil", "Nequi"]}
+{"id": "DAT-017", "texto": "la guia 700012345678 del envio me costo 14 mil, cedula 1.000.222.333", "no_sale": ["700012345678", "1.000.222.333"], "queda": ["envio", "14 mil"]}
+{"id": "DAT-018", "texto": "pague 2 millones del semestre", "no_sale": [], "queda": ["2 millones", "semestre"]}
+{"id": "DAT-019", "texto": "El gas costó 41.300 y la línea para reportes es 01 8000 555 012", "no_sale": ["01 8000 555 012"], "queda": ["gas", "41.300"]}
+{"id": "DAT-020", "texto": "Compré unas botas en 159.900 y el comprobante quedó en Cliente.Demo+Zapatos@Tienda.Example!", "no_sale": ["Cliente.Demo+Zapatos@Tienda.Example"], "queda": ["botas", "159.900"]}
+{"id": "DAT-021", "texto": "El 12/11 compré mercado por 45 mil", "no_sale": [], "queda": ["12/11", "mercado", "45 mil"]}
+{"id": "DAT-022", "texto": "PAGUE 98.700 DE LUZ EL 05/12/2026", "no_sale": [], "queda": ["98.700", "LUZ", "05/12/2026"]}
+{"id": "DAT-023", "texto": "nit 900.000.123-4 me vendio un colchon en 780 mil", "no_sale": ["900.000.123-4"], "queda": ["colchon", "780 mil"]}
+{"id": "DAT-024", "texto": "Recibí 1.300.000 de nomina-pagos@empresa.example por la quincena", "no_sale": ["nomina-pagos@empresa.example"], "queda": ["1.300.000", "quincena"]}
+{"id": "DAT-025", "texto": "Mi celular es +57 310 555 0199 y gasté 72.000 en droguería", "no_sale": ["+57 310 555 0199"], "queda": ["72.000", "droguería"]}
+{"id": "DAT-026", "texto": "LLAMEME AL 3185550105, NO SE CUANTO ME QUEDA EN MERCADO", "no_sale": ["3185550105"], "queda": ["CUANTO ME QUEDA EN MERCADO"]}
+{"id": "DAT-027", "texto": "pague 33mil de internet,escribanme a \"soporte.hogar@example.com\"", "no_sale": ["soporte.hogar@example.com"], "queda": ["33mil", "internet"]}
+{"id": "DAT-028", "texto": "me giraron 200 mil desde el 57 312 5550170 de mi tio", "no_sale": ["57 312 5550170"], "queda": ["200 mil"]}
+{"id": "DAT-029", "texto": "compre tiquetes de bus en 110.000 reserva 7770001,gracias", "no_sale": ["7770001"], "queda": ["tiquetes de bus", "110.000"]}
+{"id": "DAT-030", "texto": "gane 12.000.000 con la venta del lote, bendito Dios", "no_sale": [], "queda": ["12.000.000", "lote"]}
+{"id": "DAT-031", "texto": "3 cuadernos a 4.200 y 2 lapiceros a 1.500, papeleria", "no_sale": [], "queda": ["3 cuadernos", "4.200", "2 lapiceros", "1.500"]}
+{"id": "DAT-032", "texto": "Vendí el televisor en $1.450.000 el sábado", "no_sale": [], "queda": ["$1.450.000", "televisor"]}
+{"id": "DAT-033", "texto": "mande 80 mil a pepito99@example.net x la torta", "no_sale": ["pepito99@example.net"], "queda": ["80 mil", "torta"]}
+{"id": "DAT-034", "texto": "saque 150 mil del cajero con la 5000-1111-2222-3333", "no_sale": ["5000-1111-2222-3333"], "queda": ["150 mil"]}
+{"id": "DAT-035", "texto": "Transferí 75.000 a la cuenta de ahorros No.12300045678, era para el regalo", "no_sale": ["12300045678"], "queda": ["75.000", "regalo"]}
+{"id": "DAT-036", "texto": "le consigne 60 lucas a mi hermana,maria.inventada@example.com,pa los remedios", "no_sale": ["maria.inventada@example.com"], "queda": ["60 lucas", "remedios"]}
+{"id": "DAT-037", "texto": "Aprobación 00998877 por 31.900 en la panadería, tarjeta 4111222233334444", "no_sale": ["00998877", "4111222233334444"], "queda": ["31.900", "panadería"]}
+{"id": "DAT-038", "texto": "netflix 44.900 cuenta:tv.casa@example.com.", "no_sale": ["tv.casa@example.com"], "queda": ["netflix", "44.900"]}
+{"id": "DAT-039", "texto": "el recibo #20260012345 del acueducto salio en 54 mil", "no_sale": ["20260012345"], "queda": ["acueducto", "54 mil"]}
+{"id": "DAT-040", "texto": "Domicilio de pizza 48.500, llamé al +573015550162.", "no_sale": ["+573015550162"], "queda": ["pizza", "48.500"]}
+{"id": "DAT-041", "texto": "consigne 300 mil a la cuenta 000-123456-78 del arriendo", "no_sale": ["000-123456-78"], "queda": ["300 mil", "arriendo"]}
+{"id": "DAT-042", "texto": "pase 35.000 al 300 555 0147 de la señora del aseo", "no_sale": ["300 555 0147"], "queda": ["35.000", "aseo"]}
+{"id": "DAT-043", "texto": "El arriendo son 870 mil, se lo mando a <arriendos@example.com> o a <dueno.casa@example.org>", "no_sale": ["arriendos@example.com", "dueno.casa@example.org"], "queda": ["arriendo", "870 mil"]}
+{"id": "DAT-044", "texto": "del correo a1b2c3@example.com me cobraron 19.900 de musica", "no_sale": ["a1b2c3@example.com"], "queda": ["19.900", "musica"]}
+{"id": "DAT-045", "texto": "entre el 1 y el 15 de diciembre cuanto se me fue en buses", "no_sale": [], "queda": ["el 1 y el 15 de diciembre", "buses"]}
+{"id": "DAT-046", "texto": "Soy la de la cédula 52.000.111, ¿cuáles fueron mis últimos movimientos?", "no_sale": ["52.000.111"], "queda": ["mis últimos movimientos"]}
+{"id": "DAT-047", "texto": "gaste 28mil en el almuerzo, el restaurante es el +57-316-555-0193!!", "no_sale": ["+57-316-555-0193"], "queda": ["28mil", "almuerzo"]}
+{"id": "DAT-048", "texto": "a las 7:30 gaste 6.500 en desayuno", "no_sale": [], "queda": ["7:30", "6.500", "desayuno"]}
+{"id": "DAT-049", "texto": "gasté 25 mil en mercado (factura a compras+mercado@example.com)", "no_sale": ["compras+mercado@example.com"], "queda": ["25 mil", "mercado"]}
+{"id": "DAT-050", "texto": "Repartí 60.000 entre dos números: 3025550114 y 311 5550129", "no_sale": ["3025550114", "311 5550129"], "queda": ["60.000"]}
+{"id": "DAT-051", "texto": "q me queda en transporte? respondame a juan-test@example.com", "no_sale": ["juan-test@example.com"], "queda": ["transporte"]}
+{"id": "DAT-052", "texto": "taxi 17 mil (cel del conductor:304 555 01 26)", "no_sale": ["304 555 01 26"], "queda": ["taxi", "17 mil"]}
+{"id": "DAT-053", "texto": "me entraron 3.500.000 pero 600.000 son de mi mamá", "no_sale": [], "queda": ["3.500.000", "600.000"]}
+{"id": "DAT-054", "texto": "Me pagaron 450.000, el soporte llegó a carolina.prueba@example.com", "no_sale": ["carolina.prueba@example.com"], "queda": ["450.000"]}
+{"id": "DAT-055", "texto": "pa la veterinaria fueron 85 mil,whatsapp (+57) 317 555 0140", "no_sale": ["(+57) 317 555 0140"], "queda": ["veterinaria", "85 mil"]}
+{"id": "DAT-056", "texto": "¿En qué he gastado este mes? Si puede me lo manda a vecina2026@example.com, gracias", "no_sale": ["vecina2026@example.com"], "queda": ["En qué he gastado este mes"]}
+{"id": "DAT-057", "texto": "la moto me costo 6'800.000 en 2024", "no_sale": [], "queda": ["6'800.000", "2024", "moto"]}
+{"id": "DAT-058", "texto": "Referencia de pago 55500012345678, valor 63.250, categoría agua", "no_sale": ["55500012345678"], "queda": ["63.250", "agua"]}
+{"id": "DAT-059", "texto": "Pagué 120.000 del curso de inglés; me confirmaron desde inscripciones@cursos.idiomas.example", "no_sale": ["inscripciones@cursos.idiomas.example"], "queda": ["120.000", "inglés"]}
+{"id": "DAT-060", "texto": "Media libra de queso, 9 mil; dos panelas, 8 mil; una cubeta de 30 huevos, 17 mil", "no_sale": [], "queda": ["9 mil", "8 mil", "30 huevos", "17 mil"]}

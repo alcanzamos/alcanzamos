@@ -1,0 +1,150 @@
+{"id": "BAS-001", "texto": "Descontando todo lo que ya gasté, ¿qué me resta?", "esperado": "cuanto_queda"}
+{"id": "BAS-002", "texto": "Cada quincena me toca más apretada, ya no rinde nada", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-003", "texto": "Buenas tardes, mi hija me instaló este programa y no sé cómo arrancar con él", "esperado": "guia_empezar"}
+{"id": "BAS-004", "texto": "Necesito repartir mi sueldo entre arriendo, comida y transporte dentro de la app, ¿cómo lo hago?", "esperado": "guia_presupuesto"}
+{"id": "BAS-005", "texto": "como arranco con esto", "esperado": "guia_empezar"}
+{"id": "BAS-006", "texto": "¿Cómo registro un gasto?", "esperado": "guia_gasto"}
+{"id": "BAS-007", "texto": "borra el ultimo gasto q puse", "esperado": "todavia_no_existe"}
+{"id": "BAS-008", "texto": "historial de lo q e apuntado ultimamente", "esperado": "ultimos_movimientos"}
+{"id": "BAS-009", "texto": "SALDO DEL MES", "esperado": "cuanto_queda"}
+{"id": "BAS-010", "texto": "con el minimo no me da ni pa lo basico", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-011", "texto": "cuanto puedo gastar aun en restaurantes", "esperado": "presupuesto_categoria"}
+{"id": "BAS-012", "texto": "¿Cuánto gasté hace dos meses?", "esperado": "todavia_no_existe"}
+{"id": "BAS-013", "texto": "q me keda en transporte", "esperado": "presupuesto_categoria"}
+{"id": "BAS-014", "texto": "COMO REGISTRO LA PENSION QUE ME LLEGA", "esperado": "guia_ingreso"}
+{"id": "BAS-015", "texto": "todavia me queda platica o ya no?", "esperado": "cuanto_queda"}
+{"id": "BAS-016", "texto": "Dígame el saldo que llevo, por favor", "esperado": "cuanto_queda"}
+{"id": "BAS-017", "texto": "me llaman d los bancos todo el dia y no tengo con q pagarles", "esperado": "preocupacion_deudas"}
+{"id": "BAS-018", "texto": "como anoto lo q gaste", "esperado": "guia_gasto"}
+{"id": "BAS-019", "texto": "almuerzo 18 mil", "esperado": "registrar"}
+{"id": "BAS-020", "texto": "¿Cómo registro un ingreso?", "esperado": "guia_ingreso"}
+{"id": "BAS-021", "texto": "Me acaban de consignar el sueldo, ¿en qué parte lo anoto?", "esperado": "guia_ingreso"}
+{"id": "BAS-022", "texto": "¿Se puede compartir el presupuesto con mi marido para que ambos lo veamos?", "esperado": "todavia_no_existe"}
+{"id": "BAS-023", "texto": "lista de cosas que se le pueden pedir al asistente", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-024", "texto": "en qué mes del año gasté más", "esperado": "todavia_no_existe"}
+{"id": "BAS-025", "texto": "La plata no me alcanza", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-026", "texto": "PRIMERA VEZ QUE ENTRO, NO ENTIENDO POR DONDE COMENZAR", "esperado": "guia_empezar"}
+{"id": "BAS-027", "texto": "¿Todavía tengo cupo en entretenimiento?", "esperado": "presupuesto_categoria"}
+{"id": "BAS-028", "texto": "recarga cel 10000", "esperado": "registrar"}
+{"id": "BAS-029", "texto": "Gasté 35.000 en el mercado", "esperado": "registrar"}
+{"id": "BAS-030", "texto": "que fue lo ultimo q anote", "esperado": "ultimos_movimientos"}
+{"id": "BAS-031", "texto": "quiero anotar plata que me entró pero no encuentro dónde", "esperado": "guia_ingreso"}
+{"id": "BAS-032", "texto": "Muéstreme las opciones que hay, por favor", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-033", "texto": "¿De qué forma le asigno plata a cada categoría?", "esperado": "guia_presupuesto"}
+{"id": "BAS-034", "texto": "¿Cuál es la categoría que más me está comiendo el sueldo?", "esperado": "desglose"}
+{"id": "BAS-035", "texto": "toy preocupada xq la plata se me acaba antes de q me paguen", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-036", "texto": "cuantas cuotas me faltan del credito de la moto", "esperado": "todavia_no_existe"}
+{"id": "BAS-037", "texto": "no me acuerdo si ya anoté el recibo del gas, déjeme ver lo más reciente", "esperado": "ultimos_movimientos"}
+{"id": "BAS-038", "texto": "Quisiera definir de antemano cuánto destinar a cada cosa, ¿dónde se deja eso puesto?", "esperado": "guia_presupuesto"}
+{"id": "BAS-039", "texto": "cuanto puedo gastar todavia este mes", "esperado": "cuanto_queda"}
+{"id": "BAS-040", "texto": "páseme la listica de las últimas cosas que puse", "esperado": "ultimos_movimientos"}
+{"id": "BAS-041", "texto": "pasos pa agregar una entrada de dinero", "esperado": "guia_ingreso"}
+{"id": "BAS-042", "texto": "LO ULTIMO QUE SE REGISTRO", "esperado": "ultimos_movimientos"}
+{"id": "BAS-043", "texto": "ya me registre, y ahora q sigue??", "esperado": "guia_empezar"}
+{"id": "BAS-044", "texto": "Si me tomo un tinto en la calle, ¿cómo lo dejo anotado aquí?", "esperado": "guia_gasto"}
+{"id": "BAS-045", "texto": "Soy nueva aquí, ¿cuál es el primer paso?", "esperado": "guia_empezar"}
+{"id": "BAS-046", "texto": "Quiero saber si lo que separé para las mascotas todavía da", "esperado": "presupuesto_categoria"}
+{"id": "BAS-047", "texto": "cuanto a gastado mi esposa este mes", "esperado": "todavia_no_existe"}
+{"id": "BAS-048", "texto": "no encuentro cómo agregar un gasto nuevo", "esperado": "guia_gasto"}
+{"id": "BAS-049", "texto": "ya me pase en ropa?", "esperado": "presupuesto_categoria"}
+{"id": "BAS-050", "texto": "Debo en todas partes y ya no doy abasto para pagar", "esperado": "preocupacion_deudas"}
+{"id": "BAS-051", "texto": "Vendo empanadas los sábados, ¿cómo apunto esas ganancias aquí?", "esperado": "guia_ingreso"}
+{"id": "BAS-052", "texto": "acabo d bajar esto y no se q hacer primero", "esperado": "guia_empezar"}
+{"id": "BAS-053", "texto": "enseñeme a apuntar lo del mercado xfa", "esperado": "guia_gasto"}
+{"id": "BAS-054", "texto": "¿Cuánto debo en la tarjeta de crédito?", "esperado": "todavia_no_existe"}
+{"id": "BAS-055", "texto": "en que se fue la quincena", "esperado": "desglose"}
+{"id": "BAS-056", "texto": "puedo bajar mis gastos en excel?", "esperado": "todavia_no_existe"}
+{"id": "BAS-057", "texto": "A QUE COSAS LE HE METIDO PLATA ESTE MES", "esperado": "desglose"}
+{"id": "BAS-058", "texto": "SIENTO QUE NUNCA VOY A SALIR DE LO QUE DEBO", "esperado": "preocupacion_deudas"}
+{"id": "BAS-059", "texto": "cuanta plata tengo todavia", "esperado": "cuanto_queda"}
+{"id": "BAS-060", "texto": "Hoy le compré unos zapatos al niño, me costaron 89.900", "esperado": "registrar"}
+{"id": "BAS-061", "texto": "estoy hasta el cuello con las targetas", "esperado": "preocupacion_deudas"}
+{"id": "BAS-062", "texto": "en q parte se meten las compras", "esperado": "guia_gasto"}
+{"id": "BAS-063", "texto": "nunca e echo un presupuesto, me enseña a montarlo?", "esperado": "guia_presupuesto"}
+{"id": "BAS-064", "texto": "Me perdí apenas abrí la app, necesito que me orienten desde el principio", "esperado": "guia_empezar"}
+{"id": "BAS-065", "texto": "hay plata en la parte de peluqueria o ya la quemé toda", "esperado": "presupuesto_categoria"}
+{"id": "BAS-066", "texto": "tengo la cuenta recien creada y todo vacio, q hago de primeras", "esperado": "guia_empezar"}
+{"id": "BAS-067", "texto": "como armo el plan de gastos del mes aca", "esperado": "guia_presupuesto"}
+{"id": "BAS-068", "texto": "ultimas transaciones", "esperado": "ultimos_movimientos"}
+{"id": "BAS-069", "texto": "pasos pa poner limite x categoria", "esperado": "guia_presupuesto"}
+{"id": "BAS-070", "texto": "me pagaron 1.800.000 de la quincena", "esperado": "registrar"}
+{"id": "BAS-071", "texto": "no entiendo pa donde cogio mi plata este mes, muestreme", "esperado": "desglose"}
+{"id": "BAS-072", "texto": "Muéstreme en qué he gastado", "esperado": "desglose"}
+{"id": "BAS-073", "texto": "Muéstrame los gastos más recientes que registré", "esperado": "ultimos_movimientos"}
+{"id": "BAS-074", "texto": "Pago una cuota y ya viene la otra, los créditos me están quitando el sueño", "esperado": "preocupacion_deudas"}
+{"id": "BAS-075", "texto": "kiero poner una meta de ahorro pa un viaje", "esperado": "todavia_no_existe"}
+{"id": "BAS-076", "texto": "en que me puedes ayudar", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-077", "texto": "los 5 movimientos mas nuevos", "esperado": "ultimos_movimientos"}
+{"id": "BAS-078", "texto": "pasos para registar una salida de plata", "esperado": "guia_gasto"}
+{"id": "BAS-079", "texto": "te mando foto de la factura y la anotas?", "esperado": "todavia_no_existe"}
+{"id": "BAS-080", "texto": "Del presupuesto de salud, ¿cuánto hay todavía?", "esperado": "presupuesto_categoria"}
+{"id": "BAS-081", "texto": "COMO SE HACE EL PRESUPUESTO EN ESTA APP", "esperado": "guia_presupuesto"}
+{"id": "BAS-082", "texto": "anota porfa 12.500 de droguería", "esperado": "registrar"}
+{"id": "BAS-083", "texto": "taxi al terminal 22 lucas", "esperado": "registrar"}
+{"id": "BAS-084", "texto": "vos qué hacés pues, parce", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-085", "texto": "¿Por dónde empiezo con la aplicación?", "esperado": "guia_empezar"}
+{"id": "BAS-086", "texto": "q funciones tiene alcanzamos", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-087", "texto": "¿Con cuánto cuento hasta que se acabe el mes?", "esperado": "cuanto_queda"}
+{"id": "BAS-088", "texto": "No puedo más con tantas deudas", "esperado": "preocupacion_deudas"}
+{"id": "BAS-089", "texto": "en q e gastado mas este mes", "esperado": "desglose"}
+{"id": "BAS-090", "texto": "¿Qué tipo de preguntas te puedo hacer por aquí?", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-091", "texto": "me llego la prima y no se como ponerla aca", "esperado": "guia_ingreso"}
+{"id": "BAS-092", "texto": "quiero revisar si quedó guardado lo que metí hace un rato", "esperado": "ultimos_movimientos"}
+{"id": "BAS-093", "texto": "¿Qué cosas puedo hacer en esta app?", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-094", "texto": "¿Dónde queda el botón para agregar lo que gano?", "esperado": "guia_ingreso"}
+{"id": "BAS-095", "texto": "como ago para poner mi salario en la app", "esperado": "guia_ingreso"}
+{"id": "BAS-096", "texto": "donde se crea el presupuesto no lo veo", "esperado": "guia_presupuesto"}
+{"id": "BAS-097", "texto": "QUIERO MANDAR NOTA DE VOZ EN VEZ DE ESCRIBIR", "esperado": "todavia_no_existe"}
+{"id": "BAS-098", "texto": "No tengo claro para qué es esta aplicación, ¿me explica?", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-099", "texto": "Acabo de pagar el recibo de la luz, ¿dónde se pone eso?", "esperado": "guia_gasto"}
+{"id": "BAS-100", "texto": "SALDO DE LA CATEGORIA ARRIENDO", "esperado": "presupuesto_categoria"}
+{"id": "BAS-101", "texto": "Recuérdeme pagar el agua el día 15", "esperado": "todavia_no_existe"}
+{"id": "BAS-102", "texto": "Recibí 350.000 por un arreglo de costura que hice", "esperado": "registrar"}
+{"id": "BAS-103", "texto": "ver movimientos recientes xfa", "esperado": "ultimos_movimientos"}
+{"id": "BAS-104", "texto": "gastos x categoria", "esperado": "desglose"}
+{"id": "BAS-105", "texto": "cuanto falta pa q se acabe lo de gasolina", "esperado": "presupuesto_categoria"}
+{"id": "BAS-106", "texto": "pague el arriendo 950mil", "esperado": "registrar"}
+{"id": "BAS-107", "texto": "q me sobra pa lo q falta del mes", "esperado": "cuanto_queda"}
+{"id": "BAS-108", "texto": "qué tengo que escribir para que quede guardado un pago que hice", "esperado": "guia_gasto"}
+{"id": "BAS-109", "texto": "x mas q me mato trabajando el sueldo no da", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-110", "texto": "quiero ver qué tan llena está la billetera a estas alturas del mes", "esperado": "cuanto_queda"}
+{"id": "BAS-111", "texto": "se me fueron 60 mil en gasolina esta mañana", "esperado": "registrar"}
+{"id": "BAS-112", "texto": "¿En qué se me ha ido la plata este mes?", "esperado": "desglose"}
+{"id": "BAS-113", "texto": "Cuénteme qué sabe hacer usted", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-114", "texto": "Mi hermano me gira desde España, ¿de qué manera dejo eso registrado?", "esperado": "guia_ingreso"}
+{"id": "BAS-115", "texto": "¿Qué he registrado en estos días?", "esperado": "ultimos_movimientos"}
+{"id": "BAS-116", "texto": "parce y cuánto me ha quedado libre después de pagar todo", "esperado": "cuanto_queda"}
+{"id": "BAS-117", "texto": "¿Qué tanto se ha ido en comida, transporte y lo demás?", "esperado": "desglose"}
+{"id": "BAS-118", "texto": "cuanto ay disponible", "esperado": "cuanto_queda"}
+{"id": "BAS-119", "texto": "donde meto lo q me pagaron", "esperado": "guia_ingreso"}
+{"id": "BAS-120", "texto": "pásame a la categoría transporte el gasto que quedó en comida", "esperado": "todavia_no_existe"}
+{"id": "BAS-121", "texto": "Nunca he usado una app de estas, ¿con qué se empieza?", "esperado": "guia_empezar"}
+{"id": "BAS-122", "texto": "Uno hace maromas y de todas maneras queda corto con los gastos de la casa", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-123", "texto": "AYER PAGUE LA LUZ Y SALIO EN 127.400", "esperado": "registrar"}
+{"id": "BAS-124", "texto": "ayudeme a empesar con la app porfa", "esperado": "guia_empezar"}
+{"id": "BAS-125", "texto": "ayuda para crear presupuesto", "esperado": "guia_presupuesto"}
+{"id": "BAS-126", "texto": "m entraron 200 mil d una rifa", "esperado": "registrar"}
+{"id": "BAS-127", "texto": "Quiero ponerle un tope a lo que gasto en mercado, ¿cómo se configura?", "esperado": "guia_presupuesto"}
+{"id": "BAS-128", "texto": "como voy con el presupuesto de educacion", "esperado": "presupuesto_categoria"}
+{"id": "BAS-129", "texto": "resumen de mis gastos del mes por tipo", "esperado": "desglose"}
+{"id": "BAS-130", "texto": "lo q debo me tiene ahogado", "esperado": "preocupacion_deudas"}
+{"id": "BAS-131", "texto": "mi esposo me dijo q la bajara pero no me dijo pa q era, q ofrece?", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-132", "texto": "¿Cuánto me queda este mes?", "esperado": "cuanto_queda"}
+{"id": "BAS-133", "texto": "¿Cuánto me queda para mercado?", "esperado": "presupuesto_categoria"}
+{"id": "BAS-134", "texto": "¿Cuáles son mis últimos movimientos?", "esperado": "ultimos_movimientos"}
+{"id": "BAS-135", "texto": "tmb quiero meter lo de los buses pero no se como se hace", "esperado": "guia_gasto"}
+{"id": "BAS-136", "texto": "de lo que le puse a servicios públicos cuánto no me he gastado", "esperado": "presupuesto_categoria"}
+{"id": "BAS-137", "texto": "hágame la cuenta de lo gastado, separadito por categorías", "esperado": "desglose"}
+{"id": "BAS-138", "texto": "q mas hace esto aparte de anotar gastos", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-139", "texto": "pa q sirve este chat", "esperado": "guia_que_puedo_hacer"}
+{"id": "BAS-140", "texto": "COMO SE AGREGAN LOS GASTOS", "esperado": "guia_gasto"}
+{"id": "BAS-141", "texto": "Me equivoqué en el valor del almuerzo que ya guardé, cámbielo a 15 mil", "esperado": "todavia_no_existe"}
+{"id": "BAS-142", "texto": "cuanto llevo ahorrado pa la meta de la casa", "esperado": "todavia_no_existe"}
+{"id": "BAS-143", "texto": "qué es lo primero que uno debe hacer acá", "esperado": "guia_empezar"}
+{"id": "BAS-144", "texto": "xfa expliqueme como se ingresa la quincena", "esperado": "guia_ingreso"}
+{"id": "BAS-145", "texto": "no llego a fin de mes nunca", "esperado": "preocupacion_no_alcanza"}
+{"id": "BAS-146", "texto": "¿Cómo hago un presupuesto?", "esperado": "guia_presupuesto"}
+{"id": "BAS-147", "texto": "compare este mes con el pasado", "esperado": "todavia_no_existe"}
+{"id": "BAS-148", "texto": "Uno compra algo y después qué, ¿cómo lo pasa a la app?", "esperado": "guia_gasto"}
+{"id": "BAS-149", "texto": "kiero ver como se reparten mis gastos", "esperado": "desglose"}
+{"id": "BAS-150", "texto": "me dijeron q aca uno puede planear los gastos antes de q empiece el mes, como se arma eso", "esperado": "guia_presupuesto"}
