@@ -100,6 +100,23 @@ func TestInterpretarUnIngresoConFechaRelativaUsaElHoyDeColombia(t *testing.T) {
 	}
 }
 
+// CON-16: quien escribe que registra un ingreso recibe un ingreso, en el chat y en el formulario. «ingreso al…» es una entrada. El aviso de
+// varios movimientos y el monto ambiguo se leen del mensaje original.
+func TestInterpretarLoQueLaPersonaLlamaIngreso(t *testing.T) {
+	for texto, quiere := range map[string]string{
+		"registrar ingreso 2 millones salario":                   `{"resultado":"propuesta","tipo":"ingreso","monto_centavos":200000000,"categoria":{"id":20,"nombre":"Salario"},"fecha":"2026-10-26","varios_movimientos":false}`,
+		"registrar ingreso al gimnasio 80 mil":                   `{"resultado":"propuesta","tipo":"gasto","monto_centavos":8000000,"categoria":null,"fecha":"2026-10-26","varios_movimientos":false}`,
+		"registrar ingreso 2 millones salario y almuerzo 22 mil": `{"resultado":"propuesta","tipo":"ingreso","monto_centavos":200000000,"categoria":null,"fecha":"2026-10-26","varios_movimientos":true}`,
+	} {
+		if codigo, resp, _ := interpretar(t, texto); codigo != 200 || resp != quiere {
+			t.Errorf("%q: %d %s, se esperaba %s", texto, codigo, resp, quiere)
+		}
+	}
+	if _, resp, _ := interpretar(t, "registrar ingreso 12.50"); !strings.Contains(resp, `"resultado":"monto_ambiguo"`) || !strings.Contains(resp, `"tipo":"ingreso"`) {
+		t.Errorf("monto ambiguo: %s", resp)
+	}
+}
+
 func TestInterpretarNuncaProponeUnaCategoriaQueLaPersonaNoVe(t *testing.T) {
 	// «Transporte» no está entre las visibles (RN-011, RF-005): se devuelve sin categoría, nunca la oculta ni otra.
 	_, resp, _ := interpretar(t, "taxi 8 mil")

@@ -170,6 +170,8 @@ func TestIntegracionChatRespuestasConLosTextosDeE14(t *testing.T) {
 		{"registrar ingreso", textos.Chat().Guias.Ingreso, "texto"},
 		{"registrar gasto", textos.Chat().Guias.Gasto, "texto"},
 		{"quiero hacer un presupuesto", textos.Chat().Guias.Presupuesto, "texto"},
+		{"registrar ingreso 2 millones salario", "¿Guardamos este ingreso?", "confirmacion"},
+		{"registrar ingreso al gimnasio 80 mil", "¿Guardamos este gasto?", "confirmacion"},
 		{"hola", noEntendimos, "no-entendimos"},
 		{"asdf", noEntendimos, "no-entendimos"},
 	}

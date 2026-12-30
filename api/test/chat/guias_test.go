@@ -129,3 +129,13 @@ func TestNingunTextoDelChatQuedaEnElCodigo(t *testing.T) {
 		})
 	}
 }
+
+// CON-16: el chat le pasa al registro el mensaje tal como se escribió; que es un ingreso lo aclara el registro, igual que en el formulario.
+func TestElChatPasaElMensajeTalComoSeEscribio(t *testing.T) {
+	b := nuevoBanco()
+	b.reg.res = registro.Interpretada{Resultado: registro.ResultadoNoEntendido}
+	responder(t, b, "registrar ingreso 2 millones salario")
+	if b.reg.textoDe != "registrar ingreso 2 millones salario" {
+		t.Errorf("llegó como %q", b.reg.textoDe)
+	}
+}
