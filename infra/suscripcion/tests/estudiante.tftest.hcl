@@ -218,3 +218,58 @@ run "proveedor_con_suscripcion_e_inquilino" {
     error_message = "El README de infra/suscripcion solo lleva los ID públicos de las definiciones y los roles integrados de Azure: ningún ID real de suscripción ni de inquilino."
   }
 }
+
+# Servicio de IA del chat (CON-3, D-235): Spain Central se admite solo para recursos. Los grupos siguen solo en la región de UAT.
+run "region_adicional_solo_para_recursos" {
+  command = plan
+
+  variables {
+    regiones_adicionales_de_recursos = ["spaincentral"]
+  }
+
+  assert {
+    condition = alltrue([
+      jsondecode(azurerm_subscription_policy_assignment.regiones["recursos"].parameters).listOfAllowedLocations.value == ["mexicocentral", "global", "spaincentral"],
+      jsondecode(azurerm_subscription_policy_assignment.regiones["grupos"].parameters).listOfAllowedLocations.value == ["mexicocentral", "global"],
+      strcontains(azurerm_subscription_policy_assignment.regiones["recursos"].description, "spaincentral"),
+      !strcontains(azurerm_subscription_policy_assignment.regiones["grupos"].description, "spaincentral"),
+      length(azurerm_subscription_policy_assignment.regiones["recursos"].description) <= 512,
+      alltrue([for a in values(azurerm_subscription_policy_assignment.regiones) : jsondecode(a.parameters).effect.value == "Deny"]),
+    ])
+    error_message = "La región adicional vale solo para recursos; la política sigue con Deny y los grupos no cambian."
+  }
+}
+
+run "region_adicional_fuera_del_sena_se_rechaza" {
+  command = plan
+
+  variables {
+    regiones_adicionales_de_recursos = ["eastus2"]
+  }
+
+  expect_failures = [var.regiones_adicionales_de_recursos]
+}
+
+run "region_adicional_igual_a_la_de_uat_se_rechaza" {
+  command = plan
+
+  variables {
+    regiones_adicionales_de_recursos = ["mexicocentral"]
+  }
+
+  expect_failures = [var.regiones_adicionales_de_recursos]
+}
+
+run "produccion_no_lleva_regiones_adicionales" {
+  command = plan
+
+  variables {
+    oferta                           = "pago-por-uso"
+    ubicacion                        = "eastus2"
+    correos_de_alerta                = ["alguien@ejemplo.test"]
+    presupuesto_inicio               = "2026-12-01T00:00:00Z"
+    regiones_adicionales_de_recursos = ["spaincentral"]
+  }
+
+  expect_failures = [var.regiones_adicionales_de_recursos]
+}

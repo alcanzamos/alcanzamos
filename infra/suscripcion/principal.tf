@@ -43,7 +43,11 @@ locals {
       compartida   = true
     }
   }
-  regiones_permitidas = local.por_oferta[var.oferta].regiones
+  # Los grupos van solo en estas; los recursos, también en las adicionales (vacías salvo para el servicio de IA de UAT).
+  regiones_permitidas = {
+    grupos   = local.por_oferta[var.oferta].regiones
+    recursos = concat(local.por_oferta[var.oferta].regiones, var.regiones_adicionales_de_recursos)
+  }
 
   # Suscripción compartida con otros proyectos (la de estudiante, decisión del dueño del 2026-12-23): las tres políticas, la de
   # regiones y las dos de etiquetas, alcanzan solo los grupos cuyo nombre empieza con rg-alcanzamos- y sus recursos. Cada regla lleva,
@@ -168,12 +172,12 @@ resource "azurerm_subscription_policy_assignment" "regiones" {
 
   name                 = each.value.nombre
   display_name         = each.value.titulo
-  description          = local.por_oferta[var.oferta].descripcion
+  description          = join(" ", concat([local.por_oferta[var.oferta].descripcion], each.key == "recursos" && length(var.regiones_adicionales_de_recursos) > 0 ? ["Los recursos, además, en ${join(", ", var.regiones_adicionales_de_recursos)} (servicio de IA, D-235)."] : []))
   subscription_id      = local.alcance
   policy_definition_id = each.value.definicion
   enforce              = true
   parameters = jsonencode({
-    listOfAllowedLocations = { value = local.regiones_permitidas }
+    listOfAllowedLocations = { value = local.regiones_permitidas[each.key] }
     effect                 = { value = "Deny" }
   })
 

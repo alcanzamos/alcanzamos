@@ -63,6 +63,9 @@ Container Apps lee el secreto al crear la app y el trabajo, y lo lee con la iden
 
 Si el `apply` del paso 4 dice que un secreto no existe, falta cargarlo (paso 3). Azure puede tardar unos minutos en propagar un rol nuevo: si el `apply` completo de `infra/azure` no puede leer un secreto justo después, se repite.
 
+
+**Servicio de IA del chat, solo UAT (CON-3).** Con `-var="ia_del_chat=true"`, la identidad del API recibe «Cognitive Services OpenAI User» sobre `aif-alcanzamos-uat-spc`: puede llamar al modelo y no puede leer claves. El servicio tiene que existir antes ([`infra/azure`](../azure/README.md), «Servicio de IA del chat»). Una vez aplicada, la variable se pasa siempre.
+
 ## Cargar y rotar secretos
 
 Lo hace **solo el dueño, con su cuenta y su rol «Key Vault Secrets Officer»**. **Ningún comando de esta sección lo corre el pipeline.** El Key Vault está cerrado a la red pública (P9): la acción por defecto es «Deny» y solo entra la subred del entorno de Container Apps. Por eso, desde el equipo del dueño, su IP pública se habilita **solo mientras carga** y se quita al terminar.

@@ -70,3 +70,21 @@ resource "azurerm_role_assignment" "carga_del_dueno" {
   principal_id         = var.dueno_object_id
   principal_type       = "User"
 }
+
+# El API usa el servicio de IA del chat con su identidad (CON-3, D-235): solo UAT y solo si ia_del_chat = true. El rol deja llamar al modelo;
+# no deja leer claves (el servicio no las acepta), ni desplegar, ni cambiar nada. Ninguna otra identidad lo recibe.
+data "azurerm_cognitive_account" "ia" {
+  for_each = var.ia_del_chat ? { chat = true } : {}
+
+  name                = "aif-alcanzamos-uat-spc"
+  resource_group_name = "rg-${local.sufijo}"
+}
+
+resource "azurerm_role_assignment" "ia" {
+  for_each = data.azurerm_cognitive_account.ia
+
+  scope                = each.value.id
+  role_definition_name = "Cognitive Services OpenAI User"
+  principal_id         = data.azurerm_user_assigned_identity.lectora["api"].principal_id
+  principal_type       = "ServicePrincipal"
+}
