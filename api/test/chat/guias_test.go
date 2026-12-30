@@ -1,11 +1,14 @@
 package chat_test
 
 import (
+	"context"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -137,5 +140,35 @@ func TestElChatPasaElMensajeTalComoSeEscribio(t *testing.T) {
 	responder(t, b, "registrar ingreso 2 millones salario")
 	if b.reg.textoDe != "registrar ingreso 2 millones salario" {
 		t.Errorf("llegó como %q", b.reg.textoDe)
+	}
+}
+
+// Cada ejemplo recibe su guía, y los que se parecen a una guía sin serlo no reciben ninguna.
+func TestLosEjemplosDeLasGuias(t *testing.T) {
+	datos, err := os.ReadFile("ejemplos-de-guias.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, n := chat.NuevoElectorPorReglas(), 0
+	for _, linea := range strings.Split(strings.TrimSpace(string(datos)), "\n") {
+		if strings.HasPrefix(linea, "#") {
+			continue
+		}
+		quiere, texto, ok := strings.Cut(linea, "|")
+		if !ok {
+			t.Fatalf("la línea %q no lleva «opción|mensaje»", linea)
+		}
+		n++
+		got, err := e.Elegir(context.Background(), texto)
+		if err != nil {
+			t.Fatal(err)
+		}
+		esGuia := slices.Contains(chat.Guias(), got.Herramienta)
+		if quiere == "no_es_guia" && esGuia || quiere != "no_es_guia" && string(got.Herramienta) != quiere {
+			t.Errorf("%q eligió %s, se esperaba %s", texto, got.Herramienta, quiere)
+		}
+	}
+	if n < 300 {
+		t.Errorf("solo se leyeron %d ejemplos", n)
 	}
 }

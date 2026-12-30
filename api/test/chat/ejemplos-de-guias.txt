@@ -1,0 +1,527 @@
+# Ejemplos con que se escribieron los patrones de las guías (CON-1), uno por línea, como «opción|mensaje». Los escribieron agentes que no
+# conocían los patrones ni los mensajes congelados. «no_es_guia» son mensajes parecidos que no deben recibir una guía.
+guia_empezar|por donde empiezo
+guia_empezar|como empiezo a usar la app
+guia_empezar|soy nuevo aqui, que hago primero
+guia_empezar|acabo de descargar esto y no se por donde arrancar
+guia_empezar|q hago primero
+guia_empezar|buenas, estoy perdida, no entiendo como comenzar
+guia_empezar|como se empieza
+guia_empezar|por favor me explica como empezar a usar esto
+guia_empezar|vos, por dónde arranco con esta app
+guia_empezar|primer paso para usar alcanzamos
+guia_empezar|no se q hacer al principio
+guia_empezar|apenas entre y no se que hacer
+guia_empezar|como comienzo
+guia_empezar|oiga y yo por donde empiezo en esto
+guia_empezar|por donde se arranca
+guia_empezar|soy nueva, me ayuda a empezar
+guia_empezar|xq lado empiezo
+guia_empezar|que se hace primero en la aplicacion
+guia_empezar|quiero empezar pero no se como
+guia_empezar|explíqueme cómo iniciar en la app
+guia_empezar|primera vez que uso esto, que sigue
+guia_empezar|me perdi desde el inicio, ayuda
+guia_empezar|por donde debo comenzar
+guia_empezar|tú me dices cómo empezar?
+guia_empezar|como inicio
+guia_empezar|empezar como
+guia_empezar|no entiendo nada, por donde le entro
+guia_empezar|hola, recien instalo la app, como la empiezo a usar
+guia_empezar|que debo hacer para comenzar
+guia_empezar|cual es el primer paso
+guia_empezar|ayudame a empezar pa
+guia_empezar|tmb soy nuevo, como arranco
+guia_empezar|por donde le empiezo a esto
+guia_empezar|como puedo empezar a usar alcanzamos
+guia_empezar|estoy empezando, q debo hacer primero
+guia_empezar|sumerce por donde empiezo
+guia_empezar|guia para empezar
+guia_empezar|que hago al entrar por primera vez
+guia_empezar|dónde comienzo
+guia_empezar|cómo le hago para empezar con la app
+guia_empezar|nuevo aqui, ayuda pa arrancar
+guia_empezar|no se por donde enpezar con esta app
+guia_empezar|acabo de descargar la app, qué hago primero
+guia_empezar|hola, soy nueva y no entiendo nada, por dónde arranco
+guia_empezar|como empiezo a usar esto
+guia_empezar|buenas noches, quisiera saber cómo comenzar a usar la aplicación
+guia_empezar|estoy perdida, que se hace primero aqui
+guia_empezar|empezar
+guia_empezar|mi hija me instaló esto pero no sé cómo arrancar
+guia_empezar|x donde se empieza
+guia_empezar|recién entro y no sé qué hacer
+guia_empezar|ayuda para comenzar
+guia_empezar|me puede explicar como empezar? es que soy nuevo
+guia_empezar|no entiendo como se empieza a usar
+guia_empezar|cómo inicio en alcanzamos
+guia_empezar|por favor indíqueme los primeros pasos
+guia_empezar|hola como se arranca con esto
+guia_empezar|acabo de registrarme y ahora qué
+guia_empezar|primero que toca hacer aca
+guia_empezar|como enpiezo a manejar mis cuentas aqui
+guia_empezar|ando perdido, por donde le entro a esta app
+guia_empezar|quiero empezar a usar la app pero no sé cómo
+guia_empezar|guia de inicio
+guia_empezar|como comenzar
+guia_empezar|buenas, es mi primera vez, por dónde le caigo
+guia_empezar|me registré ayer y no sé ni qué botón tocar primero
+guia_empezar|necesito ayuda pa empezar, nunca he usado una app de plata
+guia_que_puedo_hacer|que puedo hacer aqui
+guia_que_puedo_hacer|para que sirve esta app
+guia_que_puedo_hacer|q hace alcanzamos
+guia_que_puedo_hacer|como funciona esto
+guia_que_puedo_hacer|que le puedo preguntar al chat
+guia_que_puedo_hacer|para que sirve el chat
+guia_que_puedo_hacer|que puedo pedirte
+guia_que_puedo_hacer|que cosas hace la aplicacion
+guia_que_puedo_hacer|en que me puede ayudar esta app
+guia_que_puedo_hacer|como funciona el chat
+guia_que_puedo_hacer|q puedo preguntar aqui
+guia_que_puedo_hacer|oiga y esto para que es
+guia_que_puedo_hacer|cuales son las funciones de la app
+guia_que_puedo_hacer|que sabes hacer
+guia_que_puedo_hacer|xq sirve esto
+guia_que_puedo_hacer|explicame como funciona alcanzamos
+guia_que_puedo_hacer|que me puedes ayudar a hacer
+guia_que_puedo_hacer|para qué sirve este chat
+guia_que_puedo_hacer|qué tipo de cosas puedo escribirte
+guia_que_puedo_hacer|ayuda, q puedo hacer
+guia_que_puedo_hacer|que ofrece la aplicacion
+guia_que_puedo_hacer|buenas, me cuenta que hace esta app
+guia_que_puedo_hacer|tú qué haces
+guia_que_puedo_hacer|como se usa el chat, que le puedo decir
+guia_que_puedo_hacer|que comandos hay
+guia_que_puedo_hacer|que se puede hacer en esta aplicacion
+guia_que_puedo_hacer|vos para q servis
+guia_que_puedo_hacer|dime que puedo hacer
+guia_que_puedo_hacer|funciones de alcanzamos
+guia_que_puedo_hacer|en que consiste esta app
+guia_que_puedo_hacer|q mas puedo hacer ademas de registrar
+guia_que_puedo_hacer|que me ofrece el asistente
+guia_que_puedo_hacer|como me sirve esta aplicacion
+guia_que_puedo_hacer|no se q puedo pedirle al chat
+guia_que_puedo_hacer|que hace el chat
+guia_que_puedo_hacer|cuentame que haces
+guia_que_puedo_hacer|explíqueme para qué es esto
+guia_que_puedo_hacer|que cosas le puedo decir a la app
+guia_que_puedo_hacer|de que se trata alcanzamos
+guia_que_puedo_hacer|que puedo consultar aqui
+guia_que_puedo_hacer|cual es la utilidad de esto
+guia_que_puedo_hacer|como trabaja esta app
+guia_que_puedo_hacer|qué cosas me puedes ayudar a hacer
+guia_que_puedo_hacer|buenas, qué hace esta aplicación
+guia_que_puedo_hacer|qué se puede hacer en alcanzamos
+guia_que_puedo_hacer|me explica para qué es esto que me instalaron
+guia_que_puedo_hacer|y esto qué hace
+guia_que_puedo_hacer|cómo funciona el chat, qué le puedo decir
+guia_que_puedo_hacer|qué funciones tiene la app
+guia_que_puedo_hacer|en qué me puedes colaborar
+guia_que_puedo_hacer|quisiera saber qué ofrece la aplicación
+guia_que_puedo_hacer|sirve para llevar las cuentas de la casa? qué más hace
+guia_que_puedo_hacer|que le pregunto a este bot
+guia_que_puedo_hacer|qué comandos hay
+guia_que_puedo_hacer|cuéntame qué puedes hacer
+guia_que_puedo_hacer|no entiendo pa qué sirve esto
+guia_que_puedo_hacer|qué me puedes responder
+guia_que_puedo_hacer|funciones
+guia_que_puedo_hacer|como se usa este chat
+guia_que_puedo_hacer|dime qué puedo pedirte
+guia_que_puedo_hacer|de que se trata esta app
+guia_que_puedo_hacer|qué tipo de cosas puedo consultar aquí
+guia_que_puedo_hacer|oiga y esto en qué me ayuda
+guia_que_puedo_hacer|menu de opciones
+guia_que_puedo_hacer|explicame como trabaja este asistente
+guia_ingreso|como registro un ingreso
+guia_ingreso|donde anoto mi sueldo
+guia_ingreso|como apunto lo que me pagan
+guia_ingreso|como registro una venta
+guia_ingreso|q hago para anotar un ingreso
+guia_ingreso|como agrego mi salario
+guia_ingreso|como anoto las propinas
+guia_ingreso|cómo registro un pago que me hicieron
+guia_ingreso|quiero apuntar un ingreso, como se hace
+guia_ingreso|donde registro lo q gano
+guia_ingreso|como meto mi quincena
+guia_ingreso|como se anota una entrada de plata
+guia_ingreso|oiga como pongo lo que me consignaron
+guia_ingreso|como ingreso mi sueldo a la app
+guia_ingreso|xq lado anoto las ventas del dia
+guia_ingreso|como guardo un ingreso
+guia_ingreso|dónde se registran los ingresos
+guia_ingreso|me explica como anotar un ingreso
+guia_ingreso|como registro plata que recibi
+guia_ingreso|como cuento lo que me pagaron
+guia_ingreso|como agrego una entrada
+guia_ingreso|donde va lo que me pagan del trabajo
+guia_ingreso|como anoto mi paga
+guia_ingreso|como registrar ingresos
+guia_ingreso|tú cómo anotas un ingreso
+guia_ingreso|como pongo mi salario
+guia_ingreso|vos como registro lo que me llega
+guia_ingreso|como apunto el pago de un cliente
+guia_ingreso|donde anoto lo que gane vendiendo
+guia_ingreso|como se registra la mesada
+guia_ingreso|como anoto lo que me dan de rebusque
+guia_ingreso|q debo escribir pa registrar un ingreso
+guia_ingreso|como registro mis ingresos del mes
+guia_ingreso|cómo reporto que me pagaron
+guia_ingreso|quiero anotar que me llego plata, como
+guia_ingreso|como pongo un ingreso nuevo
+guia_ingreso|sumerce como anoto el sueldo
+guia_ingreso|me ensena a registrar un ingreso
+guia_ingreso|como asiento lo que cobre hoy
+guia_ingreso|donde anoto un pago recibido
+guia_ingreso|como registro mi pension
+guia_ingreso|como pongo plata que me entra
+guia_ingreso|quiero registrar un ingreso, cómo se hace
+guia_ingreso|como agrego mi sueldo
+guia_ingreso|donde meto las entradas de plata
+guia_ingreso|rejistrar ingreso
+guia_ingreso|me pagaron hoy y quiero anotarlo, cómo hago
+guia_ingreso|cómo se anota un ingreso en la app
+guia_ingreso|como apunto lo que gano en el día
+guia_ingreso|buenas, cómo cargo un ingreso
+guia_ingreso|quisiera saber cómo ingreso mi salario a la app
+guia_ingreso|anotar ingresos
+guia_ingreso|como le digo a la app que me llegó plata
+guia_ingreso|donde registro mis ventas
+guia_ingreso|mi quincena como la anoto
+guia_ingreso|como añado una entrada de dinero
+guia_ingreso|pa anotar lo que me consignan, como es
+guia_ingreso|ingresos, cómo se hace
+guia_ingreso|cómo agrego lo que me pagan por turno
+guia_ingreso|me llegó la mensualidad, dónde la apunto
+guia_ingreso|no sé cómo meter lo que gano
+guia_ingreso|cómo registro la plata que me dan mis papás
+guia_ingreso|paso a paso para anotar un ingreso
+guia_ingreso|dónde se ponen los pagos que recibo
+guia_ingreso|cómo ingreso dinero
+guia_ingreso|como cuento lo que me entra de las ventas
+guia_ingreso|necesito anotar un ingreso y no encuentro dónde
+guia_gasto|como registro un gasto
+guia_gasto|donde anoto lo que compro
+guia_gasto|como apunto una compra
+guia_gasto|q hago para anotar un gasto
+guia_gasto|como agrego lo que gaste
+guia_gasto|donde pongo los gastos
+guia_gasto|cómo registro algo que pagué
+guia_gasto|quiero anotar un gasto, como se hace
+guia_gasto|como anoto el mercado
+guia_gasto|como se registra una compra
+guia_gasto|oiga como apunto lo que gasto en transporte
+guia_gasto|como meto un gasto en la app
+guia_gasto|xq lado anoto lo que gasto
+guia_gasto|como guardo un gasto
+guia_gasto|dónde se registran los gastos
+guia_gasto|me explica como anotar un gasto
+guia_gasto|como registro la plata que salio
+guia_gasto|como cuento lo que pague de arriendo
+guia_gasto|como agrego una salida de plata
+guia_gasto|donde va lo que compro en la tienda
+guia_gasto|como anoto mis gastos del dia
+guia_gasto|como registrar gastos
+guia_gasto|tú cómo anotas un gasto
+guia_gasto|vos como registro lo que compro
+guia_gasto|como apunto el recibo de la luz
+guia_gasto|donde anoto lo que gaste comiendo
+guia_gasto|como se registra un pago de servicios
+guia_gasto|q debo escribir pa registrar un gasto
+guia_gasto|como registro mis gastos del mes
+guia_gasto|cómo reporto que gaste algo
+guia_gasto|quiero anotar que compre algo, como
+guia_gasto|como pongo un gasto nuevo
+guia_gasto|sumerce como anoto una compra
+guia_gasto|me ensena a registrar un gasto
+guia_gasto|como asiento lo que pague hoy
+guia_gasto|donde anoto un pago que hice
+guia_gasto|como registro lo que gaste en gasolina
+guia_gasto|como apunto las cuentas del hogar
+guia_gasto|como anoto un gasto de la droga
+guia_gasto|como pongo lo que me gaste en el super
+guia_gasto|tmb quiero anotar gastos, como
+guia_gasto|rejistrar gastoz
+guia_gasto|como anoto lo del mercado
+guia_gasto|donde pongo lo que pago
+guia_gasto|compré algo y quiero anotarlo, cómo hago
+guia_gasto|cómo se anota un gasto en la app
+guia_gasto|buenas, cómo cargo una compra
+guia_gasto|quisiera saber cómo registrar mis gastos
+guia_gasto|anotar gastos
+guia_gasto|como le digo a la app que gasté plata
+guia_gasto|donde registro lo que pago de arriendo
+guia_gasto|la gasolina como la anoto
+guia_gasto|pa apuntar lo que gasto en el dia, como es
+guia_gasto|gastos, cómo se hace
+guia_gasto|cómo agrego un pago de servicios
+guia_gasto|pagué el recibo de la luz, dónde lo apunto
+guia_gasto|no sé cómo meter lo que gasto
+guia_gasto|cómo registro lo que gasto en el bus
+guia_gasto|paso a paso para anotar un gasto
+guia_gasto|dónde se ponen las compras que hago
+guia_gasto|cómo añado un egreso
+guia_gasto|como cuento lo que gasto en comida
+guia_gasto|necesito anotar una compra y no encuentro dónde
+guia_gasto|como registro lo que me gasté en el almuerzo
+guia_presupuesto|como hago un presupuesto
+guia_presupuesto|donde armo mi presupuesto
+guia_presupuesto|como organizo mi presupuesto en la app
+guia_presupuesto|q hago para crear un presupuesto
+guia_presupuesto|como configuro el presupuesto
+guia_presupuesto|como se hace el presupuesto aqui
+guia_presupuesto|quiero hacer un presupuesto, como
+guia_presupuesto|como defino cuanto gastar al mes
+guia_presupuesto|oiga como armo un presupuesto
+guia_presupuesto|donde pongo mi presupuesto
+guia_presupuesto|como creo un presupuesto mensual
+guia_presupuesto|me explica como hacer el presupuesto
+guia_presupuesto|cómo establezco un presupuesto
+guia_presupuesto|como organizo mis finanzas con presupuesto
+guia_presupuesto|xq lado hago el presupuesto
+guia_presupuesto|como asigno plata a cada categoria
+guia_presupuesto|tú cómo se arma un presupuesto
+guia_presupuesto|vos como hago el presupuesto
+guia_presupuesto|como pongo limites de gasto por categoria
+guia_presupuesto|como se programa un presupuesto
+guia_presupuesto|q debo hacer pa armar el presupuesto
+guia_presupuesto|como hago mi presupuesto del mes
+guia_presupuesto|dónde se configura el presupuesto
+guia_presupuesto|me ensena a hacer un presupuesto
+guia_presupuesto|como empiezo un presupuesto nuevo
+guia_presupuesto|sumerce como se hace un presupuesto
+guia_presupuesto|quiero organizar mi presupuesto, como se hace
+guia_presupuesto|como reparto mi plata en el presupuesto
+guia_presupuesto|como defino el presupuesto de la casa
+guia_presupuesto|presupuesto, como lo creo
+guia_presupuesto|como se fija un presupuesto en alcanzamos
+guia_presupuesto|como hago pa tener un presupuesto
+guia_presupuesto|como planeo mis gastos del mes en la app
+guia_presupuesto|donde se crea el presupuesto
+guia_presupuesto|como monto un presupuesto aqui
+guia_presupuesto|guia para hacer un presupuesto
+guia_presupuesto|como dividir mi sueldo en un presupuesto
+guia_presupuesto|como establezco cuanto gastar en mercado
+guia_presupuesto|tmb quiero un presupuesto, como lo hago
+guia_presupuesto|explicame como armar el presupuesto
+guia_presupuesto|quiero organizar mi presupuesto, cómo empiezo
+guia_presupuesto|como creo un presupuesto en la app
+guia_presupuesto|presupesto, cómo se hace
+guia_presupuesto|cómo fijo cuánto gastar al mes
+guia_presupuesto|quisiera saber cómo establecer un presupuesto
+guia_presupuesto|como organizo mis gastos por categorías con un presupuesto
+guia_presupuesto|armar presupuesto
+guia_presupuesto|pa hacer el presupuesto del mes, como es
+guia_presupuesto|cómo defino un presupuesto para la casa
+guia_presupuesto|donde pongo los topes de cada categoría
+guia_presupuesto|quiero ponerle límite a mis gastos, cómo lo hago en la app
+guia_presupuesto|como se crea el presupuesto
+guia_presupuesto|buenas, me ayuda a hacer mi presupuesto
+guia_presupuesto|paso a paso para el presupuesto
+guia_presupuesto|cómo planeo el mes con la app
+guia_presupuesto|donde se hace el presupuesto mensual
+guia_presupuesto|necesito un presupuesto y no sé cómo hacerlo aquí
+guia_presupuesto|cómo configuro mi presupuesto
+guia_presupuesto|presupuesto, dónde
+guia_presupuesto|cómo se organiza la plata del mes en la app
+guia_presupuesto|quiero hacer un presupuesto para el mercado, cómo hago
+guia_presupuesto|crear presupuesto nuevo
+guia_presupuesto|dónde se arma el presupuesto de la familia
+guia_presupuesto|cómo puedo presupuestar mis gastos
+no_es_guia|registrar gasto 20 mil de pan
+no_es_guia|gasté 35000 en el mercado
+no_es_guia|me pagaron 1.200.000 de quincena
+no_es_guia|ingreso 500 mil de ventas
+no_es_guia|anota 15 mil de transporte
+no_es_guia|compre una nevera en 1800000
+no_es_guia|recibi 80 mil de propina
+no_es_guia|por donde empiezo a pagar lo que debo
+no_es_guia|que hago con la prima
+no_es_guia|como hago un arroz
+no_es_guia|como funciona un carro electrico
+no_es_guia|por donde empiezo a estudiar ingles
+no_es_guia|que puedo hacer hoy en medellin
+no_es_guia|cuanto llevo en compras
+no_es_guia|cuanto he gastado este mes
+no_es_guia|como borro un gasto
+no_es_guia|como cambio un presupuesto
+no_es_guia|como hago un presupuesto con mi esposa
+no_es_guia|como registro una meta
+no_es_guia|como elimino un ingreso
+no_es_guia|como edito un gasto que anote mal
+no_es_guia|como comparto mis cuentas con mi hermano
+no_es_guia|como pongo una meta de ahorro
+no_es_guia|me conviene ahorrar o pagar deudas
+no_es_guia|dame un consejo para gastar menos
+no_es_guia|como puedo ahorrar mas plata
+no_es_guia|debo invertir la prima o guardarla
+no_es_guia|me da miedo quedarme sin trabajo
+no_es_guia|como salgo de deudas
+no_es_guia|que hago si me suben el arriendo
+no_es_guia|como empiezo un negocio de empanadas
+no_es_guia|por donde empiezo a hacer ejercicio
+no_es_guia|como funciona una moto
+no_es_guia|para que sirve el bicarbonato
+no_es_guia|que puedo cocinar con pollo
+no_es_guia|como hago una hoja de vida
+no_es_guia|como se hace un presupuesto para una boda en excel
+no_es_guia|como registro una empresa en camara de comercio
+no_es_guia|donde declaro renta
+no_es_guia|como anoto un gol en el futbol
+no_es_guia|como se registra un carro en el runt
+no_es_guia|donde puedo comprar barato en bogota
+no_es_guia|que puedo hacer en cartagena este puente
+no_es_guia|para que sirve la prima de servicios
+no_es_guia|como funciona el cdt de un banco
+no_es_guia|como hago para pagarle al banco
+no_es_guia|mi sueldo es 2 millones, como lo distribuyo
+no_es_guia|presupuesto de 3 millones para el mes
+no_es_guia|tengo un ingreso de 900 mil, que hago
+no_es_guia|gaste mucho en comida, que me recomienda
+no_es_guia|cuanto debo ahorrar al mes
+no_es_guia|cual es mi mayor gasto
+no_es_guia|muestrame mis ingresos de este mes
+no_es_guia|resumen de mis gastos
+no_es_guia|cuales son mis gastos fijos
+no_es_guia|como voy con el presupuesto
+no_es_guia|como cancelo mi cuenta
+no_es_guia|como cambio mi contraseña
+no_es_guia|como borro todos mis datos
+no_es_guia|como exporto mis gastos a excel
+no_es_guia|como pongo recordatorios de pago
+no_es_guia|como conecto mi cuenta del banco
+no_es_guia|como agrego otra persona a mi hogar
+no_es_guia|como registro un gasto recurrente
+no_es_guia|como programo un gasto mensual
+no_es_guia|hola
+no_es_guia|gracias
+no_es_guia|ok
+no_es_guia|por donde empiezo a organizar mi casa
+no_es_guia|que hago primero con el sueldo cuando llega
+no_es_guia|que puedo hacer para que me rinda la plata
+no_es_guia|como funciona el sistema de pension
+no_es_guia|como empiezo a ahorrar para una casa
+no_es_guia|como registro a mi hijo en el colegio
+no_es_guia|me robaron el celular y la plata
+no_es_guia|anote un gasto pero se ve raro
+no_es_guia|para que sirve ahorrar
+no_es_guia|que es un presupuesto
+no_es_guia|donde pongo la plata que me entra
+no_es_guia|donde meto lo que me gano
+no_es_guia|donde guardo mi sueldo
+no_es_guia|donde se va lo que gano
+no_es_guia|donde esta mi plata
+no_es_guia|donde veo mis gastos
+no_es_guia|donde veo mi presupuesto
+no_es_guia|como hago para gastar menos
+no_es_guia|como hago para ganar mas
+no_es_guia|como inicio sesion
+no_es_guia|no se que hacer
+no_es_guia|que hago
+no_es_guia|que opciones tengo
+no_es_guia|estoy perdido
+no_es_guia|como registro la prima
+no_es_guia|como pago el recibo de la luz
+no_es_guia|como divido la cuenta del restaurante
+no_es_guia|como organizo mi plata
+no_es_guia|como reparto mi sueldo
+no_es_guia|nuevo presupuesto de 300 mil
+no_es_guia|que me puedes decir del dolar
+no_es_guia|como sirve el arroz
+no_es_guia|en que consiste un cdt
+no_es_guia|que hace el banco con mi plata
+no_es_guia|no se que puedo hacer
+no_es_guia|ya no se que hacer
+no_es_guia|no entiendo nada
+no_es_guia|me perdi
+no_es_guia|como empiezo de nuevo
+no_es_guia|que hago ahora
+no_es_guia|por donde empiezo a invertir
+no_es_guia|como registro la venta de mi carro ante transito
+no_es_guia|como agrego un codeudor
+no_es_guia|cuanto puedo gastar
+no_es_guia|como hago un presupuesto para una boda
+no_es_guia|gasté 50 mil en el mercado
+no_es_guia|me pagaron 1.200.000 hoy
+no_es_guia|ingreso de 80000 por ventas
+no_es_guia|compré un almuerzo por 15 mil
+no_es_guia|cuánto me queda del presupuesto
+no_es_guia|en qué gasto más plata
+no_es_guia|cuánto he ganado esta semana
+no_es_guia|dame un consejo para ahorrar
+no_es_guia|cómo puedo gastar menos en comida
+no_es_guia|cómo borro un gasto que anoté mal
+no_es_guia|quiero editar un ingreso
+no_es_guia|cómo comparto mis cuentas con mi esposo
+no_es_guia|quiero invitar a mi mamá a la app
+no_es_guia|cómo creo una meta de ahorro
+no_es_guia|quiero ahorrar para una moto, cómo hago
+no_es_guia|tengo una deuda con el banco, cómo la anoto
+no_es_guia|cómo pago mis deudas más rápido
+no_es_guia|qué tiempo hace hoy en Medellín
+no_es_guia|cómo se hace un arroz con pollo
+no_es_guia|dónde queda la estación del metro más cercana
+no_es_guia|cómo registro mi carro en el runt
+no_es_guia|no sé qué hacer con mis problemas de plata, estoy muy angustiada
+no_es_guia|estoy desesperado, no sé por dónde empezar a salir de las deudas
+no_es_guia|me siento mal, no tengo plata y no sé qué hacer
+no_es_guia|llevo meses ahogada y no sé por dónde empezar
+no_es_guia|qué hago si no me alcanza la plata
+no_es_guia|cambiar el monto de un gasto
+no_es_guia|mi presupuesto de comida está pasado?
+no_es_guia|cuánto me falta para la meta
+no_es_guia|dónde invierto mi plata
+no_es_guia|quiero eliminar mi cuenta
+no_es_guia|borrar todos mis gastos
+no_es_guia|ayúdame a pagar la deuda de la tarjeta
+no_es_guia|cómo empiezo a ahorrar si gano el mínimo
+no_es_guia|mi esposo y yo queremos ver las cuentas juntos
+no_es_guia|me consignaron la quincena, 900 mil
+no_es_guia|cómo empiezo en un nuevo trabajo
+no_es_guia|quién creó esta app
+no_es_guia|cómo se registra un nacimiento en la registraduría
+no_es_guia|mi presupuesto es de 2 millones, anótalo
+no_es_guia|cambia el presupuesto de mercado a 300 mil
+no_es_guia|estoy triste, no sé qué hacer con tanta deuda
+no_es_guia|cuánto me falta para el presupuesto del mes
+no_es_guia|qué hago para que me rinda el sueldo
+no_es_guia|cómo anoto un gasto compartido con mi pareja
+no_es_guia|estoy perdida, no se que hacer
+no_es_guia|estoy perdido y no se que hacer con mi vida
+no_es_guia|no entiendo nada, no se que hacer
+no_es_guia|necesito ayuda
+no_es_guia|ayudame
+no_es_guia|no se donde meter la plata
+no_es_guia|no se donde guardar lo que gano
+no_es_guia|no se como pagar
+no_es_guia|ayudame a organizar mis deudas
+no_es_guia|quiero empezar de cero, debo mucho
+no_es_guia|primeros pasos para invertir
+no_es_guia|como empiezo a salir adelante
+no_es_guia|por donde empiezo si debo tanto
+no_es_guia|como pongo a rendir lo que me gano
+no_es_guia|que hago con lo que gano
+no_es_guia|en que se me va lo que gano
+no_es_guia|como organizo mi plata del mes
+no_es_guia|quiero registrar un ingreso de 500 mil
+no_es_guia|anota un ingreso de 80 mil por ventas
+no_es_guia|registrar compra 45 mil
+no_es_guia|gaste 30 mil en gasolina, como lo ves
+no_es_guia|pague el arriendo, 900 mil
+no_es_guia|nuevo gasto 12 mil
+no_es_guia|como pongo un gasto en cero
+no_es_guia|como quito un presupuesto
+no_es_guia|como registro una deuda
+no_es_guia|como agrego una tarjeta de credito
+no_es_guia|como guardo plata
+no_es_guia|donde guardo el recibo
+no_es_guia|como funciona la inflacion
+no_es_guia|que hace un contador
+no_es_guia|para que es el 4x1000
+no_es_guia|como empiezo un curso
+no_es_guia|menu del dia
+no_es_guia|funciones trigonometricas
+no_es_guia|que ingresos tengo
+no_es_guia|que gastos tengo
+no_es_guia|cuales son mis ingresos
+no_es_guia|como van mis gastos
+no_es_guia|como voy
