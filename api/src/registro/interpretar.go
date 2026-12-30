@@ -93,7 +93,8 @@ func (s *Servicio) InterpretarTexto(ctx context.Context, persona, texto string) 
 		return Interpretada{}, ErrSinInterpretador
 	}
 	hoy := fechas.HoyEnColombia(s.reloj.Ahora())
-	hecho, err := s.interpretador.Interpretar(ctx, interpretacion.Entrada{Texto: texto, FechaReferencia: hoy})
+	// Solo el motor recibe la pista de que es un ingreso (CON-16); lo demás se lee del mensaje original.
+	hecho, err := s.interpretador.Interpretar(ctx, interpretacion.Entrada{Texto: interpretacion.AclararIngreso(texto), FechaReferencia: hoy})
 	switch {
 	case errors.Is(err, interpretacion.ErrTiempoAgotado):
 		return Interpretada{Resultado: ResultadoTiempoAgotado}, nil

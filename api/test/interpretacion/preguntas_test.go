@@ -16,7 +16,7 @@ func TestLasPreguntasIncluidasCargan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Version() != "P-1.1" || len(p.Patrones()) == 0 {
+	if p.Version() != "P-1.2" || len(p.Patrones()) == 0 {
 		t.Fatalf("versión %q con %d patrones", p.Version(), len(p.Patrones()))
 	}
 	for _, patron := range p.Patrones() {
@@ -95,6 +95,8 @@ func TestCargarPreguntasRechazaLoQueEstaMal(t *testing.T) {
 		"patrón no portable":   `{"version":"P-1.0","preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^\\bx$"]}]}`,
 		"macro sin definir":    `{"version":"P-1.0","preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^<<NADA>>$"]}]}`,
 		"no reconoce su texto": `{"version":"P-1.0","preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^y$"]}]}`,
+		"ingreso sin anclar":   `{"version":"P-1.0","ingresos":{"pista":"recibí","patrones":["ingreso"]},"preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^x$"]}]}`,
+		"ingreso sin pista":    `{"version":"P-1.0","ingresos":{"pista":" ","patrones":["^ingreso"]},"preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^x$"]}]}`,
 		"RE2 no compila":       `{"version":"P-1.0","preguntas":[{"herramienta":"a","pregunta":"x","patrones":["^(x$"]}]}`,
 	}
 	for nombre, datos := range casos {
@@ -104,5 +106,53 @@ func TestCargarPreguntasRechazaLoQueEstaMal(t *testing.T) {
 	}
 	if _, err := interpretacion.CargarPreguntas([]byte(strings.Replace(base, "%s", otra, 1))); err != nil {
 		t.Errorf("dos preguntas distintas deben cargar: %v", err)
+	}
+}
+
+// CON-16 (SC-E21-32, criterio 2): quien escribe que registra un ingreso recibe un ingreso, con el monto y la categoría de siempre. Las
+// reglas (D-1.0, congeladas) no cambian: el registro antepone «recibí» a lo que les pasa.
+func TestQuienDiceQueEsUnIngresoRecibeUnIngreso(t *testing.T) {
+	p, err := interpretacion.PreguntasIncluidas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	motor := motorReal(t)
+	for texto, quiere := range map[string]struct {
+		monto     int64
+		categoria string
+	}{
+		"registrar ingreso 2 millones salario":                    {2_000_000_00, "Salario"},
+		"Registrar un ingreso de 500 mil":                         {500_000_00, "Otros ingresos"},
+		"hola, quiero registrar un ingreso de 300 mil por ventas": {300_000_00, "Trabajo independiente o ventas"},
+		"agregar ingreso: 500.000 arriendo":                       {500_000_00, "Otros ingresos"},
+		"anotar ingreso 12.500 ayer":                              {12_500_00, "Otros ingresos"},
+		"ingreso 2 millones salario":                              {2_000_000_00, "Salario"},
+		"nuevo ingreso 500 mil":                                   {500_000_00, "Otros ingresos"},
+		"ingreso de 500 mil":                                      {500_000_00, "Otros ingresos"},
+		"ingreso extra 100 mil":                                   {100_000_00, "Otros ingresos"},
+		"registrar mi sueldo de 2 millones":                       {2_000_000_00, "Salario"},
+	} {
+		res := interpretar(t, motor, p.AclararIngreso(texto))
+		if res.Tipo != interpretacion.Ingreso || res.Monto == nil || *res.Monto != quiere.monto || res.Categoria != quiere.categoria {
+			t.Errorf("%q: %+v, se esperaba un ingreso de %d en %s", texto, res, quiere.monto, quiere.categoria)
+		}
+	}
+}
+
+// «ingreso» también es una entrada («ingreso al parque») y un salario se le puede pagar a otra persona: eso no se toca.
+func TestLoQueNoDiceQueEsUnIngresoPasaIgual(t *testing.T) {
+	p, err := interpretacion.PreguntasIncluidas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []string{
+		"ingreso al parque 20 mil", "registrar ingreso al gimnasio 80 mil", "registrar ingreso a cine 30 mil", "ingreso para dos al museo 40 mil", "ingreso museo 15 mil",
+		"registrar el salario de la empleada 1 millón", "salario de la empleada 1 millón", "registrar gasto 25 mil almuerzo", "almuerzo 22 mil hoy",
+		"me pagaron 2 millones de salario", "pagué 200 mil, no fue un ingreso", "¿cómo registro un ingreso de 2 millones?", "",
+		"registrar ingreso " + strings.Repeat("x", interpretacion.MaxCaracteres-18), // con la pista pasaría del límite
+	} {
+		if got := p.AclararIngreso(m); got != m {
+			t.Errorf("%q pasó como %q", m, got)
+		}
 	}
 }

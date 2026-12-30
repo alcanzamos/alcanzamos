@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -28,7 +29,11 @@ func PreguntasIncluidas() (*ConjuntoDePreguntas, error) { return CargarPreguntas
 type archivoDePreguntas struct {
 	Version      string            `json:"version"`
 	Definiciones map[string]string `json:"definiciones"`
-	Preguntas    []struct {
+	Ingresos     *struct {
+		Pista    string   `json:"pista"`
+		Patrones []string `json:"patrones"`
+	} `json:"ingresos"`
+	Preguntas []struct {
 		Herramienta string   `json:"herramienta"`
 		Pregunta    string   `json:"pregunta"`
 		Patrones    []string `json:"patrones"`
@@ -47,6 +52,8 @@ type ConjuntoDePreguntas struct {
 	version   string
 	patrones  []string
 	preguntas []preguntaGuionada
+	pista     string // lo que se antepone a un mensaje que coincide con `ingresos`
+	ingresos  []*regexp.Regexp
 }
 
 // CargarPreguntas lee un preguntas.json con el mismo compilador que las reglas: expande las macros `<<NOMBRE>>` y compila cada
@@ -66,6 +73,20 @@ func CargarPreguntas(datos []byte) (*ConjuntoDePreguntas, error) {
 	}
 	c := &ConjuntoDePreguntas{version: a.Version}
 	k := &compilador{definiciones: a.Definiciones, patrones: &c.patrones}
+	if a.Ingresos != nil {
+		if strings.TrimSpace(a.Ingresos.Pista) == "" || len(a.Ingresos.Patrones) == 0 {
+			return nil, errors.New("preguntas: «ingresos» lleva pista y patrones")
+		}
+		for _, patron := range a.Ingresos.Patrones {
+			if !strings.HasPrefix(patron, "^") {
+				return nil, fmt.Errorf("preguntas: el patrón de ingresos %q no empieza en ^", patron)
+			}
+		}
+		c.pista, c.ingresos = a.Ingresos.Pista, k.compilarTodos(a.Ingresos.Patrones)
+		if k.err != nil {
+			return nil, fmt.Errorf("preguntas: %w", k.err)
+		}
+	}
 	vistas := map[string]bool{}
 	for _, p := range a.Preguntas {
 		if p.Herramienta == "" || strings.TrimSpace(p.Pregunta) == "" || len(p.Patrones) == 0 {
@@ -146,4 +167,30 @@ func NormalizarPregunta(texto string) string {
 		return ' '
 	}, norm.NFKD.String(strings.ToLower(texto)))
 	return strings.Join(strings.Fields(sinMarcas), " ")
+}
+
+// preguntasDelBinario se cargan al arrancar: un archivo malo se ve en el despliegue y no en el mensaje de una persona.
+var preguntasDelBinario = func() *ConjuntoDePreguntas {
+	c, err := PreguntasIncluidas()
+	if err != nil {
+		panic(err.Error())
+	}
+	return c
+}()
+
+// AclararIngreso es ConjuntoDePreguntas.AclararIngreso con las preguntas del binario. La usa el registro, para el chat y el formulario.
+func AclararIngreso(texto string) string { return preguntasDelBinario.AclararIngreso(texto) }
+
+// AclararIngreso antepone la pista («recibí») al mensaje que dice que registra un ingreso, para que las reglas, que están congeladas y
+// solo reconocen verbos, no lo propongan como gasto. Cualquier otro mensaje vuelve tal cual, y también uno que con la pista pasaría del
+// largo máximo.
+func (c *ConjuntoDePreguntas) AclararIngreso(texto string) string {
+	n := NormalizarPregunta(texto)
+	if !slices.ContainsFunc(c.ingresos, func(re *regexp.Regexp) bool { return re.MatchString(n) }) {
+		return texto
+	}
+	if aclarado := c.pista + " " + texto; utf8.RuneCountInString(aclarado) <= MaxCaracteres {
+		return aclarado
+	}
+	return texto
 }

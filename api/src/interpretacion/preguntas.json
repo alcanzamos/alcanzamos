@@ -1,5 +1,5 @@
 {
- "version": "P-1.1",
+ "version": "P-1.2",
  "descripcion": "Preguntas guionadas del chat de Inicio: una lista cerrada de frases, cada una con la herramienta o la guía que la responde. Es propio del chat y no parte de reglas.json (D-1.0, congelado). Se carga con el mismo cargador de patrones que las reglas: macros <<NOMBRE>> de «definiciones», subconjunto portable y RE2.",
  "normalizacion": "El texto de la persona se pasa a minúsculas, se le quitan las tildes y los signos y se deja un solo espacio entre palabras antes de compararlo. Los patrones se leen sobre ese texto, van anclados (^…$) y solo usan letras minúsculas sin tilde, dígitos y espacios: una pregunta que no coincide con ninguna no se adivina.",
  "definiciones": {
@@ -9,7 +9,18 @@
   "PIDE": "(?:(?:quiero|quisiera|necesito|puedo|me ayudas a|ayudame a|(?:como|donde)(?: (?:puedo|podria|debo|se puede|hago para|hacemos para))?) )?",
   "REGISTRO": "(?:registrar|registro|agregar|agrego|anotar|anoto|ingresar|ingreso|meter|meto|poner|pongo|escribir|escribo)",
   "UN": "(?:(?:un|una|el|la|los|las|mi|mis|otro|otra|unos|unas) )?",
-  "DEL_MES": "(?: (?:nuevo|base|fijos?|mensual|mensuales|del mes|de este mes|de cada mes|para el mes|para este mes))?"
+  "DEL_MES": "(?: (?:nuevo|base|fijos?|mensual|mensuales|del mes|de este mes|de cada mes|para el mes|para este mes))?",
+  "NUMERO": "(?:[0-9]|(?:un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta|cuarenta|cincuenta|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|medio) )",
+  "NO_ES_UNA_ENTRADA": "(?:$| (?:[b-oq-z0-9]|a[b-km-z]|al[a-z]|p[b-z]|pa[a-qs-z]|par[b-z]|para[a-z]))"
+ },
+ "ingresos": {
+  "nota": "Quien escribe que registra un ingreso recibe un ingreso (CON-16). Las reglas D-1.0 están congeladas y solo reconocen verbos («me pagaron»): el registro antepone la pista al texto antes de pasarlo al motor, en el chat y en el formulario. «ingreso al parque» es una entrada, no un ingreso, y un salario se le puede pagar a otra persona: solo vale «mi salario».",
+  "pista": "recibí",
+  "patrones": [
+   "^<<SALUDO>>(?:(?:quiero|quisiera|necesito|me ayudas a|ayudame a) )?<<REGISTRO>> <<UN>>(?:nuevo )?ingresos?<<NO_ES_UNA_ENTRADA>>",
+   "^<<SALUDO>>(?:(?:quiero|quisiera|necesito|me ayudas a|ayudame a) )?<<REGISTRO>> mi (?:salario|sueldo|quincena)<<NO_ES_UNA_ENTRADA>>",
+   "^<<SALUDO>>(?:(?:nuevo|otro|mi) )?ingresos? (?:(?:extra|adicional|mensual|fijo|base) )?(?:de |por )?<<NUMERO>>"
+  ]
  },
  "preguntas": [
   {
