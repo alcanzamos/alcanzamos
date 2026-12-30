@@ -16,7 +16,7 @@ func TestLasPreguntasIncluidasCargan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Version() != "P-1.2" || len(p.Patrones()) == 0 {
+	if p.Version() != "P-1.3" || len(p.Patrones()) == 0 {
 		t.Fatalf("versión %q con %d patrones", p.Version(), len(p.Patrones()))
 	}
 	for _, patron := range p.Patrones() {
