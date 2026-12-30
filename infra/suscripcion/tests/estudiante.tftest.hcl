@@ -250,6 +250,16 @@ run "region_adicional_fuera_del_sena_se_rechaza" {
   expect_failures = [var.regiones_adicionales_de_recursos]
 }
 
+run "region_adicional_igual_a_la_de_uat_se_rechaza" {
+  command = plan
+
+  variables {
+    regiones_adicionales_de_recursos = ["mexicocentral"]
+  }
+
+  expect_failures = [var.regiones_adicionales_de_recursos]
+}
+
 run "produccion_no_lleva_regiones_adicionales" {
   command = plan
 

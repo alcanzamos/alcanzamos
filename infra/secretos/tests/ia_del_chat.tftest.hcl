@@ -21,6 +21,16 @@ mock_provider "azurerm" {
   }
 }
 
+# La identidad del API lleva un principal propio: así la prueba nota si el rol va a otra.
+override_data {
+  target = data.azurerm_user_assigned_identity.lectora["api"]
+  values = {
+    id           = "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-api"
+    client_id    = "00000000-0000-0000-0000-000000000000"
+    principal_id = "12345678-1234-1234-1234-123456789abc"
+  }
+}
+
 variables {
   ambiente        = "uat"
   ubicacion       = "mexicocentral"
@@ -52,7 +62,8 @@ run "uat_con_ia" {
       data.azurerm_cognitive_account.ia["chat"].resource_group_name == "rg-alcanzamos-uat-mxc",
       azurerm_role_assignment.ia["chat"].scope == data.azurerm_cognitive_account.ia["chat"].id,
       azurerm_role_assignment.ia["chat"].role_definition_name == "Cognitive Services OpenAI User",
-      azurerm_role_assignment.ia["chat"].principal_id == data.azurerm_user_assigned_identity.lectora["api"].principal_id,
+      azurerm_role_assignment.ia["chat"].principal_id == "12345678-1234-1234-1234-123456789abc",
+      data.azurerm_user_assigned_identity.lectora["tareas"].principal_id != "12345678-1234-1234-1234-123456789abc",
       length(azurerm_role_assignment.lectura) == 7,
     ])
     error_message = "Solo la identidad del API puede llamar al modelo, sobre esa cuenta y sin leer claves. Lo demás no cambia."

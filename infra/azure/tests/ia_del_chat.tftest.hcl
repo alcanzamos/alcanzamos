@@ -186,12 +186,34 @@ run "produccion_no_admite_ia" {
   expect_failures = [var.ia_del_chat]
 }
 
-run "capacidad_fuera_de_rango" {
+run "capacidad_mayor_se_rechaza" {
   command = plan
 
   variables {
     ia_del_chat                   = true
     ia_miles_de_tokens_por_minuto = 21
+  }
+
+  expect_failures = [var.ia_miles_de_tokens_por_minuto]
+}
+
+run "capacidad_cero_se_rechaza" {
+  command = plan
+
+  variables {
+    ia_del_chat                   = true
+    ia_miles_de_tokens_por_minuto = 0
+  }
+
+  expect_failures = [var.ia_miles_de_tokens_por_minuto]
+}
+
+run "capacidad_con_decimales_se_rechaza" {
+  command = plan
+
+  variables {
+    ia_del_chat                   = true
+    ia_miles_de_tokens_por_minuto = 1.5
   }
 
   expect_failures = [var.ia_miles_de_tokens_por_minuto]
