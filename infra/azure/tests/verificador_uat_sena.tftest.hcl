@@ -111,7 +111,8 @@ run "uat_trabajos_y_alerta_del_tope_en_la_region_del_grupo" {
   }
 }
 
-# Ningún .tf fija una región en un recurso: location es la del grupo o «global». Así UAT no queda en eastus2 ni producción en México.
+# Ningún .tf fija una región en un recurso: location es la del grupo o «global». Así UAT no queda en eastus2 ni producción en México. La única
+# excepción es el servicio de IA de UAT, en ia.tf: México Central no ofrece el modelo (D-235).
 run "ningun_recurso_fija_una_region" {
   command = plan
 
@@ -119,10 +120,10 @@ run "ningun_recurso_fija_una_region" {
     condition = alltrue(flatten([
       for f in fileset(path.module, "*.tf") : [
         for l in regexall("(?m)^\\s*location\\s*=\\s*(\\S.*?)\\s*$", file("${path.module}/${f}")) :
-        contains(["data.azurerm_resource_group.principal.location", "\"global\""], l[0])
+        contains(["data.azurerm_resource_group.principal.location", "\"global\""], l[0]) || (f == "ia.tf" && l[0] == "local.ia_ubicacion")
       ]
     ]))
-    error_message = "En infra/azure, location solo es data.azurerm_resource_group.principal.location o \"global\"."
+    error_message = "En infra/azure, location solo es data.azurerm_resource_group.principal.location o \"global\", salvo el servicio de IA de UAT (ia.tf)."
   }
 }
 

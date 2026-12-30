@@ -81,3 +81,15 @@ variable "correo_nombre_del_secreto" {
     error_message = "El secreto del correo no puede ser el mismo que el del registro de imágenes (ghcr_nombre_del_secreto)."
   }
 }
+
+variable "ia_del_chat" {
+  description = "Da al API permiso para usar el servicio de IA del chat. Solo en UAT, y después de crearlo con ia_del_chat = true en infra/azure (D-235)."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.ia_del_chat || var.ambiente == "uat"
+    error_message = "El servicio de IA del chat existe solo en UAT (D-235)."
+  }
+}

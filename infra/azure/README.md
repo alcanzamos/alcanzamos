@@ -31,6 +31,7 @@ El desarrollo sigue en local ([`infra/local/`](../local/README.md)).
 | Otras alertas | `alrt-caj-psql-…`, `alrt-registros-tope-…` | Las mismas, más `alrt-psql-encendido-arranque-…` y `alrt-psql-encendido-estado-…` | Al mismo grupo de acciones. **Cada arranque de `caj-psql`** (registro de actividad, sin costo; E11-INF 2.3 bis). **La ingesta de las últimas 24 horas al 80 % del tope** de Log Analytics (consulta sobre la tabla `Usage` cada hora; cuesta como una regla de consulta, E11-INF 2.10). Son 24 horas móviles y no el día en UTC porque el tope se reinicia a una hora propia de cada espacio de trabajo, que OpenTofu no conoce: puede avisar de más, nunca de menos. **Solo en UAT, PostgreSQL se encendió:** una regla del registro de actividad para el arranque a mano, solo con el evento que termina bien (`Succeeded`), para mandar un correo por arranque, y otra del estado del recurso (pasa a disponible) para cualquier arranque, también el automático de Azure a los 7 días; sin costo |
 | Dominios propios | `app.alcanzamos.co` y `api.alcanzamos.co` | `app-uat.alcanzamos.co` y `api-uat.alcanzamos.co` | En `ca-web` y `ca-api`, con el certificado administrado de Azure (`cert-<web\|api>-…`, gratis), solo con `dominios_propios = true`; cada certificado se enlaza a su dominio a mano (ver «Orden de aplicación del dueño») |
 | Presupuesto del grupo | `presupuesto-alcanzamos-prod-eus2` | `presupuesto-alcanzamos-uat-mxc` | D-206 (4). Mensual, con el monto que fija el dueño (`presupuesto_del_grupo_usd`); avisa por correo al 50, 75, 90 y 100 % y por gasto previsto al 100 %, como los de la suscripción; no detiene nada |
+| Servicio de IA del chat | No existe | `aif-alcanzamos-uat-spc` | Solo con `ia_del_chat = true` (CON-3, D-235). Ver «Servicio de IA del chat» |
 
 El grupo (`rg-alcanzamos-prod-eus2` o `rg-alcanzamos-uat-mxc`), las identidades de carga (`id-alcanzamos-<api|web|tareas|migrador|psql>-<prod-eus2|uat-mxc>`) y sus roles los crea [`infra/bootstrap/`](../bootstrap/README.md), una vez por ambiente. Aquí se leen las cinco, por nombre.
 
@@ -57,6 +58,8 @@ Se declaran en `ambiente.tf` (más `subscription_id`, `imagen_api`, las de ghcr.
 | `dominios_propios` | `false` y después `true` | Igual | Crea los dos dominios y su certificado administrado. El enlace entre los dos es un paso a mano obligatorio. Ver «Orden de aplicación del dueño» |
 | `correo_privacidad` | `privacidad@alcanzamos.co` | Igual | `CORREO_PRIVACIDAD`, el pie de cada correo (D-120, RF-060) |
 | `presupuesto_del_grupo_usd` | `15` | `10` | USD al mes (decisión del dueño del 2026-12-22). Sin valor por defecto; mayor que 0 |
+| `ia_del_chat` | `false`; `true` se rechaza | `false` (por defecto) o `true` | Crea el servicio de IA del chat. Ver «Servicio de IA del chat» |
+| `ia_miles_de_tokens_por_minuto` | — | `10` (por defecto; de 1 a 20) | Capacidad del modelo. No es un tope de gasto |
 | `ghcr_usuario` | Usuario de GitHub del token | Igual | Dueño del token `read:packages`. Sin valor por defecto; no puede ir vacío |
 | `ghcr_nombre_del_secreto` | `ghcr-lectura` | Igual | Secreto del Key Vault del ambiente con el token; nombra también el secreto en Container Apps |
 | `red_espacio_de_direcciones` | `10.60.0.0/24` | Igual | Una `/24` privada (RFC 1918) con la dirección de red. De ahí salen la `/27` del entorno (`.0` a `.31`) y la `/28` de PostgreSQL (`.32`). Las dos redes no se emparejan, así que pueden repetir el rango |
@@ -265,6 +268,34 @@ unset CPAAS_TOKEN
 Va con la carga de secretos de «Acceso a la imagen privada» (paso 3, con la IP del dueño abierta solo mientras carga): Container Apps lee el secreto al crear la app y el trabajo, así que tiene que estar en el Key Vault antes del `tofu apply` completo, igual que el token de ghcr.io. En producción, lo mismo con `kv-alcanzamos-prod-eus2` y el token del agente de producción. Para renovar, solo ese comando: la app toma la versión nueva. En un desastre no se cargan copias: se genera un token nuevo (E11-INF P12).
 
 **Quién la lee.** La identidad del API (en `ca-api`) y la de tareas (en `caj-tareas`), cada una con «Key Vault Secrets User» **sobre el secreto `correo-contrasena`** y sobre `ghcr-lectura`; las demás identidades no leen la contraseña de CPaaS. Esos roles los asigna el dueño con la raíz [`infra/secretos`](../secretos/README.md), antes de aplicar esta raíz completa. Esta raíz no asigna roles (una prueba lo fija).
+
+## Servicio de IA del chat (CON-3, SC-E21-32, D-235)
+
+Solo en UAT y apagado por defecto. Con `ia_del_chat = true`, [`ia.tf`](ia.tf) crea tres recursos:
+
+| Recurso | Nombre | Detalle |
+|---|---|---|
+| Cuenta de Azure AI | `aif-alcanzamos-uat-spc` | En Spain Central, en el grupo de UAT. **Sin claves:** solo entra la identidad del API |
+| Proyecto | `proj-chat` | Lo exige Azure para desplegar este modelo. No recibe roles |
+| Modelo | `gpt-oss-120b`, versión 4 | `GlobalStandard`, 10.000 tokens por minuto. La versión no se actualiza sola |
+
+**Crear el servicio no enciende la IA.** El API no recibe ninguna variable nueva; el interruptor llega con CON-2.
+
+**Orden, con la cuenta del dueño.** Cada paso va con su plan antes:
+
+1. `infra/suscripcion`, con `-var='regiones_adicionales_de_recursos=["spaincentral"]'`: la política propia deja de negar Spain Central, solo para recursos. Cambia una asignación y no crea ni borra nada.
+2. Esta raíz, con `ia_del_chat = true` en `uat.tfvars`. El plan debe decir **3 to add, 0 to change, 0 to destroy**. Si dice otra cosa, no se aplica: antes que nada, revisar que `uat.tfvars` tenga `dominios_propios = true` y los digests que están desplegados.
+3. [`infra/secretos`](../secretos/README.md), con `-var="ia_del_chat=true"`: la identidad del API recibe «Cognitive Services OpenAI User» sobre esa cuenta. Crea una asignación.
+
+Los tres valores se quedan puestos: si falta uno en una aplicación posterior, el plan quita lo que creó.
+
+**Lo que hay que saber.**
+
+- **Cuesta por uso, no por existir.** Azure no corta el gasto: el presupuesto del grupo avisa por correo. Los topes por persona y por mes van en el API.
+- **El mensaje se puede procesar en cualquier país** donde Azure tenga el modelo. Es una excepción a D-071, solo para UAT y con datos inventados.
+- **Sin registros de diagnóstico:** lo que se escribe en el chat no va a Log Analytics (D-228).
+- **Azure retira el modelo el 2027-09-15.** Consultado el 2026-12-30 (`az cognitiveservices model list`), con una cuota de 5.000 en la suscripción y el proveedor `Microsoft.CognitiveServices` ya registrado.
+- **Para quitarlo:** `ia_del_chat = false` en `infra/secretos` y después aquí. Azure guarda la cuenta borrada unos días, y mientras tanto el nombre sigue ocupado.
 
 ## Regiones
 

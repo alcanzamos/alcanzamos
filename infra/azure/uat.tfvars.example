@@ -17,6 +17,7 @@ imagen_web  = "ghcr.io/alcanzamos/alcanzamos-web@sha256:<digest>"  # solo por di
 imagen_psql = "ghcr.io/alcanzamos/alcanzamos-psql@sha256:<digest>" # la copia privada de PostgreSQL 18 (README, «caj-psql»)
 # Presupuesto mensual del grupo de recursos de UAT (decisión del dueño del 2026-12-22).
 presupuesto_del_grupo_usd = 10
+# ia_del_chat = false (por defecto): el servicio de IA del chat, solo en UAT (README, «Servicio de IA del chat»). Una vez creado, se queda en true.
 # dominio_de_la_web = "app-uat.alcanzamos.co" y dominio_del_api = "api-uat.alcanzamos.co" (por defecto en UAT).
 # dominios_propios = false (por defecto) en la primera aplicación; true cuando el CNAME y el TXT asuid de la salida registros_dns ya estén
 # en Cloudflare (README, «Orden de aplicación del dueño»).

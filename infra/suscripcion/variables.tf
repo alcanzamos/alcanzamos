@@ -55,6 +55,25 @@ variable "ubicacion" {
   }
 }
 
+# Otras regiones para los recursos, no para los grupos. Hoy sirve solo para el servicio de IA del chat de UAT (CON-3, D-235): México Central no
+# ofrece el modelo y Spain Central sí. Sin valor, las políticas quedan como antes.
+variable "regiones_adicionales_de_recursos" {
+  description = "Regiones, además de ubicacion, en las que puede haber recursos (no grupos) en la suscripción de estudiante. UAT con el servicio de IA: [\"spaincentral\"]. Por defecto, ninguna."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = length(var.regiones_adicionales_de_recursos) == 0 || var.oferta == "estudiante"
+    error_message = "Las regiones adicionales son solo de la suscripción de estudiante: producción no las lleva."
+  }
+
+  validation {
+    condition     = alltrue([for r in var.regiones_adicionales_de_recursos : contains(["francecentral", "spaincentral", "chilecentral", "switzerlandnorth", "mexicocentral"], r) && r != var.ubicacion])
+    error_message = "Cada región adicional es una de las cinco que permite la política del SENA, distinta de ubicacion."
+  }
+}
+
 variable "correos_de_alerta" {
   description = "Correos que reciben los avisos de los presupuestos de la suscripción de pago por uso (T9). Va al estado local del dueño y no se sube al repositorio. La de estudiante los rechaza."
   type        = list(string)

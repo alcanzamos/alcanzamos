@@ -26,24 +26,25 @@ variables {
   dueno_object_id = "12345678-1234-1234-1234-123456789abc"
 }
 
-# Dos recursos de asignación de rol: la lectura de cada secreto (siempre sobre un secreto) y la carga del dueño (sobre el
-# Key Vault). Nunca sobre el grupo.
+# Tres recursos de asignación de rol: la lectura de cada secreto (siempre sobre un secreto), la carga del dueño (sobre el Key Vault) y, solo en
+# UAT y si se pide, el uso del servicio de IA por el API (sobre esa cuenta). Nunca sobre el grupo.
 run "lectura_sobre_secretos_y_carga_del_dueno_sobre_el_key_vault" {
   command = plan
 
   assert {
     condition = alltrue([
-      toset([for m in regexall("(?m)^resource\\s+\"azurerm_role_assignment\"\\s+\"([a-z_]+)\"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")])) : m[0]]) == toset(["lectura", "carga_del_dueno"]),
+      toset([for m in regexall("(?m)^resource\\s+\"azurerm_role_assignment\"\\s+\"([a-z_]+)\"", join("\n", [for f in fileset(path.module, "*.tf") : file("${path.module}/${f}")])) : m[0]]) == toset(["lectura", "carga_del_dueno", "ia"]),
       alltrue([for a in values(azurerm_role_assignment.lectura) : strcontains(a.scope, "/secrets/")]),
       alltrue([for a in values(azurerm_role_assignment.lectura) : a.scope != data.azurerm_key_vault.boveda.id]),
       azurerm_role_assignment.carga_del_dueno.scope == data.azurerm_key_vault.boveda.id,
       !anytrue([for f in fileset(path.module, "*.tf") : can(regex("azurerm_resource_group", file("${path.module}/${f}")))]),
     ])
-    error_message = "Solo azurerm_role_assignment.lectura (siempre sobre un secreto, <Key Vault>/secrets/<nombre>) y azurerm_role_assignment.carga_del_dueno (sobre el Key Vault); nunca sobre el grupo."
+    error_message = "Solo azurerm_role_assignment.lectura (siempre sobre un secreto, <Key Vault>/secrets/<nombre>) azurerm_role_assignment.carga_del_dueno (sobre el Key Vault) y azurerm_role_assignment.ia (sobre la cuenta de IA); nunca sobre el grupo."
   }
 }
 
-# Solo dos roles: Key Vault Secrets User en la lectura y un Key Vault Secrets Officer en la carga del dueño. Ni
+# Solo tres roles: Key Vault Secrets User en la lectura, un Key Vault Secrets Officer en la carga del dueño y Cognitive Services OpenAI User para el
+# API en el servicio de IA de UAT. Ni
 # Administrator, ni Owner, ni Contributor, ni roles que asignan roles, ni ningún rol por ID (esquivaría esta comprobación).
 run "solo_secrets_user_y_un_secrets_officer" {
   command = plan
@@ -52,12 +53,12 @@ run "solo_secrets_user_y_un_secrets_officer" {
     condition = alltrue([
       toset([for a in values(azurerm_role_assignment.lectura) : a.role_definition_name]) == toset(["Key Vault Secrets User"]),
       azurerm_role_assignment.carga_del_dueno.role_definition_name == "Key Vault Secrets Officer",
-      toset(flatten([for f in fileset(path.module, "*.tf") : [for m in regexall("role_definition_name\\s*=\\s*\"([^\"]+)\"", file("${path.module}/${f}")) : m[0]]])) == toset(["Key Vault Secrets User", "Key Vault Secrets Officer"]),
-      length(flatten([for f in fileset(path.module, "*.tf") : regexall("role_definition_name\\s*=", file("${path.module}/${f}"))])) == 2,
+      toset(flatten([for f in fileset(path.module, "*.tf") : [for m in regexall("role_definition_name\\s*=\\s*\"([^\"]+)\"", file("${path.module}/${f}")) : m[0]]])) == toset(["Key Vault Secrets User", "Key Vault Secrets Officer", "Cognitive Services OpenAI User"]),
+      length(flatten([for f in fileset(path.module, "*.tf") : regexall("role_definition_name\\s*=", file("${path.module}/${f}"))])) == 3,
       !anytrue([for f in fileset(path.module, "*.tf") : can(regex("role_definition_id", file("${path.module}/${f}")))]),
       !anytrue([for f in fileset(path.module, "*.tf") : anytrue([for r in ["Key Vault Administrator", "Owner", "Contributor", "User Access Administrator", "Role Based Access Control Administrator"] : strcontains(file("${path.module}/${f}"), r)])]),
     ])
-    error_message = "Los únicos roles son Key Vault Secrets User (lectura) y un solo Key Vault Secrets Officer (el dueño); ni Administrator, Owner, Contributor ni roles que asignan roles."
+    error_message = "Los únicos roles son Key Vault Secrets User (lectura), un solo Key Vault Secrets Officer (el dueño) y Cognitive Services OpenAI User (el API, en UAT); ni Administrator, Owner, Contributor ni roles que asignan roles."
   }
 }
 
